@@ -1,0 +1,2213 @@
+=== NODE 404-2785 (IDE modal open) ===
+import Button from './Button';
+
+const imgIcon = "http://localhost:3845/assets/71680aec6f0e46dc5e03fe78dbdf5db6647d92a5.svg";
+const imgIcon1 = "http://localhost:3845/assets/d7c23f7c92af0e5c3704f3878eade61c053c84ed.svg";
+const imgIcon2 = "http://localhost:3845/assets/38fd14affa39301966520b6c6b92c5a47613f789.svg";
+const imgIcon3 = "http://localhost:3845/assets/e6b790dc60522bea093981ae0f32eb2c4a7960ce.svg";
+const imgIcon4 = "http://localhost:3845/assets/e408f13a7e5014c7b9a7dd5e5f2a4e0feb627487.svg";
+const imgIcon5 = "http://localhost:3845/assets/9103c269f9f1e062981426ad5ed1b25abe5c7730.svg";
+const imgIcon6 = "http://localhost:3845/assets/44df6f8906a5a6512232098c6630d460015776e0.svg";
+const imgWip1Shot07075V1Master2 = "http://localhost:3845/assets/f0d117bfdc7b07e50f9db44650bed412882ecf43.png";
+const imgDiaryAdrienneRaquel2 = "http://localhost:3845/assets/093ab80fcfac8d9eaea21cf1db2ea83a0a6d083d.png";
+const imgDiaryAdrienneRaquel012 = "http://localhost:3845/assets/f8438d2c7f528385bb4e8b024639d3731bc5cbfe.png";
+const img8D176212D35E4A5A87E725F0B767A0Db21 = "http://localhost:3845/assets/89609abd4cdcb676d91100193dd7f1d070e4cb0e.png";
+const imgEc1E794B711A4A798Ac1F6B9E5Ede9E01 = "http://localhost:3845/assets/7431d63b040d7773100db947dafd8513847c5d9a.png";
+const imgImg57141 = "http://localhost:3845/assets/ff26f46f9b8a0c4ac20fdbce93cbab2f362080f4.png";
+const img58B31A323Aaa4310889E7Db568446C2F1 = "http://localhost:3845/assets/b9ec828cf8e81cab997514d1369dd6524837042f.png";
+const imgSnapseed81 = "http://localhost:3845/assets/4e9b48c4b7135ea57c6ec356ec15fff1e543d25d.png";
+const imgGroup32 = "http://localhost:3845/assets/347f45e7fdaa43087d82dbb5a565f9d9257dfae7.svg";
+const imgWip1Shot07075V1Master1 = "http://localhost:3845/assets/76a63c426122b836ef47ccf640caa99edef7503f.svg";
+const imgVideoPlayer = "http://localhost:3845/assets/20714b346cb4222a8d8505cfdd220e013168c3aa.svg";
+const imgGroup33 = "http://localhost:3845/assets/4becdc66836c8de2dbdece9de7d7dcab9c349020.svg";
+const imgVideoPlayer1 = "http://localhost:3845/assets/a94ee12b73bc40b40ac2d15ddb85529df01e2dbc.svg";
+const imgBackground = "http://localhost:3845/assets/7681e6d0af4516432581b36807141a85daf1ce4e.svg";
+const imgEllipse1 = "http://localhost:3845/assets/f9eb7deb43ceb2143572de790d6ff9c9259ef90c.svg";
+const imgIcon7 = "http://localhost:3845/assets/b071e7ee33b0493cf4dd248a069f4f94d2effedc.svg";
+const imgIcon8 = "http://localhost:3845/assets/d4086342f75a6b9df6f4f1e57180447d6c77b4af.svg";
+const imgLine499 = "http://localhost:3845/assets/fe96026a3bf5557e4217581104a7595f64f3a6c0.svg";
+
+function Desktop({ className }: { className?: string }) {
+  return (
+    <div className={className || "content-stretch flex items-center justify-center relative size-[22px]"} data-name="Desktop" data-node-id="207:6358">
+      <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[17px] left-1/2 top-[calc(50%+0.5px)] w-[18px]" data-name="Icon" data-node-id="207:6359">
+        <img alt="" className="absolute block max-w-none size-full" src={imgIcon} />
+      </div>
+    </div>
+  );
+}
+type ViewToggleProps = {
+  className?: string;
+  view?: "Segmented Control" | "mWeb";
+};
+
+function ViewToggle({ className, view = "Segmented Control" }: ViewToggleProps) {
+  return (
+    <div className={className || "bg-[#f2f2f2] content-stretch flex items-center justify-center relative rounded-[8px] w-[96px]"} data-node-id="352:6951">
+      <div className="bg-[var(--gray\/900,#f2f2f2)] content-stretch flex flex-[1_0_0] items-center justify-center min-h-px min-w-px relative rounded-[4px]" data-name="Segmented Control" data-node-id="352:6952">
+        <div className="flex-[1_0_0] h-[36px] min-h-px min-w-px relative rounded-[17px]" data-name=".Segmented Control / Option" data-node-id="I352:6952;115:777">
+          <div className="absolute bg-[var(--gray\/base,white)] inset-[2px] overflow-clip rounded-[2px]" data-name="Frame" data-node-id="I352:6952;115:777;119:1175">
+            <Desktop className="-translate-x-1/2 -translate-y-1/2 absolute content-stretch flex items-center justify-center left-1/2 size-[22px] top-1/2" />
+          </div>
+        </div>
+        <div className="flex-[1_0_0] h-[36px] min-h-px min-w-px relative rounded-[17px]" data-name=".Segmented Control / Option" data-node-id="I352:6952;115:778">
+          <div className="absolute inset-[2px] overflow-clip rounded-[2px]" data-name="Frame" data-node-id="I352:6952;115:778;119:1077">
+            <div className="-translate-x-1/2 -translate-y-1/2 absolute content-stretch flex items-center justify-center left-1/2 size-[22px] top-1/2" data-name="Mobile" data-node-id="I352:6952;115:778;119:1150">
+              <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[20px] left-1/2 top-1/2 w-[12px]" data-name="Icon" data-node-id="I352:6952;115:778;119:1150;162:98">
+                <img alt="" className="absolute block max-w-none size-full" src={imgIcon1} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+type SiteToolbarProps = {
+  className?: string;
+  state?: "Editor" | "Collection" | "Config";
+};
+
+function SiteToolbar({ className, state = "Collection" }: SiteToolbarProps) {
+  return (
+    <div className={className || "bg-white h-[56px] relative w-[1411px]"} data-node-id="352:6972">
+      <div className="absolute bg-[#f2f2f2] h-px left-0 right-0 top-[55px]" data-name="Divider" data-node-id="352:6984" />
+      <div className="-translate-x-1/2 -translate-y-1/2 absolute content-stretch cursor-pointer flex items-center justify-center left-[calc(50%-0.5px)] px-[16px] py-[4px] rounded-[6px] top-1/2" data-name="Button" data-node-id="352:6973">
+        <p className="font-['Clarkson:Medium',sans-serif] leading-[0] not-italic relative shrink-0 text-[#0e0e0e] text-[0px] text-[12px] text-center tracking-[0.5px] uppercase whitespace-nowrap" data-node-id="I352:6973;12:259">
+          <span className="leading-[16px]">
+            Home
+            <br aria-hidden="true" />
+          </span>
+          <span className="font-['Clarkson:BookProduct',sans-serif] leading-[16px] text-[#6e6e6e]">Page · Published</span>
+        </p>
+      </div>
+      <div className="-translate-y-1/2 absolute content-stretch flex gap-[12px] items-center left-[11px] top-1/2 w-[213px]" data-name="Left" data-node-id="352:6974">
+        <div className="bg-[var(--gray\/100,#0e0e0e)] content-stretch flex gap-[4px] h-[36px] items-center justify-center px-[11px] relative rounded-[4px] shrink-0" data-name="Button" data-node-id="352:6975">
+          <p className="font-['Clarkson:Medium',sans-serif] leading-[22px] not-italic relative shrink-0 text-[12px] text-[color:var(--gray\/base,white)] text-center tracking-[0.5px] uppercase whitespace-nowrap" data-node-id="I352:6975;2787:17116">
+            Save
+          </p>
+        </div>
+        <div className="h-[36px] relative shrink-0 w-[49px]" data-name="Exit" data-node-id="352:6976">
+          <div className="absolute bg-[var(--gray\/base,white)] content-stretch flex gap-[4px] h-[36px] items-center justify-center left-0 px-[11px] rounded-[4px] top-0" data-name="Button" data-node-id="I352:6976;1041:9862">
+            <p className="font-['Clarkson:Medium',sans-serif] leading-[22px] not-italic relative shrink-0 text-[12px] text-[color:var(--gray\/100,#0e0e0e)] text-center tracking-[0.5px] uppercase whitespace-nowrap" data-node-id="I352:6976;1041:9862;2787:17002">
+              Exit
+            </p>
+          </div>
+        </div>
+        <div className="content-stretch flex gap-[6px] items-center relative shrink-0" data-name="Undo / Redo" data-node-id="352:6977">
+          <div className="bg-[var(--gray\/base,white)] content-stretch flex h-[36px] items-center justify-center min-h-[36px] px-[7px] py-[6px] relative rounded-[4px] shrink-0" data-name="Button" data-node-id="352:6978">
+            <div className="content-stretch flex gap-[6px] items-center justify-center relative shrink-0" data-name="Button inner wrapper" data-node-id="I352:6978;15:9442">
+              <div className="content-stretch flex items-center justify-center relative shrink-0 size-[22px]" data-name="Lead Icon" data-node-id="I352:6978;15:9443">
+                <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[15px] left-[calc(50%-0.21px)] top-[calc(50%-0.5px)] w-[18.41px]" data-name="Icon" data-node-id="I352:6978;15:9443;3:731">
+                  <img alt="" className="absolute block max-w-none size-full" src={imgIcon2} />
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="bg-[var(--gray\/base,white)] content-stretch flex h-[36px] items-center justify-center min-h-[36px] px-[7px] py-[6px] relative rounded-[4px] shrink-0" data-name="Button" data-node-id="352:6979">
+            <div className="content-stretch flex gap-[6px] items-center justify-center relative shrink-0" data-name="Button inner wrapper" data-node-id="I352:6979;15:9442">
+              <div className="content-stretch flex items-center justify-center relative shrink-0 size-[22px]" data-name="Lead Icon" data-node-id="I352:6979;15:9443">
+                <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[15px] left-[calc(50%+0.21px)] top-[calc(50%-0.5px)] w-[18.41px]" data-name="Icon" data-node-id="I352:6979;15:9443;5005:1968">
+                  <img alt="" className="absolute block max-w-none size-full" src={imgIcon3} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="-translate-y-1/2 absolute content-stretch flex gap-[11px] items-center justify-end right-[11px] top-1/2" data-name="Right" data-node-id="352:6980">
+        <ViewToggle className="bg-[#f2f2f2] content-stretch flex items-center justify-center relative rounded-[8px] shrink-0 w-[96px]" />
+        <div className="bg-[var(--gray\/base,white)] content-stretch flex h-[36px] items-center justify-center min-h-[36px] px-[7px] py-[6px] relative rounded-[4px] shrink-0" data-name="Button" data-node-id="352:6982">
+          <div className="content-stretch flex gap-[6px] items-center justify-center relative shrink-0" data-name="Button inner wrapper" data-node-id="I352:6982;15:9442">
+            <div className="content-stretch flex items-center justify-center overflow-clip relative shrink-0 size-[22px]" data-name="Lead Icon" data-node-id="I352:6982;15:9443">
+              <div className="-translate-x-1/2 -translate-y-1/2 absolute left-[calc(50%-0.66px)] size-[20.682px] top-[calc(50%+0.34px)]" data-name="Icon" data-node-id="I352:6982;15:9443;5005:1983">
+                <img alt="" className="absolute block max-w-none size-full" src={imgIcon4} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Expand({ className }: { className?: string }) {
+  return (
+    <div className={className || "content-stretch flex items-center justify-center relative size-[22px]"} data-name="Expand" data-node-id="207:9588">
+      <div className="-translate-x-1/2 -translate-y-1/2 absolute left-1/2 size-[16px] top-1/2" data-name="Icon" data-node-id="207:9589">
+        <img alt="" className="absolute block max-w-none size-full" src={imgIcon5} />
+      </div>
+    </div>
+  );
+}
+
+function Plus({ className }: { className?: string }) {
+  return (
+    <div className={className || "content-stretch flex items-center justify-center relative size-[22px]"} data-name="Plus" data-node-id="207:1543">
+      <div className="-translate-x-1/2 -translate-y-1/2 absolute left-1/2 size-[16px] top-1/2" data-name="Icon" data-node-id="207:1544">
+        <img alt="" className="absolute block max-w-none size-full" src={imgIcon6} />
+      </div>
+    </div>
+  );
+}
+type BlockContainerProps = {
+  className?: string;
+  edge?: "All" | "Left Right" | "Top Bottom" | "Right" | "Left" | "Top" | "Bottom";
+  group?: boolean;
+  resize?: boolean;
+  state?: "Default" | "Drag" | "Hover" | "Hide" | "Neighbor" | "Pin";
+  type?: "Block" | "Global" | "Transform" | "Block Resize" | "Block Min" | "Block Error" | "Block Gated";
+};
+
+function BlockContainer({ className, edge = "All", group = true, resize = false, state = "Default", type = "Block" }: BlockContainerProps) {
+  const isNotGroupAndBlockAndDefaultAndFalseAndAll = !group && type === "Block" && state === "Default" && !resize && edge === "All";
+  return (
+    <div className={className || "h-[213px] relative w-[359px]"} id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7691" : "node-352_7679"}>
+      <div className={`${String.raw`absolute border-[var(--blue\/400,#0072f0)] border-solid inset-0 `}${isNotGroupAndBlockAndDefaultAndFalseAndAll ? "border" : "border-2"}`} data-name="Inner Highlight" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7692" : "node-352_7680"} />
+      <div className="absolute border border-[var(--blue\/600,#6ca4f4)] border-solid inset-0" data-name="Outer Highlight" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7693" : "node-352_7681"} />
+      <div className="absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid left-[-4px] size-[8px] top-[-4px]" data-name="Resize: Top Left" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7694" : "node-352_7682"} />
+      <div className="absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid right-[-4px] size-[8px] top-[-4px]" data-name="Resize: Top Right" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7695" : "node-352_7683"} />
+      <div className="-translate-y-1/2 absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid left-[-4px] size-[8px] top-[calc(50%+0.5px)]" data-name="Resize: Center Left" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7696" : "node-352_7684"} />
+      <div className="absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid bottom-[-4px] left-[-4px] size-[8px]" data-name="Resize: Bottom Left" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7697" : "node-352_7685"} />
+      <div className="-translate-x-1/2 absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid left-[calc(50%+0.5px)] size-[8px] top-[-4px]" data-name="Resize: Top Center" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7698" : "node-352_7686"} />
+      <div className="-translate-y-1/2 absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid right-[-4px] size-[8px] top-[calc(50%+0.5px)]" data-name="Resize: Center Right" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7699" : "node-352_7687"} />
+      <div className="absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid bottom-[-4px] right-[-4px] size-[8px]" data-name="Resize: Bottom Right" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7700" : "node-352_7688"} />
+      <div className="-translate-x-1/2 absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid bottom-[-4px] left-[calc(50%+0.5px)] size-[8px]" data-name="Resize: Bottom Center" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7701" : "node-352_7689"} />
+      <div className="absolute content-stretch flex items-start left-[-1px] opacity-0 top-[-22px]" data-name="Tab" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7702" : "node-352_7690"}>
+        <div className="bg-[var(--blue\/400,#0072f0)] content-stretch flex items-center relative rounded-[3px] shrink-0" data-name="Container" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-I352_7702-3637_31298" : "node-I352_7690-3637_31298"}>
+          <div className="content-stretch flex gap-px h-[16px] items-center pt-px px-[6px] relative shrink-0" data-name="Label" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-I352_7702-3637_31299" : "node-I352_7690-3637_31299"}>
+            <div className="content-stretch flex items-center justify-center px-[var(--space-0,0px)] relative shrink-0" data-name="Text" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-I352_7702-3637_31301" : "node-I352_7690-3637_31301"}>
+              <div className="flex flex-col font-['Clarkson:Medium',sans-serif] justify-end leading-[0] not-italic relative shrink-0 text-[9.75px] text-[color:var(--gray\/base,white)] tracking-[0.75px] uppercase whitespace-nowrap" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-I352_7702-3637_31302" : "node-I352_7690-3637_31302"}>
+                <p className="leading-[16px]">Button</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function Component() {
+  return (
+    <div className="overflow-clip relative rounded-[var(--space-3,16px)] size-full" data-name data-node-id="404:2785">
+      <SiteToolbar className="absolute bg-white h-[56px] left-0 overflow-clip top-0 w-[1400px]" state="Editor" />
+      <div className="absolute h-[836px] left-0 overflow-clip top-[56px] w-[1400px]" data-name="Frame" data-node-id="404:2786">
+        <div className="absolute h-[2761.966px] left-0 overflow-clip top-[0.23px] w-[1400px]" data-name="Site Sections" data-node-id="404:2787">
+          <div className="absolute bg-[#c48988] h-[132.222px] left-0 overflow-clip top-0 w-[1400px]" data-name="Header" data-node-id="404:2788">
+            <div className="absolute contents left-[-78.96px] top-0" data-node-id="I404:2788;107:140">
+              <div className="absolute bg-[#c48988] h-[875px] left-[-0.21px] top-0 w-[1400px]" data-node-id="I404:2788;107:141" />
+              <div className="absolute contents left-[38.68px] top-[34.03px]" data-name="nav" data-node-id="I404:2788;107:142">
+                <p className="-translate-x-1/2 absolute font-['Clarkson:Medium',sans-serif] h-[17.5px] leading-[17.5px] left-[699.79px] not-italic text-[13.61px] text-center text-white top-[56.39px] uppercase w-[414.167px] whitespace-pre-wrap" data-node-id="I404:2788;107:143">{`Tour          Templates          Support`}</p>
+                <p className="-translate-x-full absolute font-['Clarkson:Medium',sans-serif] h-[17.5px] leading-[17.5px] left-[1164.52px] not-italic text-[13.61px] text-right text-white top-[56.39px] uppercase w-[105px]" data-node-id="I404:2788;107:144">
+                  Login
+                </p>
+                <div className="absolute contents left-[38.68px] top-[47.55px]" data-name="Page 1" data-node-id="I404:2788;107:145">
+                  <div className="absolute contents left-[38.68px] top-[47.55px]" data-name="Websites Overview" data-node-id="I404:2788;107:146">
+                    <div className="absolute contents left-[38.68px] top-[47.55px]" data-name="navigation black" data-node-id="I404:2788;107:147">
+                      <div className="absolute contents left-[38.68px] top-[47.55px]" data-name="content" data-node-id="I404:2788;107:148">
+                        <div className="absolute contents left-[38.68px] top-[47.55px]" data-node-id="I404:2788;107:149">
+                          <div className="absolute h-[34.687px] left-[38.68px] top-[47.55px] w-[226.527px]" data-node-id="I404:2788;107:150">
+                            <img alt="" className="absolute block max-w-none size-full" src={imgGroup32} />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="absolute contents left-[1195.63px] top-[34.03px]" data-name="cta" data-node-id="I404:2788;107:169">
+                  <div className="absolute bg-white h-[63.194px] left-[1195.63px] top-[34.03px] w-[165.278px]" data-node-id="I404:2788;107:170" />
+                  <p className="-translate-x-1/2 absolute font-['Clarkson:Medium',sans-serif] h-[18.686px] leading-[17.5px] left-[1277.78px] not-italic text-[13.61px] text-black text-center top-[56.39px] uppercase w-[115.694px]" data-node-id="I404:2788;107:171">
+                    Get Started
+                  </p>
+                </div>
+              </div>
+              <div className="-translate-x-1/2 -translate-y-1/2 absolute flex flex-col font-['Clarkson:Medium',sans-serif] h-[345.139px] justify-center leading-[0] left-[699.31px] not-italic text-[359.72px] text-center text-white top-[313.54px] tracking-[-10.7916px] w-[1556.528px]" data-node-id="I404:2788;107:172">
+                <p className="leading-[0.9]">Adrienne</p>
+              </div>
+              <div className="absolute contents left-[605.49px] top-[399.58px]" data-name="Mask Group" data-node-id="I404:2788;107:173">
+                <div className="absolute h-[625.139px] left-[412.02px] mask-alpha mask-intersect mask-no-clip mask-no-repeat mask-position-[199px_54.539px] mask-size-[583px_400.246px] top-[346.56px] w-[938.194px]" data-name="WIP_1_SHOT_07_075_V1_MASTER 1" data-node-id="I404:2788;107:175" style={{ maskImage: `url('${imgWip1Shot07075V1Master1}')` }}>
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgWip1Shot07075V1Master2} />
+                </div>
+              </div>
+              <p className="absolute font-['Clarkson:Medium',sans-serif] leading-[1.2] left-[113.54px] not-italic text-[21.39px] text-white top-[679.58px] w-[297.654px]" data-node-id="I404:2788;107:176">
+                Photographer Adrienne Raquel uses Squarespace to share her portfolio.
+              </p>
+              <div className="absolute left-[605.49px] size-[70.972px] top-[716.53px]" data-name="video-player" data-node-id="I404:2788;107:177">
+                <img alt="" className="absolute block max-w-none size-full" src={imgVideoPlayer} />
+              </div>
+            </div>
+            <p className="absolute font-['Clarkson:Medium',sans-serif] leading-none left-[8.11%] not-italic right-[73.35%] text-[17.5px] text-white top-[770px] uppercase" data-node-id="I404:2788;107:180">
+              See All Customers
+            </p>
+          </div>
+          <div className="absolute bg-[#c48988] h-[743.75px] left-0 overflow-clip top-[132.22px] w-[1400px]" data-name="Side-by-Side (Title)" data-node-id="404:2789">
+            <div className="absolute contents left-[-78.96px] top-[-132.22px]" data-node-id="I404:2789;107:86">
+              <div className="absolute bg-[#c48988] h-[875px] left-[-0.21px] top-[-132.22px] w-[1400px]" data-node-id="I404:2789;107:87" />
+              <div className="absolute contents left-[38.68px] top-[-98.19px]" data-name="nav" data-node-id="I404:2789;107:88">
+                <p className="-translate-x-1/2 absolute font-['Clarkson:Medium',sans-serif] h-[17.5px] leading-[17.5px] left-[699.79px] not-italic text-[13.61px] text-center text-white top-[-75.83px] uppercase w-[414.167px] whitespace-pre-wrap" data-node-id="I404:2789;107:89">{`Tour          Templates          Support`}</p>
+                <p className="-translate-x-full absolute font-['Clarkson:Medium',sans-serif] h-[17.5px] leading-[17.5px] left-[1164.52px] not-italic text-[13.61px] text-right text-white top-[-75.83px] uppercase w-[105px]" data-node-id="I404:2789;107:90">
+                  Login
+                </p>
+                <div className="absolute contents left-[38.68px] top-[-84.68px]" data-name="Page 1" data-node-id="I404:2789;107:91">
+                  <div className="absolute contents left-[38.68px] top-[-84.68px]" data-name="Websites Overview" data-node-id="I404:2789;107:92">
+                    <div className="absolute contents left-[38.68px] top-[-84.68px]" data-name="navigation black" data-node-id="I404:2789;107:93">
+                      <div className="absolute contents left-[38.68px] top-[-84.68px]" data-name="content" data-node-id="I404:2789;107:94">
+                        <div className="absolute contents left-[38.68px] top-[-84.68px]" data-node-id="I404:2789;107:95">
+                          <div className="absolute h-[34.687px] left-[38.68px] top-[-84.68px] w-[226.527px]" data-node-id="I404:2789;107:96">
+                            <img alt="" className="absolute block max-w-none size-full" src={imgGroup33} />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="absolute contents left-[1195.63px] top-[-98.19px]" data-name="cta" data-node-id="I404:2789;107:115">
+                  <div className="absolute bg-white h-[63.194px] left-[1195.63px] top-[-98.19px] w-[165.278px]" data-node-id="I404:2789;107:116" />
+                  <p className="-translate-x-1/2 absolute font-['Clarkson:Medium',sans-serif] h-[18.686px] leading-[17.5px] left-[1277.78px] not-italic text-[13.61px] text-black text-center top-[-75.83px] uppercase w-[115.694px]" data-node-id="I404:2789;107:117">
+                    Get Started
+                  </p>
+                </div>
+              </div>
+              <div className="-translate-x-1/2 -translate-y-1/2 absolute flex flex-col font-['Clarkson:Medium',sans-serif] h-[345.139px] justify-center leading-[0] left-[699.31px] not-italic text-[359.72px] text-center text-white top-[181.32px] tracking-[-10.7916px] w-[1556.528px]" data-node-id="I404:2789;107:118">
+                <p className="leading-[0.9]">Adrienne</p>
+              </div>
+              <div className="absolute contents left-[605.49px] top-[267.36px]" data-name="Mask Group" data-node-id="I404:2789;107:119">
+                <div className="absolute h-[625.139px] left-[412.02px] mask-alpha mask-intersect mask-no-clip mask-no-repeat mask-position-[199px_54.539px] mask-size-[583px_400.246px] top-[214.34px] w-[938.194px]" data-name="WIP_1_SHOT_07_075_V1_MASTER 1" data-node-id="I404:2789;107:121" style={{ maskImage: `url('${imgWip1Shot07075V1Master1}')` }}>
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgWip1Shot07075V1Master2} />
+                </div>
+              </div>
+              <p className="absolute font-['Clarkson:Medium',sans-serif] leading-[1.2] left-[113.54px] not-italic text-[21.39px] text-white top-[547.36px] w-[297.654px]" data-node-id="I404:2789;107:122">
+                Photographer Adrienne Raquel uses Squarespace to share her portfolio.
+              </p>
+              <div className="absolute left-[605.49px] size-[70.972px] top-[585.28px]" data-name="video-player" data-node-id="I404:2789;107:123">
+                <img alt="" className="absolute block max-w-none size-full" src={imgVideoPlayer1} />
+              </div>
+            </div>
+            <p className="absolute font-['Clarkson:Medium',sans-serif] leading-none left-[8.11%] not-italic right-[73.35%] text-[17.5px] text-white top-[637.78px] uppercase" data-node-id="I404:2789;107:126">
+              See All Customers
+            </p>
+          </div>
+          <div className="absolute h-[1088.771px] left-0 overflow-clip top-[875.97px] w-[1400px]" data-name="Vertical Split" data-node-id="404:2790">
+            <div className="absolute bg-[#c48988] h-[1088.771px] left-0 top-0 w-[1400px]" data-node-id="I404:2790;107:189" />
+            <div className="absolute h-[546.389px] left-[156.53px] rounded-[20px] top-[351.94px] w-[864.306px]" data-name="Diary — ADRIENNE RAQUEL 2" data-node-id="I404:2790;107:190">
+              <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none rounded-[20px] size-full" src={imgDiaryAdrienneRaquel2} />
+            </div>
+            <p className="absolute font-['Clarkson:Medium',sans-serif] h-[252.778px] leading-none left-[43.26%] not-italic right-[8.13%] text-[38.89px] text-white top-[53.47px]" data-node-id="I404:2790;107:191">
+              New York City-based photographer and art director Adrienne Raquel uses Squarespace to power her online presence. Adrienne’s imagery is playful and vibrant, but it’s also very meaningful.
+            </p>
+            <div className="-translate-y-1/2 absolute flex flex-col font-['Clarkson:Medium',sans-serif] h-[58.333px] justify-center leading-[0] left-[43.26%] not-italic right-[10.9%] text-[38.89px] text-white top-[993.55px]" data-node-id="I404:2790;107:192">
+              <p className="[text-decoration-skip-ink:none] decoration-solid leading-none underline">ADRIENNERAQUEL.COM →</p>
+            </div>
+          </div>
+          <div className="absolute h-[797.222px] left-0 overflow-clip top-[1964.74px] w-[1400px]" data-name="Side-by-Side (Split)" data-node-id="404:2791">
+            <div className="absolute h-[797.222px] left-0 top-0 w-[1400px]" data-name="Background" data-node-id="I404:2791;107:52">
+              <img alt="" className="absolute block max-w-none size-full" src={imgBackground} />
+            </div>
+            <p className="absolute font-['Clarkson:Medium',sans-serif] h-[216.806px] leading-none left-[10.9%] not-italic right-[56.74%] text-[54.44px] text-black top-[87.5px]" data-node-id="I404:2791;107:53">
+              How Adrienne Raquel uses Squarespace
+            </p>
+            <div className="-translate-y-full absolute flex flex-col font-['Clarkson:Medium',sans-serif] h-[311.111px] justify-end leading-[1.2] left-[10.9%] not-italic right-[56.74%] text-[21.39px] text-black top-[697.08px] tracking-[-0.0214px]" data-node-id="I404:2791;107:54">
+              <p className="mb-[18px]">&nbsp;</p>
+              <p>Adrienne’s vibrant aesthetic is cohesive throughout her website, social media, and even her home. She envisioned a homepage with a grid of her photographs, and was able to customize the Avenue template to achieve that look.</p>
+            </div>
+            <div className="absolute contents left-[755.42px] top-[95.28px]" data-node-id="I404:2791;107:55">
+              <div className="absolute contents left-[907.08px] top-[95.28px]" data-node-id="I404:2791;107:56">
+                <div className="absolute h-[571.667px] left-[907.08px] rounded-[20px] top-[95.28px] w-[340.278px]" data-name="Diary — ADRIENNE RAQUEL 01 2" data-node-id="I404:2791;107:57">
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none rounded-[20px] size-full" src={imgDiaryAdrienneRaquel012} />
+                </div>
+                <div className="absolute bg-white left-[1201.67px] rounded-[20px] size-[45.694px] top-[95.28px]" data-node-id="I404:2791;107:58" />
+              </div>
+              <div className="absolute contents left-[755.42px] top-[294.42px]" data-node-id="I404:2791;107:59">
+                <div className="absolute bg-[#f6f6f6] h-[413.354px] left-[755.42px] rounded-[10px] top-[294.42px] w-[265.417px]" data-node-id="I404:2791;107:60" />
+                <div className="absolute h-[77.232px] left-[782.61px] top-[354.25px] w-[95.724px]" data-name="8D176212-D35E-4A5A-87E7-25F0B767A0DB+2 1" data-node-id="I404:2791;107:61">
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={img8D176212D35E4A5A87E725F0B767A0Db21} />
+                </div>
+                <div className="absolute left-[897.92px] size-[95.724px] top-[354.25px]" data-name="EC1E794B-711A-4A79-8AC1-F6B9E5EDE9E0 1" data-node-id="I404:2791;107:62">
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgEc1E794B711A4A798Ac1F6B9E5Ede9E01} />
+                </div>
+                <div className="absolute h-[110.953px] left-[782.61px] top-[453.24px] w-[95.724px]" data-name="IMG_5714 1" data-node-id="I404:2791;107:63">
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgImg57141} />
+                </div>
+                <div className="absolute left-[782.61px] size-[95.724px] top-[582.68px]" data-name="58B31A32-3AAA-4310-889E-7DB568446C2F 1" data-node-id="I404:2791;107:64">
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={img58B31A323Aaa4310889E7Db568446C2F1} />
+                </div>
+                <div className="absolute h-[92.461px] left-[897.92px] top-[471.73px] w-[95.724px]" data-name="Snapseed+8 1" data-node-id="I404:2791;107:65">
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgSnapseed81} />
+                </div>
+                <div className="-translate-y-full absolute flex flex-col font-['Clarkson:BookProduct',sans-serif] h-[17.404px] justify-end leading-[0] left-[782.61px] not-italic text-[14.14px] text-black top-[331.41px] tracking-[-0.0141px] w-[95.724px]" data-node-id="I404:2791;107:66">
+                  <p className="leading-[1.2]">Gallery</p>
+                </div>
+                <div className="absolute border-[#979797] border-[1.088px] border-dashed left-[897.92px] size-[95.724px] top-[582.68px]" data-node-id="I404:2791;107:67" />
+                <div className="absolute left-[931.64px] size-[29.37px] top-[615.32px]" data-node-id="I404:2791;107:68">
+                  <img alt="" className="absolute block max-w-none size-full" src={imgEllipse1} />
+                </div>
+                <div className="absolute contents left-[942.51px] top-[624.02px]" data-node-id="I404:2791;107:69">
+                  <div className="absolute bg-[#979797] h-[10.878px] left-[945.78px] top-[625.13px] w-[1.088px]" data-node-id="I404:2791;107:70" />
+                  <div className="absolute contents h-[4.634px] left-[942.51px] top-[624.02px] w-[7.711px]" data-node-id="I404:2791;107:71">
+                    <div className="absolute flex items-center justify-center left-[942.51px] size-[4.615px] top-[624.02px]" style={{ "--transform-inner-width": "1200", "--transform-inner-height": "0" } as React.CSSProperties}>
+                      <div className="flex-none rotate-45">
+                        <div className="bg-[#979797] h-[5.439px] w-[1.088px]" data-node-id="I404:2791;107:72" />
+                      </div>
+                    </div>
+                    <div className="absolute flex items-center justify-center left-[945.61px] size-[4.615px] top-[624.04px]" style={{ "--transform-inner-width": "1200", "--transform-inner-height": "0" } as React.CSSProperties}>
+                      <div className="flex-none rotate-135">
+                        <div className="bg-[#979797] h-[5.439px] w-[1.088px]" data-node-id="I404:2791;107:73" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <BlockContainer className="absolute h-[388px] left-[606px] top-[399.77px] w-[566px]" group={false} />
+        </div>
+      </div>
+      <div className="absolute bg-white bottom-[22px] content-stretch flex flex-col gap-[var(--space-0,0px)] h-[500px] isolate items-start left-[22px] max-w-[640px] overflow-clip p-[var(--space-0,0px)] rounded-[11px] shadow-[0px_0px_1px_0px_rgba(0,0,0,0.08),0px_2px_8px_0px_rgba(0,0,0,0.12)] w-[575px]" data-name="Code Block IDE" data-node-id="404:3043">
+        <div className="h-[55px] overflow-clip relative shrink-0 w-full z-[2]" data-name="Tabs" data-node-id="404:3044">
+          <div className="-translate-x-1/2 absolute content-stretch flex gap-[22px] items-start left-[calc(50%-54.5px)] opacity-0 top-[55px]" data-name="primaryTabs" data-node-id="404:3045">
+            <div className="content-stretch flex flex-col h-[55px] items-center justify-center py-[11px] relative shrink-0" data-name=".Tab Option" data-node-id="404:3046">
+              <div className="flex flex-col font-['Clarkson:Medium',sans-serif] justify-center leading-[0] not-italic relative shrink-0 text-[#6e6e6e] text-[14px] whitespace-nowrap" data-node-id="I404:3046;334:84">
+                <p className="leading-[22px]">Content</p>
+              </div>
+            </div>
+            <div className="border-[#0e0e0e] border-b-2 border-solid content-stretch flex flex-col h-[56px] items-center justify-center py-[11px] relative shrink-0" data-name=".Tab Option" data-node-id="404:3047">
+              <div className="flex flex-col font-['Clarkson:Medium',sans-serif] justify-center leading-[0] not-italic relative shrink-0 text-[#0e0e0e] text-[14px] whitespace-nowrap" data-node-id="I404:3047;334:92">
+                <p className="leading-[22px]">Design</p>
+              </div>
+            </div>
+            <div className="content-stretch flex flex-col h-[56px] items-center justify-center py-[11px] relative shrink-0" data-name=".Tab Option" data-node-id="404:3048">
+              <div className="flex flex-col font-['Clarkson:Medium',sans-serif] justify-center leading-[0] not-italic relative shrink-0 text-[#6e6e6e] text-[14px] whitespace-nowrap" data-node-id="I404:3048;334:84">
+                <p className="leading-[22px]">Animation</p>
+              </div>
+            </div>
+          </div>
+          <div className="absolute h-[35px] left-[481px] rounded-[1px] top-[10px] w-[36px]" data-name="addIcon" data-node-id="404:3049">
+            <Plus className="-translate-x-1/2 -translate-y-1/2 absolute content-stretch flex items-center justify-center left-1/2 size-[22px] top-[calc(50%+0.5px)]" />
+          </div>
+          <div className="absolute content-stretch flex flex-col gap-[var(--space-1,0px)] h-[36px] items-start justify-center left-[11px] top-[10px] w-[459px]" data-name="addressBar" data-node-id="404:3051">
+            <div className="border border-[var(--gray\/800,#e7e7e7)] border-solid content-stretch flex h-[36px] items-center justify-between overflow-clip p-[var(--space-2,11px)] relative rounded-[6px] shrink-0 w-full" data-name="Display" data-node-id="404:3052">
+              <div className="overflow-clip relative shrink-0 size-[22px]" data-name="Dropdown Icon" data-node-id="404:3054">
+                <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[9.5px] left-1/2 top-1/2 w-[12px]" data-name="Icon" data-node-id="I404:3054;13267:959">
+                  <img alt="" className="absolute block max-w-none size-full" src={imgIcon7} />
+                </div>
+              </div>
+              <p className="font-['Clarkson:Medium',sans-serif] leading-[0] not-italic overflow-hidden relative shrink-0 text-[14px] text-[color:var(--gray\/100,#0e0e0e)] text-center text-ellipsis whitespace-nowrap" data-node-id="404:3055">
+                <span className="font-['Clarkson:BookProduct',sans-serif] leading-[22px]">{`Component name `}</span>
+                <span className="leading-[22px]">/ index.tsx</span>
+              </p>
+              <div className="overflow-clip relative shrink-0 size-[22px]" data-name="Rotate Right Glyph" data-node-id="404:3056">
+                <div className="-translate-x-1/2 -translate-y-1/2 absolute flex h-[12.922px] items-center justify-center left-[calc(50%-0.12px)] top-[calc(50%-0.46px)] w-[12.249px]" style={{ "--transform-inner-width": "1200", "--transform-inner-height": "19" } as React.CSSProperties}>
+                  <div className="-scale-y-100 flex-none rotate-90">
+                    <div className="h-[12.249px] relative w-[12.922px]" data-name="Icon" data-node-id="I404:3056;13273:635">
+                      <img alt="" className="absolute block max-w-none size-full" src={imgIcon8} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="-translate-x-1/2 -translate-y-1/2 absolute left-[calc(50%+258.5px)] rounded-[var(--radii-1,4px)] size-[36px] top-[calc(50%+0.5px)]" data-name="devMode toggle" data-node-id="404:3057">
+            <Expand className="-translate-x-1/2 -translate-y-1/2 absolute content-stretch flex items-center justify-center left-1/2 overflow-clip size-[22px] top-1/2" />
+          </div>
+        </div>
+        <div className="bg-[var(--gray\/900,#f2f2f2)] border-[var(--gray\/800,#e7e7e7)] border-solid border-t content-stretch flex flex-[1_0_0] flex-col gap-[var(--space-0,0px)] items-start min-h-px min-w-px py-[var(--space-0,0px)] relative w-full z-[1]" data-name="Content View" data-node-id="404:3058">
+          <div className="content-stretch flex flex-[1_0_0] items-start justify-between min-h-px min-w-px pl-[var(--space-1,6px)] pr-[var(--space-2,11px)] relative w-full" data-name="Section 02" data-node-id="404:3059">
+            <div className="content-stretch flex flex-[1_0_0] flex-col h-full items-start min-h-px min-w-px pb-[22px] px-[11px] relative rounded-[6px]" data-name="Code Input" data-node-id="404:3060">
+              <div className="content-stretch flex gap-[6px] items-start mb-[-22px] py-[var(--space-2,11px)] relative shrink-0 w-[600px]" data-node-id="404:3061">
+                <div className="content-stretch flex flex-col items-center justify-center pl-[var(--space-1,6px)] pr-[var(--space-3,16px)] relative shrink-0 w-[31px]" data-name="Line number" data-node-id="I404:3061;338:126633">
+                  <div className="font-['SF_Mono:Regular',sans-serif] leading-[22px] min-w-full not-italic relative shrink-0 text-[#007b96] text-[12px] text-right w-[min-content]" data-node-id="I404:3061;338:126634">
+                    <p className="mb-0 text-[#0e0e0e]">1</p>
+                    <p className="mb-0">2</p>
+                    <p className="mb-0">3</p>
+                    <p className="mb-0">4</p>
+                    <p className="mb-0">5</p>
+                    <p className="mb-0">6</p>
+                    <p className="mb-0">7</p>
+                    <p className="mb-0">8</p>
+                    <p className="mb-0">9</p>
+                    <p className="mb-0">10</p>
+                    <p className="mb-0">11</p>
+                    <p className="mb-0">12</p>
+                    <p className="mb-0">13</p>
+                    <p className="mb-0">14</p>
+                    <p className="mb-0">15</p>
+                    <p className="mb-0">16</p>
+                    <p className="mb-0">17</p>
+                    <p className="mb-0">18</p>
+                    <p className="mb-0">19</p>
+                    <p className="mb-0">20</p>
+                    <p>21</p>
+                  </div>
+                </div>
+                <div className="content-stretch flex flex-[1_0_0] items-start min-h-px min-w-px overflow-clip pl-[6px] pr-[2px] relative" data-name="Code" data-node-id="I404:3061;338:126636">
+                  <div className="flex-[1_0_0] font-['SF_Mono:Regular',sans-serif] leading-[22px] min-h-px min-w-px not-italic relative text-[12px] text-[color:var(--gray\/100,#0e0e0e)] whitespace-pre-wrap" data-node-id="I404:3061;338:126637">
+                    <p className="mb-0">{`import React, { useRef, useCallback } from 'react'`}</p>
+                    <p className="mb-0">&nbsp;</p>
+                    <p className="mb-0">{`export const schema = {`}</p>
+                    <p className="mb-0">{`  image: {`}</p>
+                    <p className="mb-0">{`    type: 'string',`}</p>
+                    <p className="mb-0">{`    label: 'Image',`}</p>
+                    <p className="mb-0">{`    defaultValue: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=450&h=450&fit=crop'`}</p>
+                    <p className="mb-0">{`  },`}</p>
+                    <p className="mb-0">{`  size: {`}</p>
+                    <p className="mb-0">{`    type: 'number',`}</p>
+                    <p className="mb-0">{`    label: 'Size',`}</p>
+                    <p className="mb-0">{`    defaultValue: 300,`}</p>
+                    <p className="mb-0">{`    min: 100,`}</p>
+                    <p className="mb-0">{`    max: 600,`}</p>
+                    <p className="mb-0">{`    step: 10`}</p>
+                    <p className="mb-0">{`  },`}</p>
+                    <p className="mb-0">{`  cornerTop: {`}</p>
+                    <p className="mb-0">{`    type: 'color',`}</p>
+                    <p className="mb-0">{`    label: 'Corner Top',`}</p>
+                    <p className="mb-0">{`    defaultValue: 'hsl(var(--lightaccent-hsl))'`}</p>
+                    <p className="mb-0">{`  },`}</p>
+                    <p className="mb-0">{`  cornerBottom: {`}</p>
+                    <p className="mb-0">{`    type: 'color',`}</p>
+                    <p className="mb-0">{`    label: 'Corner Bottom',`}</p>
+                    <p className="mb-0">{`    defaultValue: 'hsl(var(--accent-hsl))'`}</p>
+                    <p className="mb-0">{`  },`}</p>
+                    <p className="mb-0">{`  overlay: {`}</p>
+                    <p className="mb-0">{`    type: 'color',`}</p>
+                    <p className="mb-0">{`    label: 'Overlay',`}</p>
+                    <p className="mb-0">{`    defaultValue: 'linear-gradient(135deg, hsla(var(--lightaccent-hsl), 0.4), hsla(var(--accent-hsl), 0.4))'`}</p>
+                    <p className="mb-0">{`  },`}</p>
+                    <p className="mb-0">{`  droplet: {`}</p>
+                    <p className="mb-0">{`    type: 'color',`}</p>
+                    <p className="mb-0">{`    label: 'Droplet',`}</p>
+                    <p className="mb-0">{`    defaultValue: 'radial-gradient(circle, transparent 25%, hsla(var(--lightaccent-hsl), 0.4), hsla(var(--accent-hsl), 0.4), transparent 60%)'`}</p>
+                    <p className="mb-0">{`  }`}</p>
+                    <p className="mb-0">{`}`}</p>
+                    <p className="mb-0">&nbsp;</p>
+                    <p className="mb-0">{`export default function HeroImage({`}</p>
+                    <p className="mb-0">{`  image = schema.image.defaultValue,`}</p>
+                    <p className="mb-0">{`  size = schema.size.defaultValue,`}</p>
+                    <p className="mb-0">{`  cornerTop = schema.cornerTop.defaultValue,`}</p>
+                    <p className="mb-0">{`  cornerBottom = schema.cornerBottom.defaultValue,`}</p>
+                    <p className="mb-0">{`  overlay = schema.overlay.defaultValue,`}</p>
+                    <p className="mb-0">{`  droplet = schema.droplet.defaultValue`}</p>
+                    <p className="mb-0">{`}) {`}</p>
+                    <p className="mb-0">{`  const containerRef = useRef(null)`}</p>
+                    <p className="mb-0">{`  const isAnimatingRef = useRef(false)`}</p>
+                    <p className="mb-0">&nbsp;</p>
+                    <p className="mb-0">{`  const handleClick = useCallback(() => {`}</p>
+                    <p className="mb-0">{`    const container = containerRef.current`}</p>
+                    <p className="mb-0">{`    if (!container || isAnimatingRef.current) return`}</p>
+                    <p className="mb-0">{`    isAnimatingRef.current = true`}</p>
+                    <p className="mb-0">{`    container.classList.add('clicked')`}</p>
+                    <p className="mb-0">{`    const colors = [cornerTop, cornerBottom, '#fff']`}</p>
+                    <p className="mb-0">{`    for (let i = 0; i < 20; i++) {`}</p>
+                    <p className="mb-0">{`      const confetti = document.createElement('div')`}</p>
+                    <p className="mb-0">{`      confetti.className = 'pixel-confetti'`}</p>
+                    <p className="mb-0">{`      confetti.style.cssText = \``}</p>
+                    <p className="mb-0">{`        position: absolute;`}</p>
+                    <p className="mb-0">{`        width: 8px;`}</p>
+                    <p className="mb-0">{`        height: 8px;`}</p>
+                    <p className="mb-0">{`        pointer-events: none;`}</p>
+                    <p className="mb-0">{`        z-index: 100;`}</p>
+                    <p className="mb-0">{`        background: ${colors[Math.floor(Math.random() * colors.length)]};`}</p>
+                    <p className="mb-0">{`        left: ${50 + (Math.random() - 0.5) * 20}%;`}</p>
+                    <p className="mb-0">{`        top: ${50 + (Math.random() - 0.5) * 20}%;`}</p>
+                    <p className="mb-0">{`      \``}</p>
+                    <p className="mb-0">{`      const angle = Math.random() * Math.PI * 2`}</p>
+                    <p className="mb-0">{`      const velocity = 100 + Math.random() * 150`}</p>
+                    <p className="mb-0">{`      const vx = Math.cos(angle) * velocity`}</p>
+                    <p className="mb-0">{`      const vy = Math.sin(angle) * velocity`}</p>
+                    <p className="mb-0">{`      confetti.animate([`}</p>
+                    <p className="mb-0">{`        { transform: 'translate(0, 0) scale(1)', opacity: 1 },`}</p>
+                    <p className="mb-0">{`        { transform: \`translate(${vx}px, ${vy}px) scale(0)\`, opacity: 0 }`}</p>
+                    <p className="mb-0">{`      ], {`}</p>
+                    <p className="mb-0">{`        duration: 800 + Math.random() * 400,`}</p>
+                    <p className="mb-0">{`        easing: 'cubic-bezier(0, 0.5, 0.5, 1)'`}</p>
+                    <p className="mb-0">{`      })`}</p>
+                    <p className="mb-0">{`      container.appendChild(confetti)`}</p>
+                    <p className="mb-0">{`      setTimeout(() => confetti.remove(), 1200)`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    setTimeout(() => {`}</p>
+                    <p className="mb-0">{`      container.classList.remove('clicked')`}</p>
+                    <p className="mb-0">{`      isAnimatingRef.current = false`}</p>
+                    <p className="mb-0">{`    }, 800)`}</p>
+                    <p className="mb-0">{`  }, [cornerTop, cornerBottom])`}</p>
+                    <p className="mb-0">&nbsp;</p>
+                    <p className="mb-0">{`  const styles = \``}</p>
+                    <p className="mb-0">{`    @keyframes frameRotate {`}</p>
+                    <p className="mb-0">{`      0% { filter: hue-rotate(0deg); }`}</p>
+                    <p className="mb-0">{`      100% { filter: hue-rotate(360deg); }`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    @keyframes headshotSpin {`}</p>
+                    <p className="mb-0">{`      0% { transform: scale(1) rotate(0deg); }`}</p>
+                    <p className="mb-0">{`      25% { transform: scale(1.1) rotate(5deg); }`}</p>
+                    <p className="mb-0">{`      50% { transform: scale(1.05) rotate(-3deg); }`}</p>
+                    <p className="mb-0">{`      75% { transform: scale(1.08) rotate(2deg); }`}</p>
+                    <p className="mb-0">{`      100% { transform: scale(1) rotate(0deg); }`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    @keyframes headshotBurst {`}</p>
+                    <p className="mb-0">{`      0% { opacity: 0; transform: scale(0.5); }`}</p>
+                    <p className="mb-0">{`      50% { opacity: 1; }`}</p>
+                    <p className="mb-0">{`      100% { opacity: 0; transform: scale(1.5); }`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .hero-container {`}</p>
+                    <p className="mb-0">{`      display: flex;`}</p>
+                    <p className="mb-0">{`      justify-content: center;`}</p>
+                    <p className="mb-0">{`      align-items: center;`}</p>
+                    <p className="mb-0">{`      min-height: 100%;`}</p>
+                    <p className="mb-0">{`      min-width: 100%;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot-container {`}</p>
+                    <p className="mb-0">{`      position: relative;`}</p>
+                    <p className="mb-0">{`      width: min(100%, var(--size));`}</p>
+                    <p className="mb-0">{`      aspect-ratio: 1 / 1;`}</p>
+                    <p className="mb-0">{`      cursor: pointer;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot-container::before {`}</p>
+                    <p className="mb-0">{`      content: '';`}</p>
+                    <p className="mb-0">{`      position: absolute;`}</p>
+                    <p className="mb-0">{`      inset: 0;`}</p>
+                    <p className="mb-0">{`      background: var(--overlay);`}</p>
+                    <p className="mb-0">{`      mix-blend-mode: color;`}</p>
+                    <p className="mb-0">{`      pointer-events: none;`}</p>
+                    <p className="mb-0">{`      transition: opacity 0.5s ease;`}</p>
+                    <p className="mb-0">{`      z-index: 1;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot-container:hover::before {`}</p>
+                    <p className="mb-0">{`      opacity: 0;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot-container.clicked {`}</p>
+                    <p className="mb-0">{`      animation: headshotSpin 0.8s cubic-bezier(0.68, -0.55, 0.265, 1.55);`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot-container.clicked::after {`}</p>
+                    <p className="mb-0">{`      content: '';`}</p>
+                    <p className="mb-0">{`      position: absolute;`}</p>
+                    <p className="mb-0">{`      inset: -20px;`}</p>
+                    <p className="mb-0">{`      background: var(--droplet);`}</p>
+                    <p className="mb-0">{`      animation: headshotBurst 0.8s ease-out forwards;`}</p>
+                    <p className="mb-0">{`      pointer-events: none;`}</p>
+                    <p className="mb-0">{`      z-index: 10;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot-frame {`}</p>
+                    <p className="mb-0">{`      position: absolute;`}</p>
+                    <p className="mb-0">{`      inset: 0;`}</p>
+                    <p className="mb-0">{`      border: 4px solid transparent;`}</p>
+                    <p className="mb-0">{`      background: linear-gradient(135deg, var(--corner-top), var(--corner-bottom)) border-box;`}</p>
+                    <p className="mb-0">{`      -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);`}</p>
+                    <p className="mb-0">{`      -webkit-mask-composite: xor;`}</p>
+                    <p className="mb-0">{`      mask-composite: exclude;`}</p>
+                    <p className="mb-0">{`      animation: frameRotate 10s linear infinite;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot {`}</p>
+                    <p className="mb-0">{`      width: 100%;`}</p>
+                    <p className="mb-0">{`      height: 100%;`}</p>
+                    <p className="mb-0">{`      object-fit: cover;`}</p>
+                    <p className="mb-0">{`      object-position: top;`}</p>
+                    <p className="mb-0">{`      filter: grayscale(100%) contrast(1.1);`}</p>
+                    <p className="mb-0">{`      transition: all 0.5s ease;`}</p>
+                    <p className="mb-0">{`      pointer-events: none;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot-container:hover .headshot,`}</p>
+                    <p className="mb-0">{`    .headshot-container.clicked .headshot {`}</p>
+                    <p className="mb-0">{`      filter: grayscale(0%) contrast(1);`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .pixel-corner {`}</p>
+                    <p className="mb-0">{`      position: absolute;`}</p>
+                    <p className="mb-0">{`      width: 20px;`}</p>
+                    <p className="mb-0">{`      height: 20px;`}</p>
+                    <p className="mb-0">{`      z-index: 2;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .pixel-corner::before,`}</p>
+                    <p className="mb-0">{`    .pixel-corner::after {`}</p>
+                    <p className="mb-0">{`      content: '';`}</p>
+                    <p className="mb-0">{`      position: absolute;`}</p>
+                    <p className="mb-0">{`      background: var(--corner-top);`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.top-left { top: -10px; left: -10px; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.top-left::before { width: 20px; height: 4px; top: 0; left: 0; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.top-left::after { width: 4px; height: 20px; top: 0; left: 0; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.top-right { top: -10px; right: -10px; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.top-right::before { width: 20px; height: 4px; top: 0; right: 0; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.top-right::after { width: 4px; height: 20px; top: 0; right: 0; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.bottom-left { bottom: -10px; left: -10px; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.bottom-left::before { width: 20px; height: 4px; bottom: 0; left: 0; background: var(--corner-bottom); }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.bottom-left::after { width: 4px; height: 20px; bottom: 0; left: 0; background: var(--corner-bottom); }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.bottom-right { bottom: -10px; right: -10px; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.bottom-right::before { width: 20px; height: 4px; bottom: 0; right: 0; background: var(--corner-bottom); }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.bottom-right::after { width: 4px; height: 20px; bottom: 0; right: 0; background: var(--corner-bottom); }`}</p>
+                    <p className="mb-0">{`  \``}</p>
+                    <p className="mb-0">&nbsp;</p>
+                    <p className="mb-0">{`  return (`}</p>
+                    <p className="mb-0">{`    <div`}</p>
+                    <p className="mb-0">{`      className="hero-container"`}</p>
+                    <p className="mb-0">{`      style={{`}</p>
+                    <p className="mb-0">{`        '--corner-top': cornerTop,`}</p>
+                    <p className="mb-0">{`        '--corner-bottom': cornerBottom,`}</p>
+                    <p className="mb-0">{`        '--overlay': overlay,`}</p>
+                    <p className="mb-0">{`        '--droplet': droplet,`}</p>
+                    <p className="mb-0">{`        '--size': \`${size}px\``}</p>
+                    <p className="mb-0">{`      }}`}</p>
+                    <p className="mb-0">{`    >`}</p>
+                    <p className="mb-0">{`      <style>{styles}</style>`}</p>
+                    <p className="mb-0">{`      <div`}</p>
+                    <p className="mb-0">{`        ref={containerRef}`}</p>
+                    <p className="mb-0">{`        className="headshot-container"`}</p>
+                    <p className="mb-0">{`        onClick={handleClick}`}</p>
+                    <p className="mb-0">{`      >`}</p>
+                    <p className="mb-0">{`        <div className="headshot-frame" />`}</p>
+                    <p className="mb-0">{`        <img`}</p>
+                    <p className="mb-0">{`          className="headshot"`}</p>
+                    <p className="mb-0">{`          src={image}`}</p>
+                    <p className="mb-0">{`          alt="Profile"`}</p>
+                    <p className="mb-0">{`          crossOrigin="anonymous"`}</p>
+                    <p className="mb-0">{`        />`}</p>
+                    <p className="mb-0">{`        <div className="pixel-corner top-left" />`}</p>
+                    <p className="mb-0">{`        <div className="pixel-corner top-right" />`}</p>
+                    <p className="mb-0">{`        <div className="pixel-corner bottom-left" />`}</p>
+                    <p className="mb-0">{`        <div className="pixel-corner bottom-right" />`}</p>
+                    <p className="mb-0">{`      </div>`}</p>
+                    <p className="mb-0">{`    </div>`}</p>
+                    <p className="mb-0">{`  )`}</p>
+                    <p className="mb-0">{`}`}</p>
+                    <p>&nbsp;</p>
+                  </div>
+                </div>
+              </div>
+              <div className="content-stretch flex gap-[6px] items-start mb-[-22px] py-[var(--space-2,11px)] relative shrink-0 w-[600px]" data-node-id="404:3062">
+                <div className="content-stretch flex flex-col items-center justify-center pl-[var(--space-1,6px)] pr-[var(--space-3,16px)] relative shrink-0" data-name="Line number" data-node-id="I404:3062;338:126633">
+                  <p className="font-['SF_Mono:Regular',sans-serif] leading-[22px] not-italic relative shrink-0 text-[14px] text-[color:var(--gray\/300,#666)] text-right whitespace-nowrap" data-node-id="I404:3062;338:126634">
+                    2
+                  </p>
+                </div>
+                <div className="content-stretch flex flex-[1_0_0] items-start min-h-px min-w-px overflow-clip pl-[6px] pr-[2px] relative" data-name="Code" data-node-id="I404:3062;338:126636">
+                  <p className="font-['SF_Mono:Regular',sans-serif] leading-[0] not-italic relative shrink-0 text-[14px] text-[color:var(--gray\/100,#0e0e0e)] whitespace-pre" data-node-id="I404:3062;338:126637">
+                    <span className="leading-[22px]">{`  `}</span>
+                    <span className="leading-[22px] text-[#0e0e0e]">console.log(</span>
+                    <span className="leading-[22px] text-[#9a1217]">“hello”</span>
+                    <span className="leading-[22px] text-[#0e0e0e]">)</span>
+                  </p>
+                </div>
+              </div>
+              <div className="content-stretch flex gap-[11px] items-start mb-[-22px] py-[var(--space-2,11px)] relative shrink-0 w-[600px]" data-node-id="404:3063">
+                <div className="content-stretch flex flex-col items-center justify-center pl-[var(--space-1,6px)] pr-[var(--space-3,16px)] relative shrink-0" data-name="Line number" data-node-id="I404:3063;338:126633">
+                  <p className="font-['SF_Mono:Regular',sans-serif] leading-[22px] not-italic relative shrink-0 text-[14px] text-[color:var(--gray\/300,#666)] text-right whitespace-nowrap" data-node-id="I404:3063;338:126634">
+                    3
+                  </p>
+                </div>
+                <div className="content-stretch flex flex-[1_0_0] items-start min-h-px min-w-px overflow-clip pl-[6px] pr-[2px] relative" data-name="Code" data-node-id="I404:3063;338:126636">
+                  <p className="font-['SF_Mono:Regular',sans-serif] leading-[22px] not-italic relative shrink-0 text-[14px] text-[color:var(--gray\/100,#0e0e0e)] whitespace-nowrap" data-node-id="I404:3063;338:126637">{`}`}</p>
+                </div>
+              </div>
+              <div className="content-stretch flex gap-[6px] items-start mb-[-22px] py-[var(--space-2,11px)] relative shrink-0 w-[600px]" data-node-id="404:3064">
+                <div className="content-stretch flex flex-col items-center justify-center pl-[var(--space-1,6px)] pr-[var(--space-3,16px)] relative shrink-0" data-name="Line number" data-node-id="I404:3064;338:126633">
+                  <p className="font-['SF_Mono:Regular',sans-serif] leading-[22px] not-italic relative shrink-0 text-[14px] text-[color:var(--gray\/300,#666)] text-right whitespace-nowrap" data-node-id="I404:3064;338:126634">
+                    4
+                  </p>
+                </div>
+                <div className="content-stretch flex flex-[1_0_0] items-start min-h-px min-w-px overflow-clip pl-[6px] pr-[2px] relative" data-name="Code" data-node-id="I404:3064;338:126636">
+                  <p className="font-['SF_Mono:Regular',sans-serif] leading-[22px] not-italic relative shrink-0 text-[14px] text-[color:var(--gray\/100,#0e0e0e)] whitespace-nowrap" data-node-id="I404:3064;338:126637">
+                    &nbsp;
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="absolute flex h-[585px] items-center justify-center left-[50px] top-[-1px] w-0" style={{ "--transform-inner-width": "1200", "--transform-inner-height": "19" } as React.CSSProperties}>
+            <div className="flex-none rotate-90">
+              <div className="h-0 relative w-[585px]" data-node-id="404:3078">
+                <div className="absolute inset-[-1px_0_0_0]">
+                  <img alt="" className="block max-w-none size-full" src={imgLine499} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+SUPER CRITICAL: The generated React+Tailwind code MUST be converted to match the target project's technology stack and styling system.
+1. Analyze the target codebase to identify: technology stack, styling approach, component patterns, and design tokens
+2. Convert React syntax to the target framework/library
+3. Transform all Tailwind classes to the target styling system while preserving exact visual design
+4. Follow the project's existing patterns and conventions
+DO NOT install any Tailwind as a dependency unless the user instructs you to do so.
+
+Node ids have been added to the code as data attributes, e.g. `data-node-id="1:2"`.
+These styles are contained in the design: Foreground/onStrong: #FFFFFF, Desktop/Label: Font(family: "Clarkson", style: Medium, size: 9.75, weight: 500, lineHeight: 16, letterSpacing: 0.75), Lightest/Gray 300: #6E6E6E, Desktop/Body (medium): Font(family: "Clarkson", style: Medium, size: 14, weight: 500, lineHeight: 22, letterSpacing: 0), Lightest/Gray 100: #0E0E0E, Foreground/default: #0E0E0E, Foreground/muted: #666666, Border/default: #E7E7E7, Desktop/Body (monospace): Font(family: "SF Mono", style: Regular, size: 14, weight: 400, lineHeight: 22, letterSpacing: 0), Background/default: #F2F2F2, Light/Shadow 100: Effect(type: DROP_SHADOW, color: #0000001F, offset: (0, 2), radius: 8, spread: 0); Effect(type: DROP_SHADOW, color: #00000014, offset: (0, 0), radius: 1, spread: 0), Desktop/Action: Font(family: "Clarkson", style: Medium, size: 12, weight: 500, lineHeight: 22, letterSpacing: 0.5), Lightest/Gray 800: #E7E7E7, Background/strong: #0E0E0E, Background/base: #FFFFFF, Light/Gray 100: #0E0E0E, Lightest/Gray 900: #F2F2F2, Lightest/Base: #FFFFFF.
+If the node is connected to a code component in the users codebase via Code Connect, the connected component will be included in the final markup wrapped in a CodeConnectSnippet element, with relevant imports at the top of the file. There are two formats: 1. Single snippet: <CodeConnectSnippet data-snippet-language="React"><TitleComponent>Hello World</TitleComponent></CodeConnectSnippet> 2. Multiple options: <CodeConnectSnippet data-snippet-language="React" options={[<Button variant="primary" />, <Button variant="secondary" />]} /> IMPORTANT: the CodeConnectSnippet wrapper element should not be part of the final code. For the options format, choose the single most appropriate option to use in your implementation. The source of the code component will be in the import path, e.g. import {ComponentName } from 'path/to/component'; IMPORTANT: the import path may not be relative/may point to a URL, so you should search for the component in the codebase and MUST use it if possible.
+Component descriptions: The following components have usage descriptions or documentation links defined in Figma. These descriptions provide important context about the intended usage, best practices, and any constraints for each component. Follow these guidelines when implementing or using these components.
+
+## Plus
+**Node ID:** 207:1543
+
+Plus (aka Add, Plus, Create, New)
+
+## Menu Glyph
+**Node ID:** 216:4882
+
+Menu (aka Home, Hamburger)
+
+## Rotate Right Glyph
+**Node ID:** 216:4871
+
+Rotate Right (aka Spin, Cycle)
+
+## Expand
+**Node ID:** 207:9588
+
+Expand (aka full screen)
+
+## Code Input Line
+**Node ID:** 211:4178
+
+ⓘ Code Input Line:  A subcomponent of the Code Input ⚑ Design Platform Service Desk: http://tinyurl.com/dp-service-desk
+
+**Documentation:**
+- [https://design-platform.squarespace.net/docs/components/compositions/CodeInput/](https://design-platform.squarespace.net/docs/components/compositions/CodeInput/)
+
+## Button
+**Node ID:** 197:703
+
+Buttons are clickable elements used to perform an action. They are easily visible and the nature of their intended action should be immediately apparent.
+
+**Documentation:**
+- [https://design-platform.squarespace.net/develop/primitives/components/Button](https://design-platform.squarespace.net/develop/primitives/components/Button)
+
+## Button
+**Node ID:** 207:932
+
+ⓘ Button README: 
+-----------------
+
+Clickable elements used to perform an action
+
+  
+
+**</> Package:** `@sqs/rosetta-primitives`
+
+  
+
+**■ Last updated:** Aug 17, 2023
+
+Refactored Figma component to behave more predictably inside of autolayouts and better respect overrides when switching between variants. Component design and usage hasn’t changed. Updating instances to the new component will be a breaking change.
+
+  
+
+  
+
+[⚑ Report a bug](https://squarespace.atlassian.net/plugins/servlet/ac/com.thinktilt.proforma.add-on/create-issue-direct?ac.project.key=DP&ac.form.id=3&ac.issuetype.id=1)
+
+**Documentation:**
+- [https://design-platform.squarespace.net/develop/primitives/components/Button](https://design-platform.squarespace.net/develop/primitives/components/Button)
+
+## Button
+**Node ID:** 207:2477
+
+ⓘ Button README: 
+
+Clickable elements used to perform an action
+
+  
+
+  
+
+</> Package: @sqs/rosetta-primitives
+
+  
+
+  
+
+■ Last updated: Feb 09, 2024
+
+Refactored Figma component to behave more predictably inside of autolayouts and better respect overrides when switching between variants. Component design and usage hasn’t changed. Updating instances to the new component will be a breaking change.
+
+  
+
+  
+
+  
+
+  
+
+⚑ Design Platform Service Desk: [http://tinyurl.com/dp-service-desk](http://tinyurl.com/dp-service-desk)
+
+**Documentation:**
+- [https://design-platform.squarespace.net/develop/primitives/components/Button](https://design-platform.squarespace.net/develop/primitives/components/Button)
+
+## Undo
+**Node ID:** 352:6923
+
+Undo (aka Reverse, Change)
+
+## Redo
+**Node ID:** 352:6925
+
+Redo (aka Reverse, Remake, Change)
+
+## Segmented Control
+**Node ID:** 207:2102
+
+Segmented Control is a group of related buttons that acts as a switch; only one option can be selected at a time.
+
+**Documentation:**
+- [https://design-platform.squarespace.net/develop/elements/components/SegmentedControl](https://design-platform.squarespace.net/develop/elements/components/SegmentedControl)
+
+## Desktop
+**Node ID:** 207:6358
+
+Desktop (aka Computer, Mac, Windows)
+
+## Mobile
+**Node ID:** 207:6285
+
+Mobile, iOS, iPhone, Android
+
+## Style
+**Node ID:** 207:8162
+
+Style (aka Paintbrush)
+Image assets are stored on a localhost server. Clients can use these images directly in code as a way to view the image assets the same way they would other remote servers. Images and SVGs will be stored as constants, e.g. const image = 'http://localhost:3845/assets/10c13ac1a228a365cb98a0064b1d5afbc84887b2.png' These constants will be used in the code as the source for the image, e.g. <img src={image} /> This is true for both images and SVGs, so you can use the same approach for both types of assets.
+IMPORTANT: After you call this tool, you MUST call get_screenshot to get a screenshot of the node for context.
+
+=== NODE 396-2257 (docked left) ===
+import Button from './Button';
+
+const imgIcon = "http://localhost:3845/assets/71680aec6f0e46dc5e03fe78dbdf5db6647d92a5.svg";
+const imgIcon1 = "http://localhost:3845/assets/d7c23f7c92af0e5c3704f3878eade61c053c84ed.svg";
+const imgWip1Shot07075V1Master2 = "http://localhost:3845/assets/f0d117bfdc7b07e50f9db44650bed412882ecf43.png";
+const imgWip1Shot07075V1Master1 = "http://localhost:3845/assets/78b39f931e09b456afe4b9f37edc6df1979e5825.svg";
+const imgIcon2 = "http://localhost:3845/assets/769dd6f294b8be5f5713df660e27d07fb120d46e.svg";
+const imgIcon3 = "http://localhost:3845/assets/90bbf7ecc601130b9994c1447b5130e5b4b286e7.svg";
+const imgLine499 = "http://localhost:3845/assets/11f0e440f1475a9f8037c6b81cd67591498ce29f.svg";
+const imgIcon4 = "http://localhost:3845/assets/d4086342f75a6b9df6f4f1e57180447d6c77b4af.svg";
+const imgIcon5 = "http://localhost:3845/assets/51d13461a69ef36ea25e64e6482487d5e37ca6ef.svg";
+
+function Desktop({ className }: { className?: string }) {
+  return (
+    <div className={className || "content-stretch flex items-center justify-center relative size-[22px]"} data-name="Desktop" data-node-id="207:6358">
+      <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[17px] left-1/2 top-[calc(50%+0.5px)] w-[18px]" data-name="Icon" data-node-id="207:6359">
+        <img alt="" className="absolute block max-w-none size-full" src={imgIcon} />
+      </div>
+    </div>
+  );
+}
+type ViewToggleProps = {
+  className?: string;
+  view?: "Segmented Control" | "mWeb";
+};
+
+function ViewToggle({ className, view = "Segmented Control" }: ViewToggleProps) {
+  return (
+    <div className={className || "bg-[#f2f2f2] content-stretch flex items-center justify-center relative rounded-[8px] w-[96px]"} data-node-id="352:6951">
+      <div className="bg-[var(--gray\/900,#f2f2f2)] content-stretch flex flex-[1_0_0] items-center justify-center min-h-px min-w-px relative rounded-[4px]" data-name="Segmented Control" data-node-id="352:6952">
+        <div className="flex-[1_0_0] h-[36px] min-h-px min-w-px relative rounded-[17px]" data-name=".Segmented Control / Option" data-node-id="I352:6952;115:777">
+          <div className="absolute bg-[var(--gray\/base,white)] inset-[2px] overflow-clip rounded-[2px]" data-name="Frame" data-node-id="I352:6952;115:777;119:1175">
+            <Desktop className="-translate-x-1/2 -translate-y-1/2 absolute content-stretch flex items-center justify-center left-1/2 size-[22px] top-1/2" />
+          </div>
+        </div>
+        <div className="flex-[1_0_0] h-[36px] min-h-px min-w-px relative rounded-[17px]" data-name=".Segmented Control / Option" data-node-id="I352:6952;115:778">
+          <div className="absolute inset-[2px] overflow-clip rounded-[2px]" data-name="Frame" data-node-id="I352:6952;115:778;119:1077">
+            <div className="-translate-x-1/2 -translate-y-1/2 absolute content-stretch flex items-center justify-center left-1/2 size-[22px] top-1/2" data-name="Mobile" data-node-id="I352:6952;115:778;119:1150">
+              <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[20px] left-1/2 top-1/2 w-[12px]" data-name="Icon" data-node-id="I352:6952;115:778;119:1150;162:98">
+                <img alt="" className="absolute block max-w-none size-full" src={imgIcon1} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function Component() {
+  return (
+    <div className="bg-[var(--gray\/900,#f2f2f2)] overflow-clip relative rounded-[var(--space-3,16px)] size-full" data-name data-node-id="396:2257">
+      <div className="absolute bg-white border-[var(--gray\/800,#e7e7e7)] border-b border-solid h-[56px] left-0 overflow-clip top-0 w-[1400px]" data-name="Site Toolbar" data-node-id="396:2258">
+        <div className="absolute bg-[#f2f2f2] h-px left-0 right-0 top-[55px]" data-name="Divider" data-node-id="I396:2258;1041:9164" />
+        <div className="-translate-x-1/2 -translate-y-1/2 absolute content-stretch cursor-pointer flex items-center justify-center left-[calc(50%-0.5px)] px-[16px] py-[4px] rounded-[6px] top-[calc(50%+0.5px)]" data-name="Button" data-node-id="I396:2258;1840:7379">
+          <p className="font-['Clarkson:Medium',sans-serif] leading-[0] not-italic relative shrink-0 text-[#0e0e0e] text-[0px] text-[12px] text-center tracking-[0.5px] uppercase whitespace-nowrap" data-node-id="I396:2258;1840:7379;12:259">
+            <span className="leading-[16px]">
+              Home
+              <br aria-hidden="true" />
+            </span>
+            <span className="font-['Clarkson:BookProduct',sans-serif] leading-[16px] text-[#6e6e6e]">Page · Published</span>
+          </p>
+        </div>
+        <div className="-translate-y-1/2 absolute content-stretch flex gap-[12px] items-center left-[11px] top-[calc(50%+0.5px)] w-[213px]" data-name="Left" data-node-id="I396:2258;1041:9156">
+          <div className="bg-[var(--gray\/100,#0e0e0e)] content-stretch flex gap-[4px] h-[36px] items-center justify-center px-[11px] relative rounded-[4px] shrink-0" data-name="Button" data-node-id="I396:2258;2076:24278">
+            <p className="font-['Clarkson:Medium',sans-serif] leading-[22px] not-italic relative shrink-0 text-[12px] text-[color:var(--gray\/base,white)] text-center tracking-[0.5px] uppercase whitespace-nowrap" data-node-id="I396:2258;2076:24278;2787:17116">
+              Save
+            </p>
+          </div>
+          <div className="h-[36px] relative shrink-0 w-[49px]" data-name="Exit" data-node-id="I396:2258;1041:9890">
+            <div className="absolute bg-[var(--gray\/base,white)] content-stretch flex gap-[4px] h-[36px] items-center justify-center left-0 px-[11px] rounded-[4px] top-0" data-name="Button" data-node-id="I396:2258;1041:9890;1041:9862">
+              <p className="font-['Clarkson:Medium',sans-serif] leading-[22px] not-italic relative shrink-0 text-[12px] text-[color:var(--gray\/100,#0e0e0e)] text-center tracking-[0.5px] uppercase whitespace-nowrap" data-node-id="I396:2258;1041:9890;1041:9862;2787:17002">
+                Exit
+              </p>
+            </div>
+          </div>
+          <div className="content-stretch flex gap-[6px] items-center relative shrink-0" data-name="Undo / Redo" data-node-id="I396:2258;1041:9161">
+            <CodeConnectSnippet data-node-id="I396:2258;2076:20781" data-name="Button" data-snippet-language="React">
+              <Button.Secondary size="small">{/* Code Connect Logic Instance */}</Button.Secondary>
+            </CodeConnectSnippet>
+            <CodeConnectSnippet data-node-id="I396:2258;2076:21706" data-name="Button" data-snippet-language="React">
+              <Button.Secondary size="small">{/* Code Connect Logic Instance */}</Button.Secondary>
+            </CodeConnectSnippet>
+          </div>
+        </div>
+        <div className="-translate-y-1/2 absolute content-stretch flex gap-[11px] items-center justify-end right-[11px] top-[calc(50%+0.5px)]" data-name="Right" data-node-id="I396:2258;2077:37284">
+          <ViewToggle className="bg-[#f2f2f2] content-stretch flex items-center justify-center relative rounded-[8px] shrink-0 w-[96px]" />
+          <CodeConnectSnippet data-node-id="I396:2258;2076:13727" data-name="Button" data-snippet-language="React">
+            <Button.Secondary size="small">{/* Code Connect Logic Instance */}</Button.Secondary>
+          </CodeConnectSnippet>
+          <CodeConnectSnippet data-node-id="I396:2258;2077:40281" data-name="Button" data-snippet-language="React">
+            <Button.Secondary size="small">{/* Code Connect Logic Instance */}</Button.Secondary>
+          </CodeConnectSnippet>
+        </div>
+      </div>
+      <div className="absolute bg-[#c48988] h-[836px] overflow-clip right-0 top-[56px] w-[1400px]" data-node-id="396:2259">
+        <div className="absolute contents left-[668px] top-[201.03px]" data-name="Mask Group" data-node-id="396:2260">
+          <div className="absolute h-[695.726px] left-[452.68px] mask-alpha mask-intersect mask-no-clip mask-no-repeat mask-position-[215.318px_59.011px] mask-size-[630.806px_433.066px] top-[142.02px] w-[1044.129px]" data-name="WIP_1_SHOT_07_075_V1_MASTER 1" data-node-id="396:2262" style={{ maskImage: `url('${imgWip1Shot07075V1Master1}')` }}>
+            <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgWip1Shot07075V1Master2} />
+          </div>
+        </div>
+      </div>
+      <div className="absolute content-stretch flex flex-col h-[810px] items-start left-[11px] overflow-clip rounded-[var(--radii-2,8px)] shadow-[0px_0px_1px_0px_rgba(0,0,0,0.08),0px_6px_24px_0px_rgba(0,0,0,0.12)] top-[67px] w-[542px]" data-node-id="396:2265">
+        <div className="bg-[var(--gray\/base,white)] content-stretch flex items-center justify-between overflow-clip p-[11px] relative shrink-0 w-full" data-node-id="396:2287">
+          <div className="content-stretch flex flex-[1_0_0] flex-col gap-[var(--space-1,0px)] h-[36px] items-start justify-center min-h-px min-w-px relative" data-name="addressBar" data-node-id="396:2288">
+            <div className="border border-[var(--gray\/800,#e7e7e7)] border-solid content-stretch flex h-[36px] items-center justify-between overflow-clip p-[var(--space-2,11px)] relative rounded-[6px] shrink-0 w-full" data-name="Display" data-node-id="396:2289">
+              <div className="grid-cols-[max-content] grid-rows-[max-content] inline-grid leading-[0] place-items-start relative shrink-0" data-node-id="396:2291">
+                <div className="col-1 ml-0 mt-0 relative row-1 size-[22px]" data-name="Dropdown Icon" data-node-id="396:2292">
+                  <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[14px] left-1/2 top-1/2 w-[16px]" data-name="Icon" data-node-id="I396:2292;10382:6">
+                    <img alt="" className="absolute block max-w-none size-full" src={imgIcon2} />
+                  </div>
+                </div>
+                <p className="col-1 font-['Clarkson:BookProduct',sans-serif] ml-[33px] mt-0 not-italic overflow-hidden relative row-1 text-[14px] text-[color:var(--gray\/100,#0e0e0e)] text-ellipsis whitespace-nowrap" data-node-id="396:2293">
+                  <span className="leading-[22px] text-[#b7b7b7]">Folder Name</span>
+                  <span className="leading-[22px]">/index.tsx</span>
+                </p>
+              </div>
+              <div className="overflow-clip relative shrink-0 size-[22px]" data-name="Chevron Down Glyph" data-node-id="396:2294">
+                <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[7.121px] left-1/2 top-[calc(50%+0.5px)] w-[10px]" data-name="Icon" data-node-id="I396:2294;8124:611">
+                  <img alt="" className="absolute block max-w-none size-full" src={imgIcon3} />
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="content-stretch flex gap-[11px] items-center pl-[var(--space-3,16px)] relative shrink-0" data-node-id="404:3128">
+            <div className="overflow-clip relative shrink-0 size-[36px]" data-node-id="404:3112">
+              <CodeConnectSnippet data-node-id="404:3113" data-name="Button" data-snippet-language="React">
+                <Button.Secondary size="small">{/* Code Connect Logic Instance */}</Button.Secondary>
+              </CodeConnectSnippet>
+            </div>
+            <div className="overflow-clip relative shrink-0 size-[36px]" data-node-id="396:2295">
+              <CodeConnectSnippet data-node-id="396:2296" data-name="Button" data-snippet-language="React">
+                <Button.Secondary size="small">{/* Code Connect Logic Instance */}</Button.Secondary>
+              </CodeConnectSnippet>
+            </div>
+            <div className="overflow-clip relative shrink-0 size-[36px]" data-node-id="396:2297">
+              <CodeConnectSnippet data-node-id="396:2298" data-name="Button" data-snippet-language="React">
+                <Button.Secondary size="small">{/* Code Connect Logic Instance */}</Button.Secondary>
+              </CodeConnectSnippet>
+            </div>
+          </div>
+        </div>
+        <div className="bg-[var(--gray\/900,#f2f2f2)] border-[var(--gray\/800,#e7e7e7)] border-r border-solid h-[779px] overflow-clip relative shrink-0 w-full" data-name="Content View" data-node-id="396:2266">
+          <div className="absolute content-stretch flex gap-[6px] h-[777px] items-start left-0 pl-[var(--space-1,6px)] pr-[var(--space-2,11px)] top-0 w-[564px]" data-name="Section 02" data-node-id="396:2267">
+            <div className="content-stretch flex flex-col h-full items-start justify-between overflow-clip pb-[22px] relative rounded-[6px] shrink-0 w-[558px]" data-name="Code Input" data-node-id="396:2268">
+              <div className="content-stretch flex gap-[6px] items-start mb-[-22px] py-[var(--space-2,11px)] relative shrink-0 w-[600px]" data-node-id="396:2269">
+                <div className="content-stretch flex flex-col items-center justify-center pl-[var(--space-1,6px)] pr-[var(--space-3,16px)] relative shrink-0 w-[31px]" data-name="Line number" data-node-id="I396:2269;338:126633">
+                  <div className="font-['SF_Mono:Regular',sans-serif] leading-[22px] min-w-full not-italic relative shrink-0 text-[#007b96] text-[12px] text-right w-[min-content]" data-node-id="I396:2269;338:126634">
+                    <p className="mb-0 text-[#0e0e0e]">1</p>
+                    <p className="mb-0">2</p>
+                    <p className="mb-0">3</p>
+                    <p className="mb-0">4</p>
+                    <p className="mb-0">5</p>
+                    <p className="mb-0">6</p>
+                    <p className="mb-0">7</p>
+                    <p className="mb-0">8</p>
+                    <p className="mb-0">9</p>
+                    <p className="mb-0">10</p>
+                    <p className="mb-0">11</p>
+                    <p className="mb-0">12</p>
+                    <p className="mb-0">13</p>
+                    <p className="mb-0">14</p>
+                    <p className="mb-0">15</p>
+                    <p className="mb-0">16</p>
+                    <p className="mb-0">17</p>
+                    <p className="mb-0">18</p>
+                    <p className="mb-0">19</p>
+                    <p className="mb-0">20</p>
+                    <p className="mb-0">21</p>
+                    <p className="mb-0">22</p>
+                    <p className="mb-0">23</p>
+                    <p className="mb-0">24</p>
+                    <p className="mb-0">25</p>
+                    <p className="mb-0">26</p>
+                    <p className="mb-0">27</p>
+                    <p className="mb-0">28</p>
+                    <p className="mb-0">29</p>
+                    <p className="mb-0">30</p>
+                    <p className="mb-0">31</p>
+                    <p className="mb-0">32</p>
+                    <p className="mb-0">33</p>
+                    <p className="mb-0">34</p>
+                    <p className="mb-0">35</p>
+                    <p className="mb-0">36</p>
+                    <p className="mb-0">37</p>
+                    <p className="mb-0">38</p>
+                    <p className="mb-0">18</p>
+                    <p className="mb-0">19</p>
+                    <p className="mb-0">20</p>
+                    <p>21</p>
+                  </div>
+                </div>
+                <div className="content-stretch flex flex-[1_0_0] items-start min-h-px min-w-px overflow-clip pl-[6px] pr-[2px] relative" data-name="Code" data-node-id="I396:2269;338:126636">
+                  <div className="font-['SF_Mono:Regular',sans-serif] leading-[18px] not-italic relative shrink-0 text-[10px] text-[color:var(--gray\/100,#0e0e0e)] whitespace-nowrap whitespace-pre" data-node-id="I396:2269;338:126637">
+                    <p className="mb-0">{`import React, { useRef, useCallback } from 'react'`}</p>
+                    <p className="mb-0">&nbsp;</p>
+                    <p className="mb-0">{`export const schema = {`}</p>
+                    <p className="mb-0">{`  image: {`}</p>
+                    <p className="mb-0">{`    type: 'string',`}</p>
+                    <p className="mb-0">{`    label: 'Image',`}</p>
+                    <p className="mb-0">{`    defaultValue: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=450&h=450&fit=crop'`}</p>
+                    <p className="mb-0">{`  },`}</p>
+                    <p className="mb-0">{`  size: {`}</p>
+                    <p className="mb-0">{`    type: 'number',`}</p>
+                    <p className="mb-0">{`    label: 'Size',`}</p>
+                    <p className="mb-0">{`    defaultValue: 300,`}</p>
+                    <p className="mb-0">{`    min: 100,`}</p>
+                    <p className="mb-0">{`    max: 600,`}</p>
+                    <p className="mb-0">{`    step: 10`}</p>
+                    <p className="mb-0">{`  },`}</p>
+                    <p className="mb-0">{`  cornerTop: {`}</p>
+                    <p className="mb-0">{`    type: 'color',`}</p>
+                    <p className="mb-0">{`    label: 'Corner Top',`}</p>
+                    <p className="mb-0">{`    defaultValue: 'hsl(var(--lightaccent-hsl))'`}</p>
+                    <p className="mb-0">{`  },`}</p>
+                    <p className="mb-0">{`  cornerBottom: {`}</p>
+                    <p className="mb-0">{`    type: 'color',`}</p>
+                    <p className="mb-0">{`    label: 'Corner Bottom',`}</p>
+                    <p className="mb-0">{`    defaultValue: 'hsl(var(--accent-hsl))'`}</p>
+                    <p className="mb-0">{`  },`}</p>
+                    <p className="mb-0">{`  overlay: {`}</p>
+                    <p className="mb-0">{`    type: 'color',`}</p>
+                    <p className="mb-0">{`    label: 'Overlay',`}</p>
+                    <p className="mb-0">{`    defaultValue: 'linear-gradient(135deg, hsla(var(--lightaccent-hsl), 0.4), hsla(var(--accent-hsl), 0.4))'`}</p>
+                    <p className="mb-0">{`  },`}</p>
+                    <p className="mb-0">{`  droplet: {`}</p>
+                    <p className="mb-0">{`    type: 'color',`}</p>
+                    <p className="mb-0">{`    label: 'Droplet',`}</p>
+                    <p className="mb-0">{`    defaultValue: 'radial-gradient(circle, transparent 25%, hsla(var(--lightaccent-hsl), 0.4), hsla(var(--accent-hsl), 0.4), transparent 60%)'`}</p>
+                    <p className="mb-0">{`  }`}</p>
+                    <p className="mb-0">{`}`}</p>
+                    <p className="mb-0">&nbsp;</p>
+                    <p className="mb-0">{`export default function HeroImage({`}</p>
+                    <p className="mb-0">{`  image = schema.image.defaultValue,`}</p>
+                    <p className="mb-0">{`  size = schema.size.defaultValue,`}</p>
+                    <p className="mb-0">{`  cornerTop = schema.cornerTop.defaultValue,`}</p>
+                    <p className="mb-0">{`  cornerBottom = schema.cornerBottom.defaultValue,`}</p>
+                    <p className="mb-0">{`  overlay = schema.overlay.defaultValue,`}</p>
+                    <p className="mb-0">{`  droplet = schema.droplet.defaultValue`}</p>
+                    <p className="mb-0">{`}) {`}</p>
+                    <p className="mb-0">{`  const containerRef = useRef(null)`}</p>
+                    <p className="mb-0">{`  const isAnimatingRef = useRef(false)`}</p>
+                    <p className="mb-0">&nbsp;</p>
+                    <p className="mb-0">{`  const handleClick = useCallback(() => {`}</p>
+                    <p className="mb-0">{`    const container = containerRef.current`}</p>
+                    <p className="mb-0">{`    if (!container || isAnimatingRef.current) return`}</p>
+                    <p className="mb-0">{`    isAnimatingRef.current = true`}</p>
+                    <p className="mb-0">{`    container.classList.add('clicked')`}</p>
+                    <p className="mb-0">{`    const colors = [cornerTop, cornerBottom, '#fff']`}</p>
+                    <p className="mb-0">{`    for (let i = 0; i < 20; i++) {`}</p>
+                    <p className="mb-0">{`      const confetti = document.createElement('div')`}</p>
+                    <p className="mb-0">{`      confetti.className = 'pixel-confetti'`}</p>
+                    <p className="mb-0">{`      confetti.style.cssText = \``}</p>
+                    <p className="mb-0">{`        position: absolute;`}</p>
+                    <p className="mb-0">{`        width: 8px;`}</p>
+                    <p className="mb-0">{`        height: 8px;`}</p>
+                    <p className="mb-0">{`        pointer-events: none;`}</p>
+                    <p className="mb-0">{`        z-index: 100;`}</p>
+                    <p className="mb-0">{`        background: ${colors[Math.floor(Math.random() * colors.length)]};`}</p>
+                    <p className="mb-0">{`        left: ${50 + (Math.random() - 0.5) * 20}%;`}</p>
+                    <p className="mb-0">{`        top: ${50 + (Math.random() - 0.5) * 20}%;`}</p>
+                    <p className="mb-0">{`      \``}</p>
+                    <p className="mb-0">{`      const angle = Math.random() * Math.PI * 2`}</p>
+                    <p className="mb-0">{`      const velocity = 100 + Math.random() * 150`}</p>
+                    <p className="mb-0">{`      const vx = Math.cos(angle) * velocity`}</p>
+                    <p className="mb-0">{`      const vy = Math.sin(angle) * velocity`}</p>
+                    <p className="mb-0">{`      confetti.animate([`}</p>
+                    <p className="mb-0">{`        { transform: 'translate(0, 0) scale(1)', opacity: 1 },`}</p>
+                    <p className="mb-0">{`        { transform: \`translate(${vx}px, ${vy}px) scale(0)\`, opacity: 0 }`}</p>
+                    <p className="mb-0">{`      ], {`}</p>
+                    <p className="mb-0">{`        duration: 800 + Math.random() * 400,`}</p>
+                    <p className="mb-0">{`        easing: 'cubic-bezier(0, 0.5, 0.5, 1)'`}</p>
+                    <p className="mb-0">{`      })`}</p>
+                    <p className="mb-0">{`      container.appendChild(confetti)`}</p>
+                    <p className="mb-0">{`      setTimeout(() => confetti.remove(), 1200)`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    setTimeout(() => {`}</p>
+                    <p className="mb-0">{`      container.classList.remove('clicked')`}</p>
+                    <p className="mb-0">{`      isAnimatingRef.current = false`}</p>
+                    <p className="mb-0">{`    }, 800)`}</p>
+                    <p className="mb-0">{`  }, [cornerTop, cornerBottom])`}</p>
+                    <p className="mb-0">&nbsp;</p>
+                    <p className="mb-0">{`  const styles = \``}</p>
+                    <p className="mb-0">{`    @keyframes frameRotate {`}</p>
+                    <p className="mb-0">{`      0% { filter: hue-rotate(0deg); }`}</p>
+                    <p className="mb-0">{`      100% { filter: hue-rotate(360deg); }`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    @keyframes headshotSpin {`}</p>
+                    <p className="mb-0">{`      0% { transform: scale(1) rotate(0deg); }`}</p>
+                    <p className="mb-0">{`      25% { transform: scale(1.1) rotate(5deg); }`}</p>
+                    <p className="mb-0">{`      50% { transform: scale(1.05) rotate(-3deg); }`}</p>
+                    <p className="mb-0">{`      75% { transform: scale(1.08) rotate(2deg); }`}</p>
+                    <p className="mb-0">{`      100% { transform: scale(1) rotate(0deg); }`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    @keyframes headshotBurst {`}</p>
+                    <p className="mb-0">{`      0% { opacity: 0; transform: scale(0.5); }`}</p>
+                    <p className="mb-0">{`      50% { opacity: 1; }`}</p>
+                    <p className="mb-0">{`      100% { opacity: 0; transform: scale(1.5); }`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .hero-container {`}</p>
+                    <p className="mb-0">{`      display: flex;`}</p>
+                    <p className="mb-0">{`      justify-content: center;`}</p>
+                    <p className="mb-0">{`      align-items: center;`}</p>
+                    <p className="mb-0">{`      min-height: 100%;`}</p>
+                    <p className="mb-0">{`      min-width: 100%;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot-container {`}</p>
+                    <p className="mb-0">{`      position: relative;`}</p>
+                    <p className="mb-0">{`      width: min(100%, var(--size));`}</p>
+                    <p className="mb-0">{`      aspect-ratio: 1 / 1;`}</p>
+                    <p className="mb-0">{`      cursor: pointer;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot-container::before {`}</p>
+                    <p className="mb-0">{`      content: '';`}</p>
+                    <p className="mb-0">{`      position: absolute;`}</p>
+                    <p className="mb-0">{`      inset: 0;`}</p>
+                    <p className="mb-0">{`      background: var(--overlay);`}</p>
+                    <p className="mb-0">{`      mix-blend-mode: color;`}</p>
+                    <p className="mb-0">{`      pointer-events: none;`}</p>
+                    <p className="mb-0">{`      transition: opacity 0.5s ease;`}</p>
+                    <p className="mb-0">{`      z-index: 1;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot-container:hover::before {`}</p>
+                    <p className="mb-0">{`      opacity: 0;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot-container.clicked {`}</p>
+                    <p className="mb-0">{`      animation: headshotSpin 0.8s cubic-bezier(0.68, -0.55, 0.265, 1.55);`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot-container.clicked::after {`}</p>
+                    <p className="mb-0">{`      content: '';`}</p>
+                    <p className="mb-0">{`      position: absolute;`}</p>
+                    <p className="mb-0">{`      inset: -20px;`}</p>
+                    <p className="mb-0">{`      background: var(--droplet);`}</p>
+                    <p className="mb-0">{`      animation: headshotBurst 0.8s ease-out forwards;`}</p>
+                    <p className="mb-0">{`      pointer-events: none;`}</p>
+                    <p className="mb-0">{`      z-index: 10;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot-frame {`}</p>
+                    <p className="mb-0">{`      position: absolute;`}</p>
+                    <p className="mb-0">{`      inset: 0;`}</p>
+                    <p className="mb-0">{`      border: 4px solid transparent;`}</p>
+                    <p className="mb-0">{`      background: linear-gradient(135deg, var(--corner-top), var(--corner-bottom)) border-box;`}</p>
+                    <p className="mb-0">{`      -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);`}</p>
+                    <p className="mb-0">{`      -webkit-mask-composite: xor;`}</p>
+                    <p className="mb-0">{`      mask-composite: exclude;`}</p>
+                    <p className="mb-0">{`      animation: frameRotate 10s linear infinite;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot {`}</p>
+                    <p className="mb-0">{`      width: 100%;`}</p>
+                    <p className="mb-0">{`      height: 100%;`}</p>
+                    <p className="mb-0">{`      object-fit: cover;`}</p>
+                    <p className="mb-0">{`      object-position: top;`}</p>
+                    <p className="mb-0">{`      filter: grayscale(100%) contrast(1.1);`}</p>
+                    <p className="mb-0">{`      transition: all 0.5s ease;`}</p>
+                    <p className="mb-0">{`      pointer-events: none;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .headshot-container:hover .headshot,`}</p>
+                    <p className="mb-0">{`    .headshot-container.clicked .headshot {`}</p>
+                    <p className="mb-0">{`      filter: grayscale(0%) contrast(1);`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .pixel-corner {`}</p>
+                    <p className="mb-0">{`      position: absolute;`}</p>
+                    <p className="mb-0">{`      width: 20px;`}</p>
+                    <p className="mb-0">{`      height: 20px;`}</p>
+                    <p className="mb-0">{`      z-index: 2;`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .pixel-corner::before,`}</p>
+                    <p className="mb-0">{`    .pixel-corner::after {`}</p>
+                    <p className="mb-0">{`      content: '';`}</p>
+                    <p className="mb-0">{`      position: absolute;`}</p>
+                    <p className="mb-0">{`      background: var(--corner-top);`}</p>
+                    <p className="mb-0">{`    }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.top-left { top: -10px; left: -10px; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.top-left::before { width: 20px; height: 4px; top: 0; left: 0; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.top-left::after { width: 4px; height: 20px; top: 0; left: 0; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.top-right { top: -10px; right: -10px; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.top-right::before { width: 20px; height: 4px; top: 0; right: 0; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.top-right::after { width: 4px; height: 20px; top: 0; right: 0; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.bottom-left { bottom: -10px; left: -10px; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.bottom-left::before { width: 20px; height: 4px; bottom: 0; left: 0; background: var(--corner-bottom); }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.bottom-left::after { width: 4px; height: 20px; bottom: 0; left: 0; background: var(--corner-bottom); }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.bottom-right { bottom: -10px; right: -10px; }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.bottom-right::before { width: 20px; height: 4px; bottom: 0; right: 0; background: var(--corner-bottom); }`}</p>
+                    <p className="mb-0">{`    .pixel-corner.bottom-right::after { width: 4px; height: 20px; bottom: 0; right: 0; background: var(--corner-bottom); }`}</p>
+                    <p className="mb-0">{`  \``}</p>
+                    <p className="mb-0">&nbsp;</p>
+                    <p className="mb-0">{`  return (`}</p>
+                    <p className="mb-0">{`    <div`}</p>
+                    <p className="mb-0">{`      className="hero-container"`}</p>
+                    <p className="mb-0">{`      style={{`}</p>
+                    <p className="mb-0">{`        '--corner-top': cornerTop,`}</p>
+                    <p className="mb-0">{`        '--corner-bottom': cornerBottom,`}</p>
+                    <p className="mb-0">{`        '--overlay': overlay,`}</p>
+                    <p className="mb-0">{`        '--droplet': droplet,`}</p>
+                    <p className="mb-0">{`        '--size': \`${size}px\``}</p>
+                    <p className="mb-0">{`      }}`}</p>
+                    <p className="mb-0">{`    >`}</p>
+                    <p className="mb-0">{`      <style>{styles}</style>`}</p>
+                    <p className="mb-0">{`      <div`}</p>
+                    <p className="mb-0">{`        ref={containerRef}`}</p>
+                    <p className="mb-0">{`        className="headshot-container"`}</p>
+                    <p className="mb-0">{`        onClick={handleClick}`}</p>
+                    <p className="mb-0">{`      >`}</p>
+                    <p className="mb-0">{`        <div className="headshot-frame" />`}</p>
+                    <p className="mb-0">{`        <img`}</p>
+                    <p className="mb-0">{`          className="headshot"`}</p>
+                    <p className="mb-0">{`          src={image}`}</p>
+                    <p className="mb-0">{`          alt="Profile"`}</p>
+                    <p className="mb-0">{`          crossOrigin="anonymous"`}</p>
+                    <p className="mb-0">{`        />`}</p>
+                    <p className="mb-0">{`        <div className="pixel-corner top-left" />`}</p>
+                    <p className="mb-0">{`        <div className="pixel-corner top-right" />`}</p>
+                    <p className="mb-0">{`        <div className="pixel-corner bottom-left" />`}</p>
+                    <p className="mb-0">{`        <div className="pixel-corner bottom-right" />`}</p>
+                    <p className="mb-0">{`      </div>`}</p>
+                    <p className="mb-0">{`    </div>`}</p>
+                    <p className="mb-0">{`  )`}</p>
+                    <p className="mb-0">{`}`}</p>
+                    <p>&nbsp;</p>
+                  </div>
+                </div>
+              </div>
+              <div className="content-stretch flex gap-[6px] items-start mb-[-22px] py-[var(--space-2,11px)] relative shrink-0 w-[600px]" data-node-id="396:2270">
+                <div className="content-stretch flex flex-col items-center justify-center pl-[var(--space-1,6px)] pr-[var(--space-3,16px)] relative shrink-0" data-name="Line number" data-node-id="I396:2270;338:126633">
+                  <p className="font-['SF_Mono:Regular',sans-serif] leading-[22px] not-italic relative shrink-0 text-[14px] text-[color:var(--gray\/300,#666)] text-right whitespace-nowrap" data-node-id="I396:2270;338:126634">
+                    2
+                  </p>
+                </div>
+                <div className="content-stretch flex flex-[1_0_0] items-start min-h-px min-w-px overflow-clip pl-[6px] pr-[2px] relative" data-name="Code" data-node-id="I396:2270;338:126636">
+                  <p className="font-['SF_Mono:Regular',sans-serif] leading-[0] not-italic relative shrink-0 text-[14px] text-[color:var(--gray\/100,#0e0e0e)] whitespace-pre" data-node-id="I396:2270;338:126637">
+                    <span className="leading-[22px]">{`  `}</span>
+                    <span className="leading-[22px] text-[#0e0e0e]">console.log(</span>
+                    <span className="leading-[22px] text-[#9a1217]">“hello”</span>
+                    <span className="leading-[22px] text-[#0e0e0e]">)</span>
+                  </p>
+                </div>
+              </div>
+              <div className="content-stretch flex gap-[11px] items-start mb-[-22px] py-[var(--space-2,11px)] relative shrink-0 w-[600px]" data-node-id="396:2271">
+                <div className="content-stretch flex flex-col items-center justify-center pl-[var(--space-1,6px)] pr-[var(--space-3,16px)] relative shrink-0" data-name="Line number" data-node-id="I396:2271;338:126633">
+                  <p className="font-['SF_Mono:Regular',sans-serif] leading-[22px] not-italic relative shrink-0 text-[14px] text-[color:var(--gray\/300,#666)] text-right whitespace-nowrap" data-node-id="I396:2271;338:126634">
+                    3
+                  </p>
+                </div>
+                <div className="content-stretch flex flex-[1_0_0] items-start min-h-px min-w-px overflow-clip pl-[6px] pr-[2px] relative" data-name="Code" data-node-id="I396:2271;338:126636">
+                  <p className="font-['SF_Mono:Regular',sans-serif] leading-[22px] not-italic relative shrink-0 text-[14px] text-[color:var(--gray\/100,#0e0e0e)] whitespace-nowrap" data-node-id="I396:2271;338:126637">{`}`}</p>
+                </div>
+              </div>
+              <div className="content-stretch flex gap-[6px] items-start mb-[-22px] py-[var(--space-2,11px)] relative shrink-0 w-[600px]" data-node-id="396:2272">
+                <div className="content-stretch flex flex-col h-[22px] items-center justify-center pl-[var(--space-1,6px)] pr-[var(--space-3,16px)] shrink-0 w-[31px]" data-name="Line number" data-node-id="I396:2272;338:126633" />
+                <div className="content-stretch flex flex-[1_0_0] items-start min-h-px min-w-px overflow-clip pl-[6px] pr-[2px] relative" data-name="Code" data-node-id="I396:2272;338:126636">
+                  <p className="font-['SF_Mono:Regular',sans-serif] leading-[22px] not-italic relative shrink-0 text-[14px] text-[color:var(--gray\/100,#0e0e0e)] whitespace-nowrap" data-node-id="I396:2272;338:126637">
+                    &nbsp;
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="absolute flex h-[755px] items-center justify-center left-[44px] top-0 w-0" style={{ "--transform-inner-width": "1200", "--transform-inner-height": "19" } as React.CSSProperties}>
+            <div className="flex-none rotate-90">
+              <div className="h-0 relative w-[755px]" data-node-id="396:2286">
+                <div className="absolute inset-[-1px_0_0_0]">
+                  <img alt="" className="block max-w-none size-full" src={imgLine499} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="bg-[var(--gray\/base,white)] content-stretch flex gap-[11px] items-center overflow-clip p-[11px] relative shrink-0" data-node-id="396:2498">
+          <div className="content-stretch flex flex-col gap-[var(--space-1,0px)] h-[36px] items-start justify-center relative shrink-0 w-[426px]" data-name="addressBar" data-node-id="396:2499">
+            <div className="border border-[var(--gray\/800,#e7e7e7)] border-solid content-stretch flex h-[36px] items-center justify-between overflow-clip p-[var(--space-2,11px)] relative rounded-[6px] shrink-0 w-full" data-name="Display" data-node-id="396:2500">
+              <div className="grid-cols-[max-content] grid-rows-[max-content] inline-grid leading-[0] place-items-start relative shrink-0" data-node-id="396:2502">
+                <div className="col-1 ml-0 mt-0 relative row-1 size-[22px]" data-name="Dropdown Icon" data-node-id="396:2503">
+                  <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[14px] left-1/2 top-1/2 w-[16px]" data-name="Icon" data-node-id="I396:2503;10382:6">
+                    <img alt="" className="absolute block max-w-none size-full" src={imgIcon2} />
+                  </div>
+                </div>
+                <p className="col-1 font-['Clarkson:Medium',sans-serif] leading-[22px] ml-[33px] mt-0 not-italic overflow-hidden relative row-1 text-[14px] text-[color:var(--gray\/100,#0e0e0e)] text-center text-ellipsis whitespace-nowrap" data-node-id="396:2504">
+                  index.tsx
+                </p>
+              </div>
+              <div className="overflow-clip relative shrink-0 size-[22px]" data-name="Rotate Right Glyph" data-node-id="396:2505">
+                <div className="-translate-x-1/2 -translate-y-1/2 absolute flex h-[12.922px] items-center justify-center left-[calc(50%-0.12px)] top-[calc(50%-0.46px)] w-[12.249px]" style={{ "--transform-inner-width": "1200", "--transform-inner-height": "19" } as React.CSSProperties}>
+                  <div className="-scale-y-100 flex-none rotate-90">
+                    <div className="h-[12.249px] relative w-[12.922px]" data-name="Icon" data-node-id="I396:2505;13273:635">
+                      <img alt="" className="absolute block max-w-none size-full" src={imgIcon4} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="overflow-clip relative shrink-0 size-[36px]" data-node-id="396:2506">
+            <CodeConnectSnippet data-node-id="396:2507" data-name="Button" data-snippet-language="React">
+              <Button.Secondary size="small">{/* Code Connect Logic Instance */}</Button.Secondary>
+            </CodeConnectSnippet>
+          </div>
+          <div className="overflow-clip relative shrink-0 size-[36px]" data-node-id="396:2508">
+            <CodeConnectSnippet data-node-id="396:2509" data-name="Button" data-snippet-language="React">
+              <Button.Secondary size="small">{/* Code Connect Logic Instance */}</Button.Secondary>
+            </CodeConnectSnippet>
+          </div>
+        </div>
+      </div>
+      <div className="absolute contents left-[477px] top-[10px]" data-node-id="396:2299">
+        <div className="absolute border border-[var(--gray\/800,#e7e7e7)] border-solid h-[36px] left-[477px] overflow-clip rounded-[var(--radii-2,8px)] top-[10px] w-[400px]" data-node-id="396:2300">
+          <div className="-translate-x-1/2 absolute content-stretch flex flex-col gap-[var(--space-1,6px)] items-start left-1/2 top-[-1px] w-[400px]" data-name="Dropdown" data-node-id="396:2301">
+            <div className="bg-[var(--gray\/base,white)] content-stretch flex gap-[6px] h-[36px] items-center overflow-clip pl-[var(--space-2,11px)] pr-[var(--space-1,6px)] py-[var(--space-2,11px)] relative rounded-[2px] shrink-0 w-full" data-name="Display" data-node-id="396:2307">
+              <p className="flex-[1_0_0] font-['Clarkson:Medium',sans-serif] leading-[22px] min-h-px min-w-px not-italic overflow-hidden relative text-[14px] text-[color:var(--gray\/100,#0e0e0e)] text-center text-ellipsis whitespace-nowrap" data-node-id="396:2308">
+                Component name
+              </p>
+              <div className="content-stretch flex items-center justify-center relative shrink-0 size-[22px]" data-name="Dropdown Icon" data-node-id="396:2309">
+                <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[7.5px] left-1/2 top-[calc(50%+0.25px)] w-[10px]" data-name="Icon" data-node-id="I396:2309;5005:1960">
+                  <img alt="" className="absolute block max-w-none size-full" src={imgIcon5} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="absolute left-[888px] overflow-clip size-[36px] top-[10px]" data-node-id="396:2310">
+          <CodeConnectSnippet data-node-id="396:2311" data-name="Button" data-snippet-language="React">
+            <Button.Secondary size="small">{/* Code Connect Logic Instance */}</Button.Secondary>
+          </CodeConnectSnippet>
+        </div>
+      </div>
+    </div>
+  );
+}
+SUPER CRITICAL: The generated React+Tailwind code MUST be converted to match the target project's technology stack and styling system.
+1. Analyze the target codebase to identify: technology stack, styling approach, component patterns, and design tokens
+2. Convert React syntax to the target framework/library
+3. Transform all Tailwind classes to the target styling system while preserving exact visual design
+4. Follow the project's existing patterns and conventions
+DO NOT install any Tailwind as a dependency unless the user instructs you to do so.
+
+Node ids have been added to the code as data attributes, e.g. `data-node-id="1:2"`.
+These styles are contained in the design: Lightest/Gray 100: #0E0E0E, Desktop/Action: Font(family: "Clarkson", style: Medium, size: 12, weight: 500, lineHeight: 22, letterSpacing: 0.5), Lightest/Gray 800: #E7E7E7, Foreground/onStrong: #FFFFFF, Background/strong: #0E0E0E, Foreground/default: #0E0E0E, Background/base: #FFFFFF, Light/Gray 100: #0E0E0E, Foreground/muted: #666666, Background/default: #F2F2F2, Lightest/Gray 900: #F2F2F2, Lightest/Base: #FFFFFF, Border/default: #E7E7E7, Desktop/Body (book): Font(family: "Clarkson", style: BookProduct, size: 14, weight: 400, lineHeight: 22, letterSpacing: 0), Desktop/Body (monospace): Font(family: "SF Mono", style: Regular, size: 14, weight: 400, lineHeight: 22, letterSpacing: 0), Desktop/Body (medium): Font(family: "Clarkson", style: Medium, size: 14, weight: 500, lineHeight: 22, letterSpacing: 0), Light/Shadow 300: Effect(type: DROP_SHADOW, color: #0000001F, offset: (0, 6), radius: 24, spread: 0); Effect(type: DROP_SHADOW, color: #00000014, offset: (0, 0), radius: 1, spread: 0).
+If the node is connected to a code component in the users codebase via Code Connect, the connected component will be included in the final markup wrapped in a CodeConnectSnippet element, with relevant imports at the top of the file. There are two formats: 1. Single snippet: <CodeConnectSnippet data-snippet-language="React"><TitleComponent>Hello World</TitleComponent></CodeConnectSnippet> 2. Multiple options: <CodeConnectSnippet data-snippet-language="React" options={[<Button variant="primary" />, <Button variant="secondary" />]} /> IMPORTANT: the CodeConnectSnippet wrapper element should not be part of the final code. For the options format, choose the single most appropriate option to use in your implementation. The source of the code component will be in the import path, e.g. import {ComponentName } from 'path/to/component'; IMPORTANT: the import path may not be relative/may point to a URL, so you should search for the component in the codebase and MUST use it if possible.
+Component descriptions: The following components have usage descriptions or documentation links defined in Figma. These descriptions provide important context about the intended usage, best practices, and any constraints for each component. Follow these guidelines when implementing or using these components.
+
+## Button
+**Node ID:** 197:703
+
+Buttons are clickable elements used to perform an action. They are easily visible and the nature of their intended action should be immediately apparent.
+
+**Documentation:**
+- [https://design-platform.squarespace.net/develop/primitives/components/Button](https://design-platform.squarespace.net/develop/primitives/components/Button)
+
+## Button
+**Node ID:** 207:932
+
+ⓘ Button README: 
+-----------------
+
+Clickable elements used to perform an action
+
+  
+
+**</> Package:** `@sqs/rosetta-primitives`
+
+  
+
+**■ Last updated:** Aug 17, 2023
+
+Refactored Figma component to behave more predictably inside of autolayouts and better respect overrides when switching between variants. Component design and usage hasn’t changed. Updating instances to the new component will be a breaking change.
+
+  
+
+  
+
+[⚑ Report a bug](https://squarespace.atlassian.net/plugins/servlet/ac/com.thinktilt.proforma.add-on/create-issue-direct?ac.project.key=DP&ac.form.id=3&ac.issuetype.id=1)
+
+**Documentation:**
+- [https://design-platform.squarespace.net/develop/primitives/components/Button](https://design-platform.squarespace.net/develop/primitives/components/Button)
+
+## Button
+**Node ID:** 207:2477
+
+ⓘ Button README: 
+
+Clickable elements used to perform an action
+
+  
+
+  
+
+</> Package: @sqs/rosetta-primitives
+
+  
+
+  
+
+■ Last updated: Feb 09, 2024
+
+Refactored Figma component to behave more predictably inside of autolayouts and better respect overrides when switching between variants. Component design and usage hasn’t changed. Updating instances to the new component will be a breaking change.
+
+  
+
+  
+
+  
+
+  
+
+⚑ Design Platform Service Desk: [http://tinyurl.com/dp-service-desk](http://tinyurl.com/dp-service-desk)
+
+**Documentation:**
+- [https://design-platform.squarespace.net/develop/primitives/components/Button](https://design-platform.squarespace.net/develop/primitives/components/Button)
+
+## Undo
+**Node ID:** 352:6923
+
+Undo (aka Reverse, Change)
+
+## Redo
+**Node ID:** 352:6925
+
+Redo (aka Reverse, Remake, Change)
+
+## Segmented Control
+**Node ID:** 207:2102
+
+Segmented Control is a group of related buttons that acts as a switch; only one option can be selected at a time.
+
+**Documentation:**
+- [https://design-platform.squarespace.net/develop/elements/components/SegmentedControl](https://design-platform.squarespace.net/develop/elements/components/SegmentedControl)
+
+## Desktop
+**Node ID:** 207:6358
+
+Desktop (aka Computer, Mac, Windows)
+
+## Mobile
+**Node ID:** 207:6285
+
+Mobile, iOS, iPhone, Android
+
+## Style
+**Node ID:** 207:8162
+
+Style (aka Paintbrush)
+
+## Preview
+**Node ID:** 392:7543
+
+Preview (aka play, animate)
+
+## Code Glyph
+**Node ID:** 393:2543
+
+Code (aka Pre, Preformatted, HTML, CSS, JS, Text Editing)
+
+## Chevron Down Glyph
+**Node ID:** 404:3125
+
+⚠ Glyphs may **not** replace icons in buttons or be used alone
+
+  
+
+☑ Glyphs may be used in Chips, Status Messages, and inline with Caption, Body, and Label text.
+
+**Documentation:**
+- [https://design-platform.squarespace.net/docs/design/foundations/iconography](https://design-platform.squarespace.net/docs/design/foundations/iconography)
+
+## Rotate Right
+**Node ID:** 197:6231
+
+Rotate Right (aka Spin, Cycle)
+
+## Plus
+**Node ID:** 207:1543
+
+Plus (aka Add, Plus, Create, New)
+
+## Collapse
+**Node ID:** 393:2211
+
+Collapse
+
+## Code Input Line
+**Node ID:** 211:4178
+
+ⓘ Code Input Line:  A subcomponent of the Code Input ⚑ Design Platform Service Desk: http://tinyurl.com/dp-service-desk
+
+**Documentation:**
+- [https://design-platform.squarespace.net/docs/components/compositions/CodeInput/](https://design-platform.squarespace.net/docs/components/compositions/CodeInput/)
+
+## Rotate Right Glyph
+**Node ID:** 216:4871
+
+Rotate Right (aka Spin, Cycle)
+
+## Chevron Small Down
+**Node ID:** 197:45
+
+Chevron Small Down
+Image assets are stored on a localhost server. Clients can use these images directly in code as a way to view the image assets the same way they would other remote servers. Images and SVGs will be stored as constants, e.g. const image = 'http://localhost:3845/assets/10c13ac1a228a365cb98a0064b1d5afbc84887b2.png' These constants will be used in the code as the source for the image, e.g. <img src={image} /> This is true for both images and SVGs, so you can use the same approach for both types of assets.
+IMPORTANT: After you call this tool, you MUST call get_screenshot to get a screenshot of the node for context.
+
+=== NODE 404-2527 (annotation) ===
+import Button from './Button';
+import TrashButton from "UnifiedCart.tsx"
+
+const imgIcon = "http://localhost:3845/assets/71680aec6f0e46dc5e03fe78dbdf5db6647d92a5.svg";
+const imgIcon1 = "http://localhost:3845/assets/d7c23f7c92af0e5c3704f3878eade61c053c84ed.svg";
+const imgIcon2 = "http://localhost:3845/assets/38fd14affa39301966520b6c6b92c5a47613f789.svg";
+const imgIcon3 = "http://localhost:3845/assets/e6b790dc60522bea093981ae0f32eb2c4a7960ce.svg";
+const imgIcon4 = "http://localhost:3845/assets/e408f13a7e5014c7b9a7dd5e5f2a4e0feb627487.svg";
+const imgIcon5 = "http://localhost:3845/assets/b473784260ff3c8d72b93dcb13738a6dba6609ac.svg";
+const imgIcon6 = "http://localhost:3845/assets/d004875925c0ecc61856a703a58a2f10c1004d1d.svg";
+const imgVector207 = "http://localhost:3845/assets/85b02a0fc0bfdbb1d48d2dd23a7cc7ed7bef9fe1.svg";
+const imgIcon7 = "http://localhost:3845/assets/0e2ff67e940cfdc19853d730cede2d747b0508f4.svg";
+const imgIcon8 = "http://localhost:3845/assets/c4468b75bab6dde26ca6c53117c75553f94499c1.svg";
+const imgIcon9 = "http://localhost:3845/assets/c5f56dc9442e9708a11ffbe4d55fec78214d8be3.svg";
+const imgWip1Shot07075V1Master2 = "http://localhost:3845/assets/f0d117bfdc7b07e50f9db44650bed412882ecf43.png";
+const imgDiaryAdrienneRaquel2 = "http://localhost:3845/assets/093ab80fcfac8d9eaea21cf1db2ea83a0a6d083d.png";
+const imgDiaryAdrienneRaquel012 = "http://localhost:3845/assets/f8438d2c7f528385bb4e8b024639d3731bc5cbfe.png";
+const img8D176212D35E4A5A87E725F0B767A0Db21 = "http://localhost:3845/assets/89609abd4cdcb676d91100193dd7f1d070e4cb0e.png";
+const imgEc1E794B711A4A798Ac1F6B9E5Ede9E01 = "http://localhost:3845/assets/7431d63b040d7773100db947dafd8513847c5d9a.png";
+const imgImg57141 = "http://localhost:3845/assets/ff26f46f9b8a0c4ac20fdbce93cbab2f362080f4.png";
+const img58B31A323Aaa4310889E7Db568446C2F1 = "http://localhost:3845/assets/b9ec828cf8e81cab997514d1369dd6524837042f.png";
+const imgSnapseed81 = "http://localhost:3845/assets/4e9b48c4b7135ea57c6ec356ec15fff1e543d25d.png";
+const imgGroup32 = "http://localhost:3845/assets/347f45e7fdaa43087d82dbb5a565f9d9257dfae7.svg";
+const imgWip1Shot07075V1Master1 = "http://localhost:3845/assets/76a63c426122b836ef47ccf640caa99edef7503f.svg";
+const imgVideoPlayer = "http://localhost:3845/assets/20714b346cb4222a8d8505cfdd220e013168c3aa.svg";
+const imgGroup33 = "http://localhost:3845/assets/06c9928938ec0b65e35d7867d717a81564226940.svg";
+const imgVideoPlayer1 = "http://localhost:3845/assets/a94ee12b73bc40b40ac2d15ddb85529df01e2dbc.svg";
+const imgBackground = "http://localhost:3845/assets/7681e6d0af4516432581b36807141a85daf1ce4e.svg";
+const imgEllipse1 = "http://localhost:3845/assets/f9eb7deb43ceb2143572de790d6ff9c9259ef90c.svg";
+
+function Desktop({ className }: { className?: string }) {
+  return (
+    <div className={className || "content-stretch flex items-center justify-center relative size-[22px]"} data-name="Desktop" data-node-id="207:6358">
+      <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[17px] left-1/2 top-[calc(50%+0.5px)] w-[18px]" data-name="Icon" data-node-id="207:6359">
+        <img alt="" className="absolute block max-w-none size-full" src={imgIcon} />
+      </div>
+    </div>
+  );
+}
+type ViewToggleProps = {
+  className?: string;
+  view?: "Segmented Control" | "mWeb";
+};
+
+function ViewToggle({ className, view = "Segmented Control" }: ViewToggleProps) {
+  return (
+    <div className={className || "bg-[#f2f2f2] content-stretch flex items-center justify-center relative rounded-[8px] w-[96px]"} data-node-id="352:6951">
+      <div className="bg-[var(--gray\/900,#f2f2f2)] content-stretch flex flex-[1_0_0] items-center justify-center min-h-px min-w-px relative rounded-[4px]" data-name="Segmented Control" data-node-id="352:6952">
+        <div className="flex-[1_0_0] h-[36px] min-h-px min-w-px relative rounded-[17px]" data-name=".Segmented Control / Option" data-node-id="I352:6952;115:777">
+          <div className="absolute bg-[var(--gray\/base,white)] inset-[2px] overflow-clip rounded-[2px]" data-name="Frame" data-node-id="I352:6952;115:777;119:1175">
+            <Desktop className="-translate-x-1/2 -translate-y-1/2 absolute content-stretch flex items-center justify-center left-1/2 size-[22px] top-1/2" />
+          </div>
+        </div>
+        <div className="flex-[1_0_0] h-[36px] min-h-px min-w-px relative rounded-[17px]" data-name=".Segmented Control / Option" data-node-id="I352:6952;115:778">
+          <div className="absolute inset-[2px] overflow-clip rounded-[2px]" data-name="Frame" data-node-id="I352:6952;115:778;119:1077">
+            <div className="-translate-x-1/2 -translate-y-1/2 absolute content-stretch flex items-center justify-center left-1/2 size-[22px] top-1/2" data-name="Mobile" data-node-id="I352:6952;115:778;119:1150">
+              <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[20px] left-1/2 top-1/2 w-[12px]" data-name="Icon" data-node-id="I352:6952;115:778;119:1150;162:98">
+                <img alt="" className="absolute block max-w-none size-full" src={imgIcon1} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+type SiteToolbarProps = {
+  className?: string;
+  state?: "Editor" | "Collection" | "Config";
+};
+
+function SiteToolbar({ className, state = "Collection" }: SiteToolbarProps) {
+  return (
+    <div className={className || "bg-white h-[56px] relative w-[1411px]"} data-node-id="352:6972">
+      <div className="absolute bg-[#f2f2f2] h-px left-0 right-0 top-[55px]" data-name="Divider" data-node-id="352:6984" />
+      <div className="-translate-x-1/2 -translate-y-1/2 absolute content-stretch cursor-pointer flex items-center justify-center left-[calc(50%-0.5px)] px-[16px] py-[4px] rounded-[6px] top-1/2" data-name="Button" data-node-id="352:6973">
+        <p className="font-['Clarkson:Medium',sans-serif] leading-[0] not-italic relative shrink-0 text-[#0e0e0e] text-[0px] text-[12px] text-center tracking-[0.5px] uppercase whitespace-nowrap" data-node-id="I352:6973;12:259">
+          <span className="leading-[16px]">
+            Home
+            <br aria-hidden="true" />
+          </span>
+          <span className="font-['Clarkson:BookProduct',sans-serif] leading-[16px] text-[#6e6e6e]">Page · Published</span>
+        </p>
+      </div>
+      <div className="-translate-y-1/2 absolute content-stretch flex gap-[12px] items-center left-[11px] top-1/2 w-[213px]" data-name="Left" data-node-id="352:6974">
+        <div className="bg-[var(--gray\/100,#0e0e0e)] content-stretch flex gap-[4px] h-[36px] items-center justify-center px-[11px] relative rounded-[4px] shrink-0" data-name="Button" data-node-id="352:6975">
+          <p className="font-['Clarkson:Medium',sans-serif] leading-[22px] not-italic relative shrink-0 text-[12px] text-[color:var(--gray\/base,white)] text-center tracking-[0.5px] uppercase whitespace-nowrap" data-node-id="I352:6975;2787:17116">
+            Save
+          </p>
+        </div>
+        <div className="h-[36px] relative shrink-0 w-[49px]" data-name="Exit" data-node-id="352:6976">
+          <div className="absolute bg-[var(--gray\/base,white)] content-stretch flex gap-[4px] h-[36px] items-center justify-center left-0 px-[11px] rounded-[4px] top-0" data-name="Button" data-node-id="I352:6976;1041:9862">
+            <p className="font-['Clarkson:Medium',sans-serif] leading-[22px] not-italic relative shrink-0 text-[12px] text-[color:var(--gray\/100,#0e0e0e)] text-center tracking-[0.5px] uppercase whitespace-nowrap" data-node-id="I352:6976;1041:9862;2787:17002">
+              Exit
+            </p>
+          </div>
+        </div>
+        <div className="content-stretch flex gap-[6px] items-center relative shrink-0" data-name="Undo / Redo" data-node-id="352:6977">
+          <div className="bg-[var(--gray\/base,white)] content-stretch flex h-[36px] items-center justify-center min-h-[36px] px-[7px] py-[6px] relative rounded-[4px] shrink-0" data-name="Button" data-node-id="352:6978">
+            <div className="content-stretch flex gap-[6px] items-center justify-center relative shrink-0" data-name="Button inner wrapper" data-node-id="I352:6978;15:9442">
+              <div className="content-stretch flex items-center justify-center relative shrink-0 size-[22px]" data-name="Lead Icon" data-node-id="I352:6978;15:9443">
+                <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[15px] left-[calc(50%-0.21px)] top-[calc(50%-0.5px)] w-[18.41px]" data-name="Icon" data-node-id="I352:6978;15:9443;3:731">
+                  <img alt="" className="absolute block max-w-none size-full" src={imgIcon2} />
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="bg-[var(--gray\/base,white)] content-stretch flex h-[36px] items-center justify-center min-h-[36px] px-[7px] py-[6px] relative rounded-[4px] shrink-0" data-name="Button" data-node-id="352:6979">
+            <div className="content-stretch flex gap-[6px] items-center justify-center relative shrink-0" data-name="Button inner wrapper" data-node-id="I352:6979;15:9442">
+              <div className="content-stretch flex items-center justify-center relative shrink-0 size-[22px]" data-name="Lead Icon" data-node-id="I352:6979;15:9443">
+                <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[15px] left-[calc(50%+0.21px)] top-[calc(50%-0.5px)] w-[18.41px]" data-name="Icon" data-node-id="I352:6979;15:9443;5005:1968">
+                  <img alt="" className="absolute block max-w-none size-full" src={imgIcon3} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="-translate-y-1/2 absolute content-stretch flex gap-[11px] items-center justify-end right-[11px] top-1/2" data-name="Right" data-node-id="352:6980">
+        <ViewToggle className="bg-[#f2f2f2] content-stretch flex items-center justify-center relative rounded-[8px] shrink-0 w-[96px]" />
+        <div className="bg-[var(--gray\/base,white)] content-stretch flex h-[36px] items-center justify-center min-h-[36px] px-[7px] py-[6px] relative rounded-[4px] shrink-0" data-name="Button" data-node-id="352:6982">
+          <div className="content-stretch flex gap-[6px] items-center justify-center relative shrink-0" data-name="Button inner wrapper" data-node-id="I352:6982;15:9442">
+            <div className="content-stretch flex items-center justify-center overflow-clip relative shrink-0 size-[22px]" data-name="Lead Icon" data-node-id="I352:6982;15:9443">
+              <div className="-translate-x-1/2 -translate-y-1/2 absolute left-[calc(50%-0.66px)] size-[20.682px] top-[calc(50%+0.34px)]" data-name="Icon" data-node-id="I352:6982;15:9443;5005:1983">
+                <img alt="" className="absolute block max-w-none size-full" src={imgIcon4} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Code({ className }: { className?: string }) {
+  return (
+    <div className={className || "content-stretch flex items-center justify-center relative size-[22px]"} data-name="Code" data-node-id="207:7666">
+      <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[18px] left-1/2 top-1/2 w-[22px]" data-name="Icon" data-node-id="207:7667">
+        <img alt="" className="absolute block max-w-none size-full" src={imgIcon5} />
+      </div>
+    </div>
+  );
+}
+
+function Duplicate({ className }: { className?: string }) {
+  return (
+    <div className={className || "content-stretch flex items-center justify-center relative size-[22px]"} data-name="Duplicate" data-node-id="207:1437">
+      <div className="-translate-x-1/2 -translate-y-1/2 absolute left-1/2 size-[18px] top-1/2" data-name="Icon" data-node-id="207:1438">
+        <img alt="" className="absolute block max-w-none size-full" src={imgIcon6} />
+      </div>
+    </div>
+  );
+}
+type IconMoveBackwardProps = {
+  className?: string;
+  disabled?: boolean;
+};
+
+function IconMoveBackward({ className, disabled = false }: IconMoveBackwardProps) {
+  return (
+    <div className={className || "relative size-[22px]"} data-node-id="352:5361">
+      <div className="absolute left-[8px] size-[12px] top-[8px]" data-node-id="352:5362">
+        <div className="absolute inset-[-8.33%]">
+          <img alt="" className="block max-w-none size-full" src={imgVector207} />
+        </div>
+      </div>
+      <div className="absolute contents left-[2px] top-[2px]" data-name="Outline" data-node-id="352:5363">
+        <div className="absolute bg-[#0e0e0e] left-[2px] size-[2px] top-[2px]" data-node-id="352:5364" />
+        <div className="absolute bg-[#0e0e0e] left-[2px] size-[2px] top-[6px]" data-node-id="352:5365" />
+        <div className="absolute bg-[#0e0e0e] left-[2px] size-[2px] top-[10px]" data-node-id="352:5366" />
+        <div className="absolute bg-[#0e0e0e] left-[2px] size-[2px] top-[14px]" data-node-id="352:5367" />
+        <div className="absolute bg-[#0e0e0e] left-[6px] size-[2px] top-[14px]" data-node-id="352:5368" />
+        <div className="absolute bg-[#0e0e0e] left-[10px] size-[2px] top-[14px]" data-node-id="352:5369" />
+        <div className="absolute bg-[#0e0e0e] left-[14px] size-[2px] top-[14px]" data-node-id="352:5370" />
+        <div className="absolute bg-[#0e0e0e] left-[14px] size-[2px] top-[10px]" data-node-id="352:5371" />
+        <div className="absolute bg-[#0e0e0e] left-[14px] size-[2px] top-[6px]" data-node-id="352:5372" />
+        <div className="absolute bg-[#0e0e0e] left-[14px] size-[2px] top-[2px]" data-node-id="352:5373" />
+        <div className="absolute bg-[#0e0e0e] left-[10px] size-[2px] top-[2px]" data-node-id="352:5374" />
+        <div className="absolute bg-[#0e0e0e] left-[6px] size-[2px] top-[2px]" data-node-id="352:5375" />
+      </div>
+    </div>
+  );
+}
+type IconMoveForwardProps = {
+  className?: string;
+  disabled?: boolean;
+};
+
+function IconMoveForward({ className, disabled = false }: IconMoveForwardProps) {
+  return (
+    <div className={className || "relative size-[22px]"} data-node-id="352:5336">
+      <div className="absolute border-2 border-[#0e0e0e] border-solid left-px size-[14px] top-px" data-node-id="352:5337" />
+      <div className="absolute contents left-[6px] top-[6px]" data-name="Outline" data-node-id="352:5338">
+        <div className="absolute bg-[#0e0e0e] left-[18px] size-[2px] top-[18px]" data-node-id="352:5339" />
+        <div className="absolute bg-[#0e0e0e] left-[14px] size-[2px] top-[18px]" data-node-id="352:5340" />
+        <div className="absolute bg-[#0e0e0e] left-[10px] size-[2px] top-[18px]" data-node-id="352:5341" />
+        <div className="absolute bg-[#0e0e0e] left-[6px] size-[2px] top-[18px]" data-node-id="352:5342" />
+        <div className="absolute bg-[#0e0e0e] h-px left-[6px] top-[15px] w-[2px]" data-node-id="352:5343" />
+        <div className="absolute bg-[#0e0e0e] left-[18px] size-[2px] top-[14px]" data-node-id="352:5344" />
+        <div className="absolute bg-[#0e0e0e] left-[18px] size-[2px] top-[10px]" data-node-id="352:5345" />
+        <div className="absolute bg-[#0e0e0e] left-[18px] size-[2px] top-[6px]" data-node-id="352:5346" />
+        <div className="absolute bg-[#0e0e0e] h-[2px] left-[15px] top-[6px] w-px" data-node-id="352:5347" />
+      </div>
+    </div>
+  );
+}
+
+function AlignVerticalTop({ className }: { className?: string }) {
+  return (
+    <div className={className || "content-stretch flex items-center justify-center relative size-[22px]"} data-name="Align Vertical Top" data-node-id="207:2396">
+      <div className="-translate-x-1/2 -translate-y-1/2 absolute h-[14px] left-1/2 top-[calc(50%-2px)] w-[18px]" data-name="Icon" data-node-id="207:2397">
+        <img alt="" className="absolute block max-w-none size-full" src={imgIcon7} />
+      </div>
+    </div>
+  );
+}
+
+function Pin({ className }: { className?: string }) {
+  return (
+    <div className={className || "content-stretch flex items-center justify-center relative size-[22px]"} data-name="Pin" data-node-id="353:8317">
+      <div className="-translate-x-1/2 -translate-y-1/2 absolute left-[calc(50%+0.34px)] size-[17.678px] top-[calc(50%-0.41px)]" data-name="Icon" data-node-id="353:8318">
+        <img alt="" className="absolute block max-w-none size-full" src={imgIcon8} />
+      </div>
+    </div>
+  );
+}
+
+function Edit({ className }: { className?: string }) {
+  return (
+    <div className={className || "content-stretch flex items-center justify-center relative size-[22px]"} data-name="Edit" data-node-id="207:839">
+      <div className="-translate-x-1/2 -translate-y-1/2 absolute left-[calc(50%+0.25px)] size-[18.5px] top-[calc(50%-0.25px)]" data-name="Icon" data-node-id="207:840">
+        <img alt="" className="absolute block max-w-none size-full" src={imgIcon9} />
+      </div>
+    </div>
+  );
+}
+type BlockContainerProps = {
+  className?: string;
+  edge?: "All" | "Left Right" | "Top Bottom" | "Right" | "Left" | "Top" | "Bottom";
+  group?: boolean;
+  resize?: boolean;
+  state?: "Default" | "Drag" | "Hover" | "Hide" | "Neighbor" | "Pin";
+  type?: "Block" | "Global" | "Transform" | "Block Resize" | "Block Min" | "Block Error" | "Block Gated";
+};
+
+function BlockContainer({ className, edge = "All", group = true, resize = false, state = "Default", type = "Block" }: BlockContainerProps) {
+  const isNotGroupAndBlockAndDefaultAndFalseAndAll = !group && type === "Block" && state === "Default" && !resize && edge === "All";
+  return (
+    <div className={className || "h-[213px] relative w-[359px]"} id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7691" : "node-352_7679"}>
+      <div className={`${String.raw`absolute border-[var(--blue\/400,#0072f0)] border-solid inset-0 `}${isNotGroupAndBlockAndDefaultAndFalseAndAll ? "border" : "border-2"}`} data-name="Inner Highlight" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7692" : "node-352_7680"} />
+      <div className="absolute border border-[var(--blue\/600,#6ca4f4)] border-solid inset-0" data-name="Outer Highlight" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7693" : "node-352_7681"} />
+      <div className="absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid left-[-4px] size-[8px] top-[-4px]" data-name="Resize: Top Left" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7694" : "node-352_7682"} />
+      <div className="absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid right-[-4px] size-[8px] top-[-4px]" data-name="Resize: Top Right" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7695" : "node-352_7683"} />
+      <div className="-translate-y-1/2 absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid left-[-4px] size-[8px] top-[calc(50%+0.5px)]" data-name="Resize: Center Left" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7696" : "node-352_7684"} />
+      <div className="absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid bottom-[-4px] left-[-4px] size-[8px]" data-name="Resize: Bottom Left" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7697" : "node-352_7685"} />
+      <div className="-translate-x-1/2 absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid left-[calc(50%+0.5px)] size-[8px] top-[-4px]" data-name="Resize: Top Center" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7698" : "node-352_7686"} />
+      <div className="-translate-y-1/2 absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid right-[-4px] size-[8px] top-[calc(50%+0.5px)]" data-name="Resize: Center Right" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7699" : "node-352_7687"} />
+      <div className="absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid bottom-[-4px] right-[-4px] size-[8px]" data-name="Resize: Bottom Right" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7700" : "node-352_7688"} />
+      <div className="-translate-x-1/2 absolute bg-[var(--gray\/base,white)] border-2 border-[var(--blue\/400,#0072f0)] border-solid bottom-[-4px] left-[calc(50%+0.5px)] size-[8px]" data-name="Resize: Bottom Center" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7701" : "node-352_7689"} />
+      <div className="absolute content-stretch flex items-start left-[-1px] opacity-0 top-[-22px]" data-name="Tab" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-352_7702" : "node-352_7690"}>
+        <div className="bg-[var(--blue\/400,#0072f0)] content-stretch flex items-center relative rounded-[3px] shrink-0" data-name="Container" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-I352_7702-3637_31298" : "node-I352_7690-3637_31298"}>
+          <div className="content-stretch flex gap-px h-[16px] items-center pt-px px-[6px] relative shrink-0" data-name="Label" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-I352_7702-3637_31299" : "node-I352_7690-3637_31299"}>
+            <div className="content-stretch flex items-center justify-center px-[var(--space-0,0px)] relative shrink-0" data-name="Text" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-I352_7702-3637_31301" : "node-I352_7690-3637_31301"}>
+              <div className="flex flex-col font-['Clarkson:Medium',sans-serif] justify-end leading-[0] not-italic relative shrink-0 text-[9.75px] text-[color:var(--gray\/base,white)] tracking-[0.75px] uppercase whitespace-nowrap" id={isNotGroupAndBlockAndDefaultAndFalseAndAll ? "node-I352_7702-3637_31302" : "node-I352_7690-3637_31302"}>
+                <p className="leading-[16px]">Button</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function Component() {
+  return (
+    <div className="overflow-clip relative rounded-[var(--space-3,16px)] size-full" data-name data-node-id="404:2527">
+      <SiteToolbar className="absolute bg-white h-[56px] left-0 overflow-clip top-0 w-[1400px]" state="Editor" />
+      <div className="absolute h-[836px] left-0 overflow-clip top-[56px] w-[1400px]" data-name="Frame" data-node-id="404:2528">
+        <div className="absolute h-[2761.966px] left-0 overflow-clip top-[0.23px] w-[1400px]" data-name="Site Sections" data-node-id="404:2529">
+          <div className="absolute bg-[#c48988] h-[132.222px] left-0 overflow-clip top-0 w-[1400px]" data-name="Header" data-node-id="404:2530">
+            <div className="absolute contents left-[-78.96px] top-0" data-node-id="I404:2530;107:140">
+              <div className="absolute bg-[#c48988] h-[875px] left-[-0.21px] top-0 w-[1400px]" data-node-id="I404:2530;107:141" />
+              <div className="absolute contents left-[38.68px] top-[34.03px]" data-name="nav" data-node-id="I404:2530;107:142">
+                <p className="-translate-x-1/2 absolute font-['Clarkson:Medium',sans-serif] h-[17.5px] leading-[17.5px] left-[699.79px] not-italic text-[13.61px] text-center text-white top-[56.39px] uppercase w-[414.167px] whitespace-pre-wrap" data-node-id="I404:2530;107:143">{`Tour          Templates          Support`}</p>
+                <p className="-translate-x-full absolute font-['Clarkson:Medium',sans-serif] h-[17.5px] leading-[17.5px] left-[1164.52px] not-italic text-[13.61px] text-right text-white top-[56.39px] uppercase w-[105px]" data-node-id="I404:2530;107:144">
+                  Login
+                </p>
+                <div className="absolute contents left-[38.68px] top-[47.55px]" data-name="Page 1" data-node-id="I404:2530;107:145">
+                  <div className="absolute contents left-[38.68px] top-[47.55px]" data-name="Websites Overview" data-node-id="I404:2530;107:146">
+                    <div className="absolute contents left-[38.68px] top-[47.55px]" data-name="navigation black" data-node-id="I404:2530;107:147">
+                      <div className="absolute contents left-[38.68px] top-[47.55px]" data-name="content" data-node-id="I404:2530;107:148">
+                        <div className="absolute contents left-[38.68px] top-[47.55px]" data-node-id="I404:2530;107:149">
+                          <div className="absolute h-[34.687px] left-[38.68px] top-[47.55px] w-[226.527px]" data-node-id="I404:2530;107:150">
+                            <img alt="" className="absolute block max-w-none size-full" src={imgGroup32} />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="absolute contents left-[1195.63px] top-[34.03px]" data-name="cta" data-node-id="I404:2530;107:169">
+                  <div className="absolute bg-white h-[63.194px] left-[1195.63px] top-[34.03px] w-[165.278px]" data-node-id="I404:2530;107:170" />
+                  <p className="-translate-x-1/2 absolute font-['Clarkson:Medium',sans-serif] h-[18.686px] leading-[17.5px] left-[1277.78px] not-italic text-[13.61px] text-black text-center top-[56.39px] uppercase w-[115.694px]" data-node-id="I404:2530;107:171">
+                    Get Started
+                  </p>
+                </div>
+              </div>
+              <div className="-translate-x-1/2 -translate-y-1/2 absolute flex flex-col font-['Clarkson:Medium',sans-serif] h-[345.139px] justify-center leading-[0] left-[699.31px] not-italic text-[359.72px] text-center text-white top-[313.54px] tracking-[-10.7916px] w-[1556.528px]" data-node-id="I404:2530;107:172">
+                <p className="leading-[0.9]">Adrienne</p>
+              </div>
+              <div className="absolute contents left-[605.49px] top-[399.58px]" data-name="Mask Group" data-node-id="I404:2530;107:173">
+                <div className="absolute h-[625.139px] left-[412.02px] mask-alpha mask-intersect mask-no-clip mask-no-repeat mask-position-[199px_54.539px] mask-size-[583px_400.246px] top-[346.56px] w-[938.194px]" data-name="WIP_1_SHOT_07_075_V1_MASTER 1" data-node-id="I404:2530;107:175" style={{ maskImage: `url('${imgWip1Shot07075V1Master1}')` }}>
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgWip1Shot07075V1Master2} />
+                </div>
+              </div>
+              <p className="absolute font-['Clarkson:Medium',sans-serif] leading-[1.2] left-[113.54px] not-italic text-[21.39px] text-white top-[679.58px] w-[297.654px]" data-node-id="I404:2530;107:176">
+                Photographer Adrienne Raquel uses Squarespace to share her portfolio.
+              </p>
+              <div className="absolute left-[605.49px] size-[70.972px] top-[716.53px]" data-name="video-player" data-node-id="I404:2530;107:177">
+                <img alt="" className="absolute block max-w-none size-full" src={imgVideoPlayer} />
+              </div>
+            </div>
+            <p className="absolute font-['Clarkson:Medium',sans-serif] leading-none left-[8.11%] not-italic right-[73.35%] text-[17.5px] text-white top-[770px] uppercase" data-node-id="I404:2530;107:180">
+              See All Customers
+            </p>
+          </div>
+          <div className="absolute bg-[#c48988] h-[743.75px] left-0 overflow-clip top-[132.22px] w-[1400px]" data-name="Side-by-Side (Title)" data-node-id="404:2531">
+            <div className="absolute contents left-[-78.96px] top-[-132.22px]" data-node-id="I404:2531;107:86">
+              <div className="absolute bg-[#c48988] h-[875px] left-[-0.21px] top-[-132.22px] w-[1400px]" data-node-id="I404:2531;107:87" />
+              <div className="absolute contents left-[38.68px] top-[-98.19px]" data-name="nav" data-node-id="I404:2531;107:88">
+                <p className="-translate-x-1/2 absolute font-['Clarkson:Medium',sans-serif] h-[17.5px] leading-[17.5px] left-[699.79px] not-italic text-[13.61px] text-center text-white top-[-75.83px] uppercase w-[414.167px] whitespace-pre-wrap" data-node-id="I404:2531;107:89">{`Tour          Templates          Support`}</p>
+                <p className="-translate-x-full absolute font-['Clarkson:Medium',sans-serif] h-[17.5px] leading-[17.5px] left-[1164.52px] not-italic text-[13.61px] text-right text-white top-[-75.83px] uppercase w-[105px]" data-node-id="I404:2531;107:90">
+                  Login
+                </p>
+                <div className="absolute contents left-[38.68px] top-[-84.68px]" data-name="Page 1" data-node-id="I404:2531;107:91">
+                  <div className="absolute contents left-[38.68px] top-[-84.68px]" data-name="Websites Overview" data-node-id="I404:2531;107:92">
+                    <div className="absolute contents left-[38.68px] top-[-84.68px]" data-name="navigation black" data-node-id="I404:2531;107:93">
+                      <div className="absolute contents left-[38.68px] top-[-84.68px]" data-name="content" data-node-id="I404:2531;107:94">
+                        <div className="absolute contents left-[38.68px] top-[-84.68px]" data-node-id="I404:2531;107:95">
+                          <div className="absolute h-[34.687px] left-[38.68px] top-[-84.68px] w-[226.527px]" data-node-id="I404:2531;107:96">
+                            <img alt="" className="absolute block max-w-none size-full" src={imgGroup33} />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="absolute contents left-[1195.63px] top-[-98.19px]" data-name="cta" data-node-id="I404:2531;107:115">
+                  <div className="absolute bg-white h-[63.194px] left-[1195.63px] top-[-98.19px] w-[165.278px]" data-node-id="I404:2531;107:116" />
+                  <p className="-translate-x-1/2 absolute font-['Clarkson:Medium',sans-serif] h-[18.686px] leading-[17.5px] left-[1277.78px] not-italic text-[13.61px] text-black text-center top-[-75.83px] uppercase w-[115.694px]" data-node-id="I404:2531;107:117">
+                    Get Started
+                  </p>
+                </div>
+              </div>
+              <div className="-translate-x-1/2 -translate-y-1/2 absolute flex flex-col font-['Clarkson:Medium',sans-serif] h-[345.139px] justify-center leading-[0] left-[699.31px] not-italic text-[359.72px] text-center text-white top-[181.32px] tracking-[-10.7916px] w-[1556.528px]" data-node-id="I404:2531;107:118">
+                <p className="leading-[0.9]">Adrienne</p>
+              </div>
+              <div className="absolute contents left-[605.49px] top-[267.36px]" data-name="Mask Group" data-node-id="I404:2531;107:119">
+                <div className="absolute h-[625.139px] left-[412.02px] mask-alpha mask-intersect mask-no-clip mask-no-repeat mask-position-[199px_54.539px] mask-size-[583px_400.246px] top-[214.34px] w-[938.194px]" data-name="WIP_1_SHOT_07_075_V1_MASTER 1" data-node-id="I404:2531;107:121" style={{ maskImage: `url('${imgWip1Shot07075V1Master1}')` }}>
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgWip1Shot07075V1Master2} />
+                </div>
+              </div>
+              <p className="absolute font-['Clarkson:Medium',sans-serif] leading-[1.2] left-[113.54px] not-italic text-[21.39px] text-white top-[547.36px] w-[297.654px]" data-node-id="I404:2531;107:122">
+                Photographer Adrienne Raquel uses Squarespace to share her portfolio.
+              </p>
+              <div className="absolute left-[605.49px] size-[70.972px] top-[585.28px]" data-name="video-player" data-node-id="I404:2531;107:123">
+                <img alt="" className="absolute block max-w-none size-full" src={imgVideoPlayer1} />
+              </div>
+            </div>
+            <p className="absolute font-['Clarkson:Medium',sans-serif] leading-none left-[8.11%] not-italic right-[73.35%] text-[17.5px] text-white top-[637.78px] uppercase" data-node-id="I404:2531;107:126">
+              See All Customers
+            </p>
+          </div>
+          <div className="absolute h-[1088.771px] left-0 overflow-clip top-[875.97px] w-[1400px]" data-name="Vertical Split" data-node-id="404:2532">
+            <div className="absolute bg-[#c48988] h-[1088.771px] left-0 top-0 w-[1400px]" data-node-id="I404:2532;107:189" />
+            <div className="absolute h-[546.389px] left-[156.53px] rounded-[20px] top-[351.94px] w-[864.306px]" data-name="Diary — ADRIENNE RAQUEL 2" data-node-id="I404:2532;107:190">
+              <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none rounded-[20px] size-full" src={imgDiaryAdrienneRaquel2} />
+            </div>
+            <p className="absolute font-['Clarkson:Medium',sans-serif] h-[252.778px] leading-none left-[43.26%] not-italic right-[8.13%] text-[38.89px] text-white top-[53.47px]" data-node-id="I404:2532;107:191">
+              New York City-based photographer and art director Adrienne Raquel uses Squarespace to power her online presence. Adrienne’s imagery is playful and vibrant, but it’s also very meaningful.
+            </p>
+            <div className="-translate-y-1/2 absolute flex flex-col font-['Clarkson:Medium',sans-serif] h-[58.333px] justify-center leading-[0] left-[43.26%] not-italic right-[10.9%] text-[38.89px] text-white top-[993.55px]" data-node-id="I404:2532;107:192">
+              <p className="[text-decoration-skip-ink:none] decoration-solid leading-none underline">ADRIENNERAQUEL.COM →</p>
+            </div>
+          </div>
+          <div className="absolute h-[797.222px] left-0 overflow-clip top-[1964.74px] w-[1400px]" data-name="Side-by-Side (Split)" data-node-id="404:2533">
+            <div className="absolute h-[797.222px] left-0 top-0 w-[1400px]" data-name="Background" data-node-id="I404:2533;107:52">
+              <img alt="" className="absolute block max-w-none size-full" src={imgBackground} />
+            </div>
+            <p className="absolute font-['Clarkson:Medium',sans-serif] h-[216.806px] leading-none left-[10.9%] not-italic right-[56.74%] text-[54.44px] text-black top-[87.5px]" data-node-id="I404:2533;107:53">
+              How Adrienne Raquel uses Squarespace
+            </p>
+            <div className="-translate-y-full absolute flex flex-col font-['Clarkson:Medium',sans-serif] h-[311.111px] justify-end leading-[1.2] left-[10.9%] not-italic right-[56.74%] text-[21.39px] text-black top-[697.08px] tracking-[-0.0214px]" data-node-id="I404:2533;107:54">
+              <p className="mb-[18px]">&nbsp;</p>
+              <p>Adrienne’s vibrant aesthetic is cohesive throughout her website, social media, and even her home. She envisioned a homepage with a grid of her photographs, and was able to customize the Avenue template to achieve that look.</p>
+            </div>
+            <div className="absolute contents left-[755.42px] top-[95.28px]" data-node-id="I404:2533;107:55">
+              <div className="absolute contents left-[907.08px] top-[95.28px]" data-node-id="I404:2533;107:56">
+                <div className="absolute h-[571.667px] left-[907.08px] rounded-[20px] top-[95.28px] w-[340.278px]" data-name="Diary — ADRIENNE RAQUEL 01 2" data-node-id="I404:2533;107:57">
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none rounded-[20px] size-full" src={imgDiaryAdrienneRaquel012} />
+                </div>
+                <div className="absolute bg-white left-[1201.67px] rounded-[20px] size-[45.694px] top-[95.28px]" data-node-id="I404:2533;107:58" />
+              </div>
+              <div className="absolute contents left-[755.42px] top-[294.42px]" data-node-id="I404:2533;107:59">
+                <div className="absolute bg-[#f6f6f6] h-[413.354px] left-[755.42px] rounded-[10px] top-[294.42px] w-[265.417px]" data-node-id="I404:2533;107:60" />
+                <div className="absolute h-[77.232px] left-[782.61px] top-[354.25px] w-[95.724px]" data-name="8D176212-D35E-4A5A-87E7-25F0B767A0DB+2 1" data-node-id="I404:2533;107:61">
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={img8D176212D35E4A5A87E725F0B767A0Db21} />
+                </div>
+                <div className="absolute left-[897.92px] size-[95.724px] top-[354.25px]" data-name="EC1E794B-711A-4A79-8AC1-F6B9E5EDE9E0 1" data-node-id="I404:2533;107:62">
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgEc1E794B711A4A798Ac1F6B9E5Ede9E01} />
+                </div>
+                <div className="absolute h-[110.953px] left-[782.61px] top-[453.24px] w-[95.724px]" data-name="IMG_5714 1" data-node-id="I404:2533;107:63">
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgImg57141} />
+                </div>
+                <div className="absolute left-[782.61px] size-[95.724px] top-[582.68px]" data-name="58B31A32-3AAA-4310-889E-7DB568446C2F 1" data-node-id="I404:2533;107:64">
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={img58B31A323Aaa4310889E7Db568446C2F1} />
+                </div>
+                <div className="absolute h-[92.461px] left-[897.92px] top-[471.73px] w-[95.724px]" data-name="Snapseed+8 1" data-node-id="I404:2533;107:65">
+                  <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgSnapseed81} />
+                </div>
+                <div className="-translate-y-full absolute flex flex-col font-['Clarkson:BookProduct',sans-serif] h-[17.404px] justify-end leading-[0] left-[782.61px] not-italic text-[14.14px] text-black top-[331.41px] tracking-[-0.0141px] w-[95.724px]" data-node-id="I404:2533;107:66">
+                  <p className="leading-[1.2]">Gallery</p>
+                </div>
+                <div className="absolute border-[#979797] border-[1.088px] border-dashed left-[897.92px] size-[95.724px] top-[582.68px]" data-node-id="I404:2533;107:67" />
+                <div className="absolute left-[931.64px] size-[29.37px] top-[615.32px]" data-node-id="I404:2533;107:68">
+                  <img alt="" className="absolute block max-w-none size-full" src={imgEllipse1} />
+                </div>
+                <div className="absolute contents left-[942.51px] top-[624.02px]" data-node-id="I404:2533;107:69">
+                  <div className="absolute bg-[#979797] h-[10.878px] left-[945.78px] top-[625.13px] w-[1.088px]" data-node-id="I404:2533;107:70" />
+                  <div className="absolute contents h-[4.634px] left-[942.51px] top-[624.02px] w-[7.711px]" data-node-id="I404:2533;107:71">
+                    <div className="absolute flex items-center justify-center left-[942.51px] size-[4.615px] top-[624.02px]" style={{ "--transform-inner-width": "1200", "--transform-inner-height": "0" } as React.CSSProperties}>
+                      <div className="flex-none rotate-45">
+                        <div className="bg-[#979797] h-[5.439px] w-[1.088px]" data-node-id="I404:2533;107:72" />
+                      </div>
+                    </div>
+                    <div className="absolute flex items-center justify-center left-[945.61px] size-[4.615px] top-[624.04px]" style={{ "--transform-inner-width": "1200", "--transform-inner-height": "0" } as React.CSSProperties}>
+                      <div className="flex-none rotate-135">
+                        <div className="bg-[#979797] h-[5.439px] w-[1.088px]" data-node-id="I404:2533;107:73" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <BlockContainer className="absolute h-[388px] left-[606px] top-[399.77px] w-[566px]" group={false} />
+          <div className="absolute h-[44px] left-[605px] overflow-clip shadow-[0px_0px_1px_0px_rgba(0,0,0,0.08),0px_6px_24px_0px_rgba(0,0,0,0.12)] top-[344.77px] w-[394px]" data-node-id="404:2535">
+            <div className="absolute bg-white content-stretch flex gap-[4px] items-start left-[55px] overflow-clip px-[4px] rounded-[var(--space-2,11px)] top-0" data-name="Annotation Bar" data-node-id="404:2536">
+              <div className="bg-white h-[44px] overflow-clip relative shrink-0 w-[36px]" data-name="Icon/Edit" data-node-id="404:2539">
+                <div className="absolute bg-[#f2f2f2] left-0 opacity-0 rounded-[4px] size-[36px] top-[4px]" data-name="highlight" data-node-id="404:2540" />
+                <Edit className="absolute content-stretch flex items-center justify-center left-[7px] size-[22px] top-[11px]" />
+              </div>
+              <div className="h-[44px] relative shrink-0 w-px" data-name="Divider" data-node-id="404:2542">
+                <div className="absolute bg-[#e7e7e7] h-[20px] left-0 top-[12px] w-px" data-name="Divider" data-node-id="404:2543" />
+              </div>
+              <div className="bg-white h-[44px] overflow-clip relative shrink-0 w-[36px]" data-name="Icon/Move Forward" data-node-id="404:2550">
+                <div className="absolute bg-[#f2f2f2] left-0 opacity-0 rounded-[4px] size-[36px] top-[4px]" data-name="highlight" data-node-id="404:2551" />
+                <Pin className="absolute content-stretch flex items-center justify-center left-[7px] overflow-clip size-[22px] top-[11px]" />
+              </div>
+              <div className="bg-white h-[44px] overflow-clip relative shrink-0 w-[36px]" data-name="Icon/Move Forward" data-node-id="404:2553">
+                <div className="absolute bg-[#f2f2f2] left-0 opacity-0 rounded-[4px] size-[36px] top-[4px]" data-name="highlight" data-node-id="404:2554" />
+                <AlignVerticalTop className="absolute content-stretch flex items-center justify-center left-[7px] overflow-clip size-[22px] top-[11px]" />
+              </div>
+              <div className="bg-white h-[44px] overflow-clip relative shrink-0 w-[36px]" data-name="Icon/Move Forward" data-node-id="404:2556">
+                <div className="absolute bg-[#f2f2f2] left-0 opacity-0 rounded-[4px] size-[36px] top-[4px]" data-name="highlight" data-node-id="404:2557" />
+                <IconMoveForward className="absolute left-[7px] overflow-clip size-[22px] top-[11px]" />
+              </div>
+              <div className="bg-white h-[44px] overflow-clip relative shrink-0 w-[36px]" data-name="Icon/Move Backward" data-node-id="404:2559">
+                <div className="absolute bg-[#f2f2f2] left-0 opacity-0 rounded-[4px] size-[36px] top-[4px]" data-name="highlight" data-node-id="404:2560" />
+                <IconMoveBackward className="absolute left-[7px] overflow-clip size-[22px] top-[11px]" />
+              </div>
+              <div className="h-[44px] relative shrink-0 w-px" data-name="Divider" data-node-id="404:2562">
+                <div className="absolute bg-[#e7e7e7] h-[20px] left-0 top-[12px] w-px" data-name="Divider" data-node-id="404:2563" />
+              </div>
+              <div className="bg-white h-[44px] overflow-clip relative shrink-0 w-[36px]" data-name="Icon/Move Backward" data-node-id="404:2564">
+                <div className="absolute bg-[#f2f2f2] left-0 opacity-0 rounded-[4px] size-[36px] top-[4px]" data-name="highlight" data-node-id="404:2565" />
+                <Duplicate className="absolute content-stretch flex items-center justify-center left-[7px] overflow-clip size-[22px] top-[11px]" />
+              </div>
+              <div className="bg-white h-[44px] overflow-clip relative shrink-0 w-[36px]" data-name="Icon/Trash" data-node-id="404:2567">
+                <div className="absolute bg-[#f2f2f2] left-0 opacity-0 rounded-[4px] size-[36px] top-[4px]" data-name="highlight" data-node-id="404:2568" />
+                <CodeConnectSnippet data-node-id="404:2569" data-name="Trash">
+                  <TrashButton />
+                </CodeConnectSnippet>
+              </div>
+            </div>
+            <div className="absolute bg-white content-stretch flex gap-[4px] items-start left-0 overflow-clip px-[4px] rounded-[var(--space-2,11px)] top-0" data-name="Annotation Bar" data-node-id="404:2570">
+              <div className="bg-white h-[44px] overflow-clip relative shrink-0 w-[36px]" data-name="Icon/Edit" data-node-id="404:2573">
+                <div className="absolute bg-[#f2f2f2] left-0 opacity-0 rounded-[4px] size-[36px] top-[4px]" data-name="highlight" data-node-id="404:2574" />
+                <Code className="absolute content-stretch flex items-center justify-center left-[7px] size-[22px] top-[11px]" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+SUPER CRITICAL: The generated React+Tailwind code MUST be converted to match the target project's technology stack and styling system.
+1. Analyze the target codebase to identify: technology stack, styling approach, component patterns, and design tokens
+2. Convert React syntax to the target framework/library
+3. Transform all Tailwind classes to the target styling system while preserving exact visual design
+4. Follow the project's existing patterns and conventions
+DO NOT install any Tailwind as a dependency unless the user instructs you to do so.
+
+Node ids have been added to the code as data attributes, e.g. `data-node-id="1:2"`.
+These styles are contained in the design: Foreground/onStrong: #FFFFFF, Desktop/Label: Font(family: "Clarkson", style: Medium, size: 9.75, weight: 500, lineHeight: 16, letterSpacing: 0.75), Lightest/Gray 900: #F2F2F2, Foreground/default: #0E0E0E, Lightest/Gray 800: #E7E7E7, Lightest/Gray 100: #0E0E0E, Lightest/Base: #FFFFFF, Lightest/Red 300: #CE2C30, Light/Shadow 300: Effect(type: DROP_SHADOW, color: #0000001F, offset: (0, 6), radius: 24, spread: 0); Effect(type: DROP_SHADOW, color: #00000014, offset: (0, 0), radius: 1, spread: 0), Desktop/Action: Font(family: "Clarkson", style: Medium, size: 12, weight: 500, lineHeight: 22, letterSpacing: 0.5), Background/strong: #0E0E0E, Background/base: #FFFFFF, Light/Gray 100: #0E0E0E, Foreground/muted: #666666, Background/default: #F2F2F2.
+If the node is connected to a code component in the users codebase via Code Connect, the connected component will be included in the final markup wrapped in a CodeConnectSnippet element, with relevant imports at the top of the file. There are two formats: 1. Single snippet: <CodeConnectSnippet data-snippet-language="React"><TitleComponent>Hello World</TitleComponent></CodeConnectSnippet> 2. Multiple options: <CodeConnectSnippet data-snippet-language="React" options={[<Button variant="primary" />, <Button variant="secondary" />]} /> IMPORTANT: the CodeConnectSnippet wrapper element should not be part of the final code. For the options format, choose the single most appropriate option to use in your implementation. The source of the code component will be in the import path, e.g. import {ComponentName } from 'path/to/component'; IMPORTANT: the import path may not be relative/may point to a URL, so you should search for the component in the codebase and MUST use it if possible.
+Component descriptions: The following components have usage descriptions or documentation links defined in Figma. These descriptions provide important context about the intended usage, best practices, and any constraints for each component. Follow these guidelines when implementing or using these components.
+
+## Edit
+**Node ID:** 207:839
+
+Edit (aka Pen, Editing, Write, Writing, Change)
+
+## Pin
+**Node ID:** 353:8317
+
+Pin (aka Thumbtack, Marker, Pushpin)
+
+## Align Vertical Top
+**Node ID:** 207:2396
+
+Align Vertical Top
+
+## Duplicate
+**Node ID:** 207:1437
+
+Duplicate (aka Copy, Repeat)
+
+## Trash
+**Node ID:** 197:74
+
+Trash (aka Delete, Bin, Garbage, Recycle, Remove, Destroy, Vanquish)
+
+## Code
+**Node ID:** 207:7666
+
+Code (aka Pre, Preformatted, HTML, CSS, JS, Text Editing)
+
+## Button
+**Node ID:** 197:703
+
+Buttons are clickable elements used to perform an action. They are easily visible and the nature of their intended action should be immediately apparent.
+
+**Documentation:**
+- [https://design-platform.squarespace.net/develop/primitives/components/Button](https://design-platform.squarespace.net/develop/primitives/components/Button)
+
+## Button
+**Node ID:** 207:932
+
+ⓘ Button README: 
+-----------------
+
+Clickable elements used to perform an action
+
+  
+
+**</> Package:** `@sqs/rosetta-primitives`
+
+  
+
+**■ Last updated:** Aug 17, 2023
+
+Refactored Figma component to behave more predictably inside of autolayouts and better respect overrides when switching between variants. Component design and usage hasn’t changed. Updating instances to the new component will be a breaking change.
+
+  
+
+  
+
+[⚑ Report a bug](https://squarespace.atlassian.net/plugins/servlet/ac/com.thinktilt.proforma.add-on/create-issue-direct?ac.project.key=DP&ac.form.id=3&ac.issuetype.id=1)
+
+**Documentation:**
+- [https://design-platform.squarespace.net/develop/primitives/components/Button](https://design-platform.squarespace.net/develop/primitives/components/Button)
+
+## Button
+**Node ID:** 207:2477
+
+ⓘ Button README: 
+
+Clickable elements used to perform an action
+
+  
+
+  
+
+</> Package: @sqs/rosetta-primitives
+
+  
+
+  
+
+■ Last updated: Feb 09, 2024
+
+Refactored Figma component to behave more predictably inside of autolayouts and better respect overrides when switching between variants. Component design and usage hasn’t changed. Updating instances to the new component will be a breaking change.
+
+  
+
+  
+
+  
+
+  
+
+⚑ Design Platform Service Desk: [http://tinyurl.com/dp-service-desk](http://tinyurl.com/dp-service-desk)
+
+**Documentation:**
+- [https://design-platform.squarespace.net/develop/primitives/components/Button](https://design-platform.squarespace.net/develop/primitives/components/Button)
+
+## Undo
+**Node ID:** 352:6923
+
+Undo (aka Reverse, Change)
+
+## Redo
+**Node ID:** 352:6925
+
+Redo (aka Reverse, Remake, Change)
+
+## Segmented Control
+**Node ID:** 207:2102
+
+Segmented Control is a group of related buttons that acts as a switch; only one option can be selected at a time.
+
+**Documentation:**
+- [https://design-platform.squarespace.net/develop/elements/components/SegmentedControl](https://design-platform.squarespace.net/develop/elements/components/SegmentedControl)
+
+## Desktop
+**Node ID:** 207:6358
+
+Desktop (aka Computer, Mac, Windows)
+
+## Mobile
+**Node ID:** 207:6285
+
+Mobile, iOS, iPhone, Android
+
+## Style
+**Node ID:** 207:8162
+
+Style (aka Paintbrush)
+Image assets are stored on a localhost server. Clients can use these images directly in code as a way to view the image assets the same way they would other remote servers. Images and SVGs will be stored as constants, e.g. const image = 'http://localhost:3845/assets/10c13ac1a228a365cb98a0064b1d5afbc84887b2.png' These constants will be used in the code as the source for the image, e.g. <img src={image} /> This is true for both images and SVGs, so you can use the same approach for both types of assets.
+IMPORTANT: After you call this tool, you MUST call get_screenshot to get a screenshot of the node for context.
+
