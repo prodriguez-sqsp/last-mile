@@ -1,0 +1,1321 @@
+import React, { useRef, useEffect, useState, useCallback } from 'react'
+import Editor, { OnMount } from '@monaco-editor/react'
+import type { editor } from 'monaco-editor'
+import type { ComponentFile } from 'site-builder-foundation'
+import { AnimatedSearchIcon, getRosettaTheme, rosettaLight, rosettaDark, hex, usePanelDrag, Tooltip, useTooltip } from 'site-builder-foundation'
+import AddressBarDropdown from '../AddressBarDropdown'
+import ToolboxDrawer from '../ToolboxDrawer'
+
+/**
+ * IDE Panel — unified floating/docked code editor panel.
+ *
+ * ONE component positioned at top:0 left:0 with all positioning via translate3d(x,y,0).
+ * Snap changes a CSS class + transform target. CSS transitions animate the panel
+ * to dock position. Height transitions from 500px to full-height.
+ *
+ * Hover behavior: hovering the top of the panel causes it to GROW UPWARD,
+ * revealing a drag handle area with a pill indicator and snap-to-left/right hints.
+ * Moving the cursor to the top-left or top-right corners shows snap indicators.
+ */
+
+// ── Figma icon assets ───────────────────────────────────────────────────────
+
+const ICON = {
+  searchGlyph:   '/assets/search-glyph.svg',
+  chevronDown:   '/assets/chevron-down-ide.svg',
+  rotate:        '/assets/rotate.svg',
+  plus:          '/assets/plus.svg',
+  expand:        '/assets/expand.svg',
+  clockHistory:  '/assets/clock-history.svg',
+  folder:        '/assets/folder.svg',
+}
+
+// ── Constants ────────────────────────────────────────────────────────────────
+
+const PANEL_W = 575
+const PANEL_FLOATING_H = 500
+const PANEL_MARGIN = 11
+const HANDLE_AREA_H = 17 // height of the revealed drag-handle area (center hover)
+const HANDLE_AREA_SNAP_H = 28 // height when snap hint is active (corner hover)
+
+// ── Types ────────────────────────────────────────────────────────────────────
+
+type PanelState = 'floating' | 'snapped-left' | 'snapped-right'
+
+interface IDEPanelProps {
+  code: string
+  componentName: string
+  fileName: string
+  activeLanguage?: string
+  files?: ComponentFile[]
+  activeFileId?: string
+  onSelectFile?: (fileId: string) => void
+  isExiting?: boolean
+  darkMode?: boolean
+  onToggleDarkMode?: () => void
+  containerRef: React.RefObject<HTMLDivElement | null>
+  blockRef?: React.RefObject<HTMLDivElement | null>
+  onDismiss: () => void
+  onCodeChange: (code: string) => void
+  onPanelStateChange?: (state: PanelState) => void
+  onAddFile?: (name: string) => void
+  onReload?: () => void
+}
+
+// ── Position helpers ─────────────────────────────────────────────────────────
+
+const MODAL_GAP = 22 // desired gap between modal and block, and modal and viewport edge
+
+function getFloatingPosition(
+  cw: number,
+  ch: number,
+  blockRect?: { left: number; top: number; height: number } | null,
+): { x: number; y: number } {
+  // Vertical: center modal on the block, clamped to container
+  const y = blockRect
+    ? Math.max(0, Math.min(
+        blockRect.top + blockRect.height / 2 - PANEL_FLOATING_H / 2,
+        ch - PANEL_FLOATING_H
+      ))
+    : Math.max(0, (ch * 0.55 + 10) - PANEL_FLOATING_H / 2)
+
+  if (!blockRect) {
+    // Fallback when no block rect available
+    const x = cw - cw * 0.09 - 588 - PANEL_W
+    return { x: Math.max(0, x), y }
+  }
+
+  // Horizontal: try to place modal MODAL_GAP px to the left of the block
+  const idealX = blockRect.left - MODAL_GAP - PANEL_W
+  const leftEdgeSpace = idealX             // space between viewport left edge and modal left edge
+  const rightEdgeSpace = blockRect.left - (idealX + PANEL_W) // should equal MODAL_GAP
+
+  if (leftEdgeSpace >= MODAL_GAP) {
+    // Enough room: 22px from viewport edge and 22px from block
+    return { x: idealX, y }
+  }
+
+  // Not enough room for 22px on both sides — center in available space
+  const availableSpace = blockRect.left
+  if (availableSpace < PANEL_W) {
+    // Modal wider than available space — pin 11px from left edge, will overlap block
+    return { x: PANEL_MARGIN, y }
+  }
+  const x = (availableSpace - PANEL_W) / 2
+  return { x: Math.max(0, x), y }
+}
+
+function getSnappedPosition(side: 'left' | 'right', cw: number): { x: number; y: number } {
+  return {
+    x: side === 'left' ? PANEL_MARGIN : cw - PANEL_W - PANEL_MARGIN,
+    y: PANEL_MARGIN + HANDLE_AREA_SNAP_H,
+  }
+}
+
+// ── Main component ──────────────────────────────────────────────────────────
+
+export default function IDEPanel({
+  code,
+  componentName,
+  fileName,
+  activeLanguage = 'typescript',
+  files,
+  activeFileId,
+  onSelectFile,
+  isExiting = false,
+  darkMode = false,
+  onToggleDarkMode,
+  containerRef,
+  blockRef,
+  onDismiss,
+  onCodeChange,
+  onPanelStateChange,
+  onAddFile,
+  onReload,
+}: IDEPanelProps) {
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [panelState, setPanelState] = useState<PanelState>('floating')
+  const [isEntering, setIsEntering] = useState(true)
+  const [addressBarHovered, setAddressBarHovered] = useState(false)
+  const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [isDropdownExiting, setIsDropdownExiting] = useState(false)
+  const [toolboxOpen, setToolboxOpen] = useState(false)
+  const [isToolboxExiting, setIsToolboxExiting] = useState(false)
+  const [containerSize, setContainerSize] = useState({ w: 0, h: 0 })
+
+  const handleAddressBarClick = useCallback(() => {
+    if (dropdownOpen) {
+      // Start exit animation
+      setIsDropdownExiting(true)
+      setTimeout(() => {
+        setDropdownOpen(false)
+        setIsDropdownExiting(false)
+      }, 130)
+    } else {
+      setDropdownOpen(true)
+    }
+  }, [dropdownOpen])
+
+  const handleDropdownClose = useCallback(() => {
+    setIsDropdownExiting(true)
+    setTimeout(() => {
+      setDropdownOpen(false)
+      setIsDropdownExiting(false)
+    }, 130)
+  }, [])
+
+  const handleToolboxToggle = useCallback(() => {
+    if (toolboxOpen) {
+      setIsToolboxExiting(true)
+      setTimeout(() => {
+        setToolboxOpen(false)
+        setIsToolboxExiting(false)
+      }, 120)
+    } else {
+      setToolboxOpen(true)
+    }
+  }, [toolboxOpen])
+
+  const handleToolboxClose = useCallback(() => {
+    setIsToolboxExiting(true)
+    setTimeout(() => {
+      setToolboxOpen(false)
+      setIsToolboxExiting(false)
+    }, 120)
+  }, [])
+
+  const isSnapped = panelState !== 'floating'
+
+  // Initialize container size + ResizeObserver
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const update = () => {
+      const rect = el.getBoundingClientRect()
+      setContainerSize({ w: rect.width, h: rect.height })
+    }
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [containerRef])
+
+  // Get block rect relative to the container
+  const getBlockRect = useCallback(() => {
+    const container = containerRef.current
+    const block = blockRef?.current
+    if (!container || !block) return null
+    const cRect = container.getBoundingClientRect()
+    const bRect = block.getBoundingClientRect()
+    return {
+      left: bRect.left - cRect.left,
+      top: bRect.top - cRect.top,
+      height: bRect.height,
+    }
+  }, [containerRef, blockRef])
+
+  // Base position ref — persists across drags, updated on drop.
+  // Compute initial position eagerly from containerRef so first render
+  // is already at the correct location (avoids flash at 0,0).
+  const initPos = (() => {
+    const el = containerRef.current
+    if (el) {
+      const rect = el.getBoundingClientRect()
+      return getFloatingPosition(rect.width, rect.height, getBlockRect())
+    }
+    return { x: 0, y: 0 }
+  })()
+  const basePosition = useRef<{ x: number; y: number }>(initPos)
+
+  // Update base position when container size becomes known (handles late mount)
+  const hasInitialized = useRef(initPos.x !== 0 || initPos.y !== 0)
+  useEffect(() => {
+    if (containerSize.w > 0 && containerSize.h > 0 && !hasInitialized.current) {
+      hasInitialized.current = true
+      const pos = getFloatingPosition(containerSize.w, containerSize.h, getBlockRect())
+      basePosition.current = pos
+    }
+  }, [containerSize.w, containerSize.h, getBlockRect])
+
+  // Enter animation timeout
+  useEffect(() => {
+    const id = setTimeout(() => setIsEntering(false), 220)
+    return () => clearTimeout(id)
+  }, [])
+
+  // Notify parent of panel state changes
+  useEffect(() => {
+    onPanelStateChange?.(panelState)
+  }, [panelState, onPanelStateChange])
+
+  const handleSnap = useCallback((side: 'left' | 'right') => {
+    const newState: PanelState = side === 'left' ? 'snapped-left' : 'snapped-right'
+    setPanelState(newState)
+  }, [])
+
+  const handleUnsnap = useCallback(() => {
+    setPanelState('floating')
+  }, [])
+
+  const {
+    position,
+    isDragging,
+    isUnsnapping,
+    snapHint,
+    isExpanded,
+    snapBarPosition,
+    dragRegionProps,
+    hoverZoneProps,
+  } = usePanelDrag({
+    panelRef,
+    containerSize,
+    panelState,
+    basePosition,
+    onSnap: handleSnap,
+    onUnsnap: handleUnsnap,
+    enabled: !isExiting && !dropdownOpen,
+  })
+
+  // During unsnapping transition, keep snapped layout to prevent content jumps
+  const isVisuallySnapped = isSnapped || isUnsnapping
+
+  // Compute the target transform
+  let targetPos: { x: number; y: number }
+  if (isDragging) {
+    targetPos = position
+  } else if (isSnapped) {
+    const side = panelState === 'snapped-left' ? 'left' : 'right'
+    targetPos = getSnappedPosition(side, containerSize.w)
+  } else {
+    targetPos = basePosition.current
+  }
+
+  // Top growth: how much the panel extends upward on hover/snap
+  // When snapped, always show the drag indicator (HANDLE_AREA_H is default)
+  // When dragging, keep the handle area visible at its base height
+  const topGrowth = (isSnapped || isExpanded || isDragging)
+    ? (snapHint && !isDragging ? HANDLE_AREA_SNAP_H : HANDLE_AREA_H)
+    : 0
+  // Additional 11px bottom growth when snap hint is active
+  const bottomGrowth = (isExpanded && !isDragging && snapHint) ? 11 : 0
+  // Height: snapped = full container minus margins, floating = 500 + top/bottom growth
+  const panelH = isSnapped && !isDragging
+    ? containerSize.h - (PANEL_MARGIN + HANDLE_AREA_SNAP_H) * 2 + 22 + topGrowth + bottomGrowth
+    : PANEL_FLOATING_H + topGrowth + bottomGrowth
+
+  // Border radius: snapped = 8, floating = 11
+  const borderRadius = isSnapped && !isDragging ? 8 : 11
+
+  // Shadow: dragging = highest, snapped = medium, floating = lowest
+  const boxShadow = isDragging
+    ? 'var(--shadows-400)'
+    : isSnapped
+      ? 'var(--shadows-300)'
+      : 'var(--shadows-100)'
+
+  // Transform origin for scale animation
+  const transformOrigin = panelState === 'snapped-right' ? 'left center' : 'right center'
+
+  // CSS classes for transition control
+  // During unsnapping, use is-unsnapping (keeps transitions) instead of is-dragging (kills them)
+  const panelClasses = [
+    'unified-panel',
+    isDragging && !isUnsnapping ? 'is-dragging' : '',
+    isUnsnapping ? 'is-unsnapping' : '',
+    isSnapped && !isDragging ? 'is-snapped' : '',
+    isExpanded && !isDragging ? 'is-expanded' : '',
+  ].filter(Boolean).join(' ')
+
+  const scalerClasses = [
+    'panel-scaler',
+    isEntering ? 'is-entering' : '',
+    isExiting ? 'is-exiting' : '',
+  ].filter(Boolean).join(' ')
+
+  const handleSnapClick = (side: 'left' | 'right') => {
+    handleSnap(side)
+  }
+
+  const spawnConfetti = (e: React.MouseEvent) => {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const cx = rect.left + rect.width / 2
+    const cy = rect.top + rect.height / 2
+    for (let i = 0; i < 24; i++) {
+      const dot = document.createElement('div')
+      dot.style.cssText = `position:fixed;width:6px;height:6px;border-radius:1px;background:#0E0E0E;pointer-events:none;z-index:9999;left:${cx}px;top:${cy}px;`
+      document.body.appendChild(dot)
+      const angle = Math.random() * Math.PI * 2
+      const v = 60 + Math.random() * 120
+      const vx = Math.cos(angle) * v
+      const vy = Math.sin(angle) * v - 40
+      const dur = 800 + Math.random() * 400
+      dot.animate([
+        { transform: 'translate(0,0) scale(1)', opacity: 1 },
+        { transform: `translate(${vx}px,${vy}px) scale(0)`, opacity: 0 },
+      ], { duration: dur, easing: 'cubic-bezier(0,0.5,0.5,1)', fill: 'forwards' })
+      setTimeout(() => dot.remove(), dur + 50)
+    }
+  }
+
+  return (
+    <div
+      ref={panelRef}
+      className={panelClasses}
+      data-theme="light"
+      style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        width: PANEL_W,
+        zIndex: 10,
+        transform: `translate3d(${targetPos.x}px, ${targetPos.y}px, 0)`,
+        willChange: isDragging ? 'transform' : undefined,
+      }}
+    >
+      {/* ── Hover entry strip — top edge of panel, enter-only (no leave) ── */}
+      <div
+        onMouseEnter={hoverZoneProps.onMouseEnter}
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 6,
+          zIndex: 5,
+        }}
+      />
+
+      {/* ── Scaler (enter/exit animation layer) ── */}
+      <div
+        className={scalerClasses}
+        style={{ transformOrigin, position: 'relative', display: 'flex', flexDirection: 'column' }}
+      >
+        {/* ── Panel box (clipped content container) ── */}
+        <div
+          className="panel-box"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            width: '100%',
+            height: panelH,
+            marginTop: -topGrowth,
+            overflow: 'hidden',
+            borderRadius,
+            background: 'rgba(255, 255, 255, 0.85)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            boxShadow,
+          }}
+        >
+          {/* ── Handle area — sits in the top growth space ── */}
+          <HandleArea
+            isExpanded={isExpanded || isDragging || isSnapped}
+            isDragging={isDragging}
+            snapHint={snapHint}
+            snapBarPosition={snapBarPosition}
+            onSnapClick={handleSnapClick}
+            topGrowth={topGrowth}
+            hoverZoneProps={hoverZoneProps}
+            dragRegionProps={dragRegionProps}
+          />
+
+          {/* ── Header — entering anywhere triggers drag indicator ── */}
+          <div
+            onMouseEnter={hoverZoneProps.onMouseEnter}
+            onMouseLeave={(e) => {
+              // Only reset pill position when mouse leaves downward (to code area),
+              // not upward (to handle area — that would flicker)
+              const rect = e.currentTarget.getBoundingClientRect()
+              if (e.clientY > rect.bottom - 2) {
+                hoverZoneProps.onMouseLeave()
+              }
+            }}
+            style={{
+              height: 55,
+              position: 'relative',
+              flexShrink: 0,
+              zIndex: 6,
+              background: 'var(--rosetta-bg-base)',
+            }}
+          >
+            {/* Component history — left of address bar */}
+            <div style={{ position: 'absolute', top: 10, left: 11 }}>
+              <HeaderBtn onClick={spawnConfetti} title="Component history">
+                <img src={ICON.clockHistory} alt="" style={{ width: 18, height: 18 }} />
+              </HeaderBtn>
+            </div>
+
+            {/* Address bar */}
+            <div style={{
+              position: 'absolute',
+              left: 11 + 36 + 11,
+              top: 10,
+              right: 11 + 36 + 11,
+              pointerEvents: dropdownOpen ? 'none' : 'auto',
+            }}>
+              <div
+                onClick={handleAddressBarClick}
+                onMouseEnter={() => setAddressBarHovered(true)}
+                onMouseLeave={() => setAddressBarHovered(false)}
+                style={{
+                height: 36,
+                border: `1px solid ${(dropdownOpen && !isDropdownExiting) ? 'transparent' : 'var(--rosetta-border-default)'}`,
+                borderRadius: 6,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '0 11px',
+                background: (dropdownOpen && !isDropdownExiting)
+                  ? 'transparent'
+                  : addressBarHovered
+                    ? 'var(--rosetta-bg-inset)'
+                    : 'var(--rosetta-bg-base)',
+                cursor: 'pointer',
+                transition: 'background 0.6s ease, border-color 0.6s ease',
+              }}>
+                {/* Invisible spacer where animated icon lives above */}
+                <div style={{ width: 22, height: 22, flexShrink: 0 }} />
+                {/* Text + chevron — hidden when dropdown is open */}
+                <div style={{
+                  flex: 1,
+                  textAlign: 'center',
+                  fontSize: 14,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  color: addressBarHovered ? 'var(--rosetta-fg-default)' : 'var(--rosetta-fg-muted)',
+                  padding: '0 4px',
+                  opacity: (dropdownOpen && !isDropdownExiting) ? 0 : 1,
+                  transition: 'color 0.15s ease, opacity 0.08s ease',
+                }}>
+                  <span style={{ fontWeight: 400 }}>{componentName} </span>
+                  <span style={{ fontWeight: 400 }}>/ {fileName}</span>
+                </div>
+                <div style={{
+                  width: 22,
+                  height: 22,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  opacity: (dropdownOpen && !isDropdownExiting) ? 0 : 1,
+                  transition: 'opacity 0.08s ease',
+                }}>
+                  <img src={ICON.chevronDown} alt="" style={{ width: 10, height: 7.5 }} />
+                </div>
+              </div>
+            </div>
+
+            {/* Plus/Add button */}
+            <div style={{ position: 'absolute', top: 10, right: 11 }}>
+              <HeaderBtn onClick={handleToolboxToggle} title="Add file">
+                <img src={ICON.plus} alt="" style={{ width: 16, height: 16 }} />
+              </HeaderBtn>
+            </div>
+          </div>
+
+          {/* ── Code content area (inset pane with floating action pill) ── */}
+          <div style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+            background: 'var(--rosetta-bg-base)',
+            padding: '0 6px 6px',
+          }}>
+            <FloatingActionPill
+              code={code}
+              onCodeChange={onCodeChange}
+              activeLanguage={activeLanguage}
+              darkMode={darkMode}
+              onToggleDarkMode={onToggleDarkMode}
+              onReload={onReload}
+              borderRadius={Math.max(borderRadius - 6, 4)}
+            />
+          </div>
+
+        </div>
+
+        {/* ── Address bar dropdown — rendered outside panel-box so shadow isn't clipped ── */}
+        {dropdownOpen && files && activeFileId && onSelectFile && (
+          <AddressBarDropdown
+            files={files}
+            activeFileId={activeFileId}
+            componentName={componentName}
+            isExiting={isDropdownExiting}
+            onSelectFile={onSelectFile}
+            onClose={handleDropdownClose}
+          />
+        )}
+
+        {/* ── Toolbox drawer — "Add" menu from Plus button ── */}
+        {toolboxOpen && (
+          <ToolboxDrawer
+            isExiting={isToolboxExiting}
+            onAddFile={() => onAddFile?.('untitled.tsx')}
+            onAddFolder={() => onAddFile?.('components/')}
+            onCreateComponent={() => onAddFile?.('NewComponent.tsx')}
+            onClose={handleToolboxClose}
+          />
+        )}
+
+        {/* ── Animated search icon — lives in scaler so it's above both header and dropdown ── */}
+        <div style={{
+          position: 'absolute',
+          left: 11 + 36 + 11 + 1 + 11,  // address bar wrapper(58) + border(1) + padding(11) = 70
+          top: 10 + 1 + 6,               // address bar top(10) + border(1) + centering(6) = 17
+          width: 22,
+          height: 22,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 21,
+          pointerEvents: 'none',
+        }}>
+          <AnimatedSearchIcon expanded={dropdownOpen} size={16} color="var(--rosetta-fg-muted)" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Handle area (inside panel, revealed by height growth) ───────────────────
+
+function HandleArea({
+  isExpanded,
+  isDragging,
+  snapHint,
+  snapBarPosition,
+  onSnapClick,
+  topGrowth,
+  hoverZoneProps,
+  dragRegionProps,
+}: {
+  isExpanded: boolean
+  isDragging: boolean
+  snapHint: 'left' | 'right' | null
+  snapBarPosition: number
+  onSnapClick: (side: 'left' | 'right') => void
+  topGrowth: number
+  hoverZoneProps: { onMouseEnter: () => void; onMouseLeave: () => void; onMouseMove: (e: React.MouseEvent) => void }
+  dragRegionProps: { onMouseDown: (e: React.MouseEvent) => void }
+}) {
+  const showLeft = snapHint === 'left'
+  const showRight = snapHint === 'right'
+  const hasSnap = showLeft || showRight
+
+  return (
+    <div
+      {...hoverZoneProps}
+      {...dragRegionProps}
+      style={{
+        height: topGrowth,
+        flexShrink: 0,
+        display: 'flex',
+        alignItems: 'center',
+        background: 'var(--rosetta-bg-base)',
+        overflow: 'visible',
+        position: 'relative',
+        zIndex: 7,
+        cursor: isDragging ? 'grabbing' : 'grab',
+        userSelect: 'none',
+        transition: 'height 0.45s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease',
+      }}
+    >
+      <div style={{
+        width: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        opacity: isExpanded ? 1 : 0,
+        transform: isExpanded ? 'translateY(0)' : 'translateY(6px)',
+        transition: 'opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
+      }}>
+        {/* Controls row */}
+        <div style={{
+          position: 'relative',
+          display: 'flex',
+          width: '100%',
+          alignItems: 'center',
+          transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+          transform: 'translateY(6px)',
+        }}>
+          {/* Labels overlay */}
+          <div style={{
+            position: 'absolute',
+            inset: 0,
+            color: '#8C8C8C',
+            fontFamily: 'Clarkson, "Helvetica Neue", Helvetica, Arial, sans-serif',
+            fontSize: 12,
+            fontWeight: 500,
+            lineHeight: '16px',
+            textAlign: 'center',
+            pointerEvents: 'none',
+          }}>
+            <div style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: showLeft ? 1 : 0,
+              visibility: showLeft ? 'visible' : 'hidden',
+              transition: 'opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
+            }}>
+              Snap to left
+            </div>
+            <div style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: showRight ? 1 : 0,
+              visibility: showRight ? 'visible' : 'hidden',
+              transition: 'opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
+            }}>
+              Snap to right
+            </div>
+          </div>
+
+          {/* Snap left indicator */}
+          <button
+            onClick={(e) => { e.stopPropagation(); onSnapClick('left') }}
+            style={{
+              zIndex: 1,
+              height: '100%',
+              flexGrow: 0,
+              flexShrink: 0,
+              padding: '0 0 0 11px',
+              border: 'none',
+              background: 'transparent',
+              cursor: 'pointer',
+              outline: 'none',
+              pointerEvents: isExpanded ? 'auto' : 'none',
+            }}
+          >
+            <div style={{ transform: 'scale(0.9)' }}>
+              <SnapIcon side="left" active={showLeft} />
+            </div>
+          </button>
+
+          {/* Handle pill */}
+          <div style={{
+            display: 'flex',
+            height: '100%',
+            flexGrow: 1,
+            flexShrink: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            position: 'relative',
+          }}>
+            <div style={{
+              width: 54,
+              height: 4,
+              borderRadius: 10,
+              background: isDragging ? '#A0A0A0' : 'var(--rosetta-fg-disabled)',
+              opacity: hasSnap ? 0 : isDragging ? 1 : 0.5,
+              transform: hasSnap
+                ? `translateX(${showLeft ? '-480%' : '480%'}) scaleY(1.8) scaleX(0.4)`
+                : `translateX(${snapBarPosition * 80}%) scaleY(1) scaleX(1)`,
+              transition: hasSnap
+                ? 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease'
+                : snapBarPosition === 0
+                  ? 'transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s 0.1s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease'
+                  : 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s 0.1s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease',
+            }} />
+          </div>
+
+          {/* Snap right indicator */}
+          <button
+            onClick={(e) => { e.stopPropagation(); onSnapClick('right') }}
+            style={{
+              zIndex: 1,
+              height: '100%',
+              flexGrow: 0,
+              flexShrink: 0,
+              padding: '0 11px 0 0',
+              border: 'none',
+              background: 'transparent',
+              cursor: 'pointer',
+              outline: 'none',
+              pointerEvents: isExpanded ? 'auto' : 'none',
+            }}
+          >
+            <div style={{ transform: 'scale(0.9)' }}>
+              <SnapIcon side="right" active={showRight} />
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Snap icon — screen outline with docked panel ────────────────────────────
+
+function SnapIcon({ side, active }: { side: 'left' | 'right'; active: boolean }) {
+  const isLeft = side === 'left'
+  return (
+    <div style={{
+      width: 30,
+      height: 20,
+      position: 'relative',
+      pointerEvents: 'none',
+      opacity: active ? 1 : 0,
+      transform: active
+        ? 'scale(0.95) translateX(0)'
+        : `scale(0.57) translateX(${isLeft ? '60%' : '-60%'})`,
+      transition: active
+        ? 'transform 0.45s 0.12s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s 0.12s cubic-bezier(0.22, 1, 0.36, 1)'
+        : 'transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1)',
+    }}>
+      {/* Screen container — gradient fill */}
+      <div style={{
+        position: 'absolute',
+        inset: 0,
+        borderRadius: 4,
+        background: isLeft
+          ? 'linear-gradient(to right, #999, #ccc)'
+          : 'linear-gradient(to left, #999, #ccc)',
+      }} />
+      {/* Docked panel knob — slides in following the pill's trajectory */}
+      <div style={{
+        position: 'absolute',
+        top: 2,
+        bottom: 2,
+        [isLeft ? 'left' : 'right']: 2,
+        width: 11,
+        borderRadius: 2.5,
+        background: 'var(--rosetta-bg-base)',
+        transform: active
+          ? 'translateX(0)'
+          : `translateX(${isLeft ? '5px' : '-5px'})`,
+        transition: active
+          ? 'transform 0.5s 0.18s cubic-bezier(0.22, 1, 0.36, 1)'
+          : 'transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
+      }} />
+    </div>
+  )
+}
+
+// ── Shared light-theme code editor (Monaco) ─────────────────────────────────
+
+function LightCodeEditor({
+  code,
+  onChange,
+  language = 'typescript',
+  borderTop,
+  darkMode = false,
+  hovered = false,
+}: {
+  code: string
+  onChange: (val: string) => void
+  language?: string
+  borderTop?: boolean
+  darkMode?: boolean
+  hovered?: boolean
+}) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const monacoRef = useRef<typeof import('monaco-editor') | null>(null)
+  const prevDarkMode = useRef(darkMode)
+
+  // Switch Monaco theme instantly on dark mode toggle
+  useEffect(() => {
+    if (prevDarkMode.current !== darkMode) {
+      prevDarkMode.current = darkMode
+      if (monacoRef.current) {
+        monacoRef.current.editor.setTheme(darkMode ? 'rosetta-dark' : 'rosetta-light')
+      }
+    }
+  }, [darkMode])
+
+  const handleMount: OnMount = (editorInstance, monaco) => {
+    monacoRef.current = monaco
+
+    // Suppress all diagnostic squiggles — sandbox can't resolve imports
+    monaco.languages.typescript.typescriptDefaults.setDiagnosticsOptions({
+      noSemanticValidation: true,
+      noSyntaxValidation: true,
+    })
+    monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({
+      noSemanticValidation: true,
+      noSyntaxValidation: true,
+    })
+    monaco.languages.json?.jsonDefaults?.setDiagnosticsOptions?.({
+      validate: false,
+    })
+    // Build Monaco theme from a Rosetta token set
+    function defineRosettaTheme(
+      name: string,
+      base: 'vs' | 'vs-dark',
+      t: typeof rosettaLight,
+    ) {
+      monaco.editor.defineTheme(name, {
+        base,
+        inherit: true,
+        rules: [
+          { token: 'keyword',              foreground: hex(t.fg.accent) },
+          { token: 'keyword.control',      foreground: hex(t.fg.accent) },
+          { token: 'string',               foreground: hex(t.fg.danger) },
+          { token: 'string.key',           foreground: hex(t.fg.danger) },
+          { token: 'number',               foreground: hex(t.fg.success) },
+          { token: 'constant',             foreground: hex(t.fg.success) },
+          { token: 'comment',              foreground: hex(t.fg.muted) },
+          { token: 'type',                 foreground: hex(t.fg.accent) },
+          { token: 'type.identifier',      foreground: hex(t.fg.accent) },
+          { token: 'variable',             foreground: hex(t.fg.default) },
+          { token: 'identifier',           foreground: hex(t.fg.default) },
+          { token: 'function',             foreground: hex(t.fg.warning) },
+          { token: 'entity.name.function', foreground: hex(t.fg.warning) },
+        ],
+        colors: {
+          'editor.background':                 base === 'vs-dark' ? t.bg.base : '#00000000',
+          'editor.foreground':                 t.fg.default,
+          'editor.lineHighlightBackground':    '#00000000',
+          'editor.lineHighlightBorder':        '#00000000',
+          'editorLineNumber.foreground':       t.fg.disabled,
+          'editorLineNumber.activeForeground': t.fg.default,
+          'editor.selectionBackground':        t.fg.accent + '30',
+          'editorCursor.foreground':           t.fg.default,
+          'editorGutter.background':           base === 'vs-dark' ? t.bg.base : '#00000000',
+          'editorStickyScroll.background':     t.bg.inset + 'D9',
+          'editorStickyScrollHover.background': t.bg.inset + 'D9',
+        },
+      })
+    }
+
+    defineRosettaTheme('rosetta-light', 'vs', rosettaLight)
+    defineRosettaTheme('rosetta-dark', 'vs-dark', rosettaDark)
+
+    // Apply the correct theme based on darkMode prop
+    monaco.editor.setTheme(darkMode ? 'rosetta-dark' : 'rosetta-light')
+
+    // Inject CSS overrides for sticky scroll full-width, font, and gutter padding
+    if (!document.getElementById('monaco-rosetta-overrides')) {
+      const style = document.createElement('style')
+      style.id = 'monaco-rosetta-overrides'
+      style.textContent = `
+        .monaco-editor .sticky-widget {
+          width: 100% !important;
+          left: 0 !important;
+          border-bottom: 1px solid rgba(128,128,128,0.15);
+        }
+        .monaco-editor,
+        .monaco-editor .view-lines,
+        .monaco-editor .view-line,
+        .monaco-editor .view-line span,
+        .monaco-editor .margin,
+        .monaco-editor .sticky-widget,
+        .monaco-editor .lines-content,
+        .monaco-editor .line-numbers,
+        .monaco-editor .mtk1,
+        .monaco-editor [class^="mtk"] {
+          font-family: 'SF Mono', SFMono-Regular, 'Fira Code', Menlo, Monaco, 'Courier New', monospace !important;
+        }
+        .monaco-editor textarea {
+          spellcheck: false;
+        }
+        .monaco-editor [class*="inputarea"] {
+          -webkit-spell-check: none;
+          spell-check: none;
+        }
+      `
+      document.head.appendChild(style)
+    }
+
+    // Disable browser spellcheck on Monaco's hidden textarea
+    const textarea = containerRef.current?.querySelector('textarea')
+    if (textarea) {
+      textarea.setAttribute('spellcheck', 'false')
+      textarea.setAttribute('autocorrect', 'off')
+      textarea.setAttribute('autocapitalize', 'off')
+    }
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      spellCheck={false}
+      style={{
+        flex: 1,
+        display: 'flex',
+        overflow: 'hidden',
+        background: darkMode ? '#0E0E0E' : hovered ? 'var(--rosetta-bg-inset)' : 'var(--rosetta-bg-base)',
+        borderTop: borderTop ? '1px solid var(--rosetta-border-default)' : undefined,
+        transition: darkMode ? 'none' : 'background 0.6s ease',
+        position: 'relative',
+      }}
+    >
+      <Editor
+        height="100%"
+        width="100%"
+        language={language}
+        value={code}
+        onChange={(val) => onChange(val ?? '')}
+        onMount={handleMount}
+        options={{
+          fontSize: 12,
+          lineHeight: 22,
+          fontFamily: "'Geist Mono', SFMono-Regular, 'SF Mono', Menlo, Monaco, 'Courier New', monospace",
+          fontWeight: '400',
+          minimap: { enabled: false },
+          scrollBeyondLastLine: false,
+          scrollbar: {
+            vertical: 'hidden',
+            horizontal: 'auto',
+            useShadows: false,
+          },
+          padding: { top: 11, bottom: 11 },
+          lineNumbers: 'on',
+          lineNumbersMinChars: 5,
+          lineDecorationsWidth: 22,
+          glyphMargin: false,
+          folding: false,
+          renderLineHighlight: 'none',
+          overviewRulerLanes: 0,
+          hideCursorInOverviewRuler: true,
+          overviewRulerBorder: false,
+          contextmenu: false,
+          automaticLayout: true,
+          tabSize: 2,
+          wordWrap: 'on',
+          stickyScroll: { enabled: true },
+        }}
+      />
+    </div>
+  )
+}
+
+// ── Shared header button ─────────────────────────────────────────────────────
+
+function HeaderBtn({
+  children,
+  onClick,
+  title,
+}: {
+  children: React.ReactNode
+  onClick?: (e: React.MouseEvent) => void
+  title?: string
+}) {
+  const { ref, hovered, showTooltip, onMouseEnter, onMouseLeave } = useTooltip()
+
+  return (
+    <button
+      ref={ref as React.RefObject<HTMLButtonElement>}
+      onClick={onClick}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+      style={{
+        position: 'relative',
+        width: 36,
+        height: 36,
+        background: 'transparent',
+        border: 'none',
+        borderRadius: 6,
+        cursor: onClick ? 'pointer' : 'default',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        color: 'var(--rosetta-fg-default)',
+      }}
+    >
+      {hovered && (
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'var(--rosetta-bg-default)',
+          borderRadius: 6,
+        }} />
+      )}
+      <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {children}
+      </div>
+      {title && <Tooltip text={title} anchorRef={ref} visible={showTooltip} />}
+    </button>
+  )
+}
+
+// ── Floating Action Pill — Vercel-style micro-interaction ─────────────────────
+
+type PillState = 'collapsed' | 'expanded'
+
+function FloatingActionPill({
+  code,
+  onCodeChange,
+  activeLanguage,
+  darkMode = false,
+  onToggleDarkMode,
+  onReload,
+  borderRadius: insetRadius = 5,
+}: {
+  code: string
+  onCodeChange: (val: string) => void
+  activeLanguage: string
+  darkMode: boolean
+  onToggleDarkMode?: () => void
+  onReload?: () => void
+  borderRadius?: number
+}) {
+  const [pillState, setPillState] = useState<PillState>('collapsed')
+  const [paneHovered, setPaneHovered] = useState(false)
+  const [pillOffsetX, setPillOffsetX] = useState(0)
+  const collapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const codeAreaRef = useRef<HTMLDivElement>(null)
+  const isTypingRef = useRef(false)
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const prevCodeRef = useRef(code)
+
+  // Track typing — when code changes, mark typing
+  useEffect(() => {
+    if (code !== prevCodeRef.current) {
+      prevCodeRef.current = code
+      isTypingRef.current = true
+      if (typingTimer.current) clearTimeout(typingTimer.current)
+      typingTimer.current = setTimeout(() => {
+        isTypingRef.current = false
+      }, 500)
+    }
+  }, [code])
+
+  const clearCollapseTimer = useCallback(() => {
+    if (collapseTimer.current) {
+      clearTimeout(collapseTimer.current)
+      collapseTimer.current = null
+    }
+  }, [])
+
+  const scheduleCollapse = useCallback(() => {
+    clearCollapseTimer()
+    const delay = isTypingRef.current ? 2000 : 5000
+    collapseTimer.current = setTimeout(() => {
+      setPillState('collapsed')
+    }, delay)
+  }, [clearCollapseTimer])
+
+  const handleCodeAreaEnter = useCallback(() => {
+    setPaneHovered(true)
+    setPillState('expanded')
+    scheduleCollapse()
+  }, [scheduleCollapse])
+
+  const handleCodeAreaMove = useCallback((e: React.MouseEvent) => {
+    const el = codeAreaRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const normalized = ((e.clientX - rect.left) / rect.width - 0.5) * 2 // -1 to 1
+    setPillOffsetX(normalized * 3) // max ±3px drift
+  }, [])
+
+  const handleCodeAreaLeave = useCallback(() => {
+    setPaneHovered(false)
+    clearCollapseTimer()
+    setPillState('collapsed')
+    setPillOffsetX(0)
+  }, [clearCollapseTimer])
+
+  // When pill is hovered, keep it expanded
+  const handlePillEnter = useCallback(() => {
+    clearCollapseTimer()
+  }, [clearCollapseTimer])
+
+  const handlePillLeave = useCallback(() => {
+    scheduleCollapse()
+  }, [scheduleCollapse])
+
+  // Cleanup
+  useEffect(() => {
+    return () => {
+      if (collapseTimer.current) clearTimeout(collapseTimer.current)
+      if (typingTimer.current) clearTimeout(typingTimer.current)
+    }
+  }, [])
+
+  // Pill action items
+  const actions = [
+    { id: 'reload', label: 'Reload', icon: <img src="/assets/reload.svg" alt="" width={16} height={16} style={{ display: 'block' }} />, onClick: onReload },
+    { id: 'theme', label: darkMode ? 'Light mode' : 'Dark mode', icon: <ContrastIcon color="var(--rosetta-fg-default)" flipped={darkMode} />, onClick: onToggleDarkMode },
+    { id: 'more', label: 'More', icon: <MoreDotsIcon />, onClick: undefined },
+  ]
+
+  const isExpanded = pillState === 'expanded'
+
+  return (
+    <div
+      ref={codeAreaRef}
+      onMouseEnter={handleCodeAreaEnter}
+      onMouseMove={handleCodeAreaMove}
+      onMouseLeave={handleCodeAreaLeave}
+      style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden', minHeight: 0, borderRadius: insetRadius, border: '1px solid var(--rosetta-border-default)' }}
+    >
+      <LightCodeEditor
+        code={code}
+        onChange={onCodeChange}
+        language={activeLanguage}
+        darkMode={darkMode}
+        hovered={paneHovered}
+      />
+
+      {/* Floating pill — bottom center */}
+      <div
+        onMouseEnter={handlePillEnter}
+        onMouseLeave={handlePillLeave}
+        style={{
+          position: 'absolute',
+          bottom: 14,
+          left: '50%',
+          transform: `translateX(calc(-50% + ${pillOffsetX}px))`,
+          height: isExpanded ? 40 : 26,
+          borderRadius: isExpanded ? 20 : 13,
+          background: 'var(--rosetta-bg-base)',
+          boxShadow: '0px 2px 12px 0px rgba(0, 0, 0, 0.08), 0px 0px 1px 0px rgba(0, 0, 0, 0.06)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 5,
+          overflow: 'hidden',
+          width: isExpanded ? `${actions.length * 44 + 16}px` : '48px',
+          transition: 'width 0.25s cubic-bezier(0.22, 1, 0.36, 1), height 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.25s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1)',
+          transformOrigin: 'bottom center',
+          cursor: 'default',
+        }}
+      >
+        {/* Collapsed: just a subtle pill shape */}
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: isExpanded ? 0 : 1,
+          transform: isExpanded ? 'scale(1.4)' : 'scale(1)',
+          transition: 'opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1), transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
+          pointerEvents: isExpanded ? 'none' : 'auto',
+        }}>
+          <div style={{
+            width: 24,
+            height: 4,
+            borderRadius: 2,
+            background: 'var(--rosetta-border-default)',
+          }} />
+        </div>
+
+        {/* Expanded: action icons */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 4,
+          opacity: isExpanded ? 1 : 0,
+          transform: isExpanded ? 'scale(1)' : 'scale(0.65)',
+          transition: 'opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1), transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
+          pointerEvents: isExpanded ? 'auto' : 'none',
+          padding: '0 8px',
+        }}>
+          {actions.map((action) => (
+            <PillIconButton
+              key={action.id}
+              label={action.label}
+              onClick={action.onClick}
+            >
+              {action.icon}
+            </PillIconButton>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function PillIconButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string
+  onClick?: () => void
+  children: React.ReactNode
+}) {
+  const { ref, hovered, showTooltip, onMouseEnter, onMouseLeave } = useTooltip(400)
+  return (
+    <button
+      ref={ref as React.RefObject<HTMLButtonElement>}
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick?.()
+      }}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+      style={{
+        width: 32,
+        height: 32,
+        borderRadius: '50%',
+        border: 'none',
+        background: hovered ? 'var(--rosetta-bg-default)' : 'transparent',
+        cursor: onClick ? 'pointer' : 'default',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 0,
+        transition: 'background 0.15s ease',
+        color: 'var(--rosetta-fg-default)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 18, height: 18 }}>
+        {children}
+      </div>
+      <Tooltip text={label} anchorRef={ref} visible={showTooltip} />
+    </button>
+  )
+}
+
+function MoreDotsIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+      <circle cx="3.5" cy="8" r="1.5" />
+      <circle cx="8" cy="8" r="1.5" />
+      <circle cx="12.5" cy="8" r="1.5" />
+    </svg>
+  )
+}
+
+// ── Utility icons ────────────────────────────────────────────────────────────
+
+function RotateIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <path d="M11 3a5 5 0 1 0 1 4" />
+      <path d="M11 1v3h-3" />
+    </svg>
+  )
+}
+
+function SlidersIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <path d="M3 3v8M7 3v8M11 3v8" />
+      <circle cx="3" cy="9" r="1.5" fill="currentColor" />
+      <circle cx="7" cy="5" r="1.5" fill="currentColor" />
+      <circle cx="11" cy="8" r="1.5" fill="currentColor" />
+    </svg>
+  )
+}
+
+function CloseIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <path d="M2 2l8 8M10 2l-8 8" />
+    </svg>
+  )
+}
+
+function ContrastIcon({ color = '#0E0E0E', flipped = false }: { color?: string; flipped?: boolean }) {
+  return (
+    <svg
+      width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"
+      style={{ transform: flipped ? 'scaleX(-1)' : undefined, display: 'block' }}
+    >
+      <circle cx="9" cy="9" r="7.25" stroke={color} strokeWidth="1.5" />
+      <path d="M9 2C12.866 2 16 5.134 16 9C16 12.866 12.866 16 9 16V2Z" fill={color} />
+    </svg>
+  )
+}

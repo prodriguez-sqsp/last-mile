@@ -1,5 +1,5 @@
 {
-  "name": "code-canvas-pro",
+  "name": "code-block-pro",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -21,7 +21,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "agentation": "^3.0.2",
-    "turley": "file:vendor/turley",
+    "turley": "github:breton-studio/turley",
     "typescript": "~5.6.2",
     "vite": "^6.0.0"
   }

@@ -1,0 +1,24 @@
+/* ── Monaco editor overrides ──────────────────────────────────────────────────
+ *
+ * Loaded globally via main.tsx so they're present before Monaco mounts.
+ * Using !important to beat Monaco's inline-injected stylesheet.
+ */
+
+.monaco-editor .view-overlays,
+.monaco-editor .view-lines {
+  margin-left: 6px !important;
+}
+
+.monaco-editor .margin-view-overlays .line-numbers {
+  text-align: right !important;
+  width: 100% !important;
+  left: 0 !important;
+  padding-left: 16px !important;
+  padding-right: 22px !important;
+}
+
+/* Override agentation active badge — rosetta blue, no white stroke */
+[data-agentation-root] [class*="buttonBadge"] {
+  background-color: #4894FF !important;
+  box-shadow: none !important;
+}
