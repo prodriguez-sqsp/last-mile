@@ -1,4 +1,4 @@
 {
-  "installCommand": "npm install && cp -R vendor/site-builder-foundation-pkg node_modules/site-builder-foundation && cp -R vendor/turley-pkg node_modules/turley",
+  "installCommand": "npm install && rm -rf node_modules/site-builder-foundation node_modules/turley && cp -R vendor/site-builder-foundation-pkg node_modules/site-builder-foundation && cp -R vendor/turley-pkg node_modules/turley",
   "buildCommand": "vite build"
 }
