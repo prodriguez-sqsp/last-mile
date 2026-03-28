@@ -7,3 +7,4 @@ dist
 vendor/*/node_modules
 .claude/settings.local.json
 *.tsbuildinfo
+.vercel
