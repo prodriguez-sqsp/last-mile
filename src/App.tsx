@@ -33,7 +33,10 @@ import { useContainerStyles } from './hooks/useContainerStyles'
 import { transformIdeaToComponent, buildSchemaUpdateMessage } from './utils/ideaToComponent'
 import { buildContainerTransform, anchorToTransformOrigin } from './types/schema-extensions'
 import DitheringShader from './components/DitheringShader'
-import AddSectionMenu from './components/AddSectionMenu'
+import ToolboxDrawer from './components/ToolboxDrawer'
+import { FaRegImages } from 'react-icons/fa'
+import { FiGrid } from 'react-icons/fi'
+import { CgShoppingCart } from 'react-icons/cg'
 import { Agentation } from 'agentation'
 
 // ── Black confetti — fires on unwired actions as a prototype affordance ───────
@@ -430,22 +433,59 @@ export default function App() {
   // Add Section floating menu state
   const [addSectionMenu, setAddSectionMenu] = useState<{ anchorX: number; anchorY: number; dividerIndex: number } | null>(null)
   const [isAddSectionMenuExiting, setIsAddSectionMenuExiting] = useState(false)
-
-  const handleAddSectionClick = useCallback((e: React.MouseEvent, dividerIndex: number) => {
-    setAddSectionMenu({ anchorX: e.clientX, anchorY: e.clientY, dividerIndex })
-  }, [])
+  const plusIconRef = useRef<SVGElement | null>(null)
+  const plusBtnRef = useRef<HTMLElement | null>(null)
 
   const handleAddSectionMenuClose = useCallback(() => {
     setIsAddSectionMenuExiting(true)
+    if (plusIconRef.current) {
+      plusIconRef.current.style.transform = 'rotate(0deg)'
+    }
+    if (plusBtnRef.current) {
+      plusBtnRef.current.style.opacity = ''
+      plusBtnRef.current.style.transform = ''
+    }
     setTimeout(() => {
       setAddSectionMenu(null)
       setIsAddSectionMenuExiting(false)
+      if (plusIconRef.current) {
+        plusIconRef.current.style.transition = ''
+        plusIconRef.current.style.transform = ''
+        plusIconRef.current = null
+      }
+      plusBtnRef.current = null
     }, 120)
   }, [])
 
+  const handleAddSectionClick = useCallback((e: React.MouseEvent, dividerIndex: number) => {
+    // Toggle — if menu is already open for this divider, close it
+    if (addSectionMenu && addSectionMenu.dividerIndex === dividerIndex) {
+      handleAddSectionMenuClose()
+      return
+    }
+    // Anchor to the button's center, not the raw click position
+    const btn = (e.target as HTMLElement).closest('button') ?? (e.target as HTMLElement).closest('[role="button"]') ?? (e.target as HTMLElement)
+    const btnRect = btn.getBoundingClientRect()
+    setAddSectionMenu({
+      anchorX: btnRect.left + btnRect.width / 2,
+      anchorY: btnRect.top,
+      dividerIndex,
+    })
+    // Keep the button in its hover/selected state
+    plusBtnRef.current = btn as HTMLElement
+    ;(btn as HTMLElement).style.opacity = '1'
+    ;(btn as HTMLElement).style.transform = 'scale(1.048)'
+    // Find the plus icon SVG and rotate it to an X
+    const svg = btn.querySelector('svg') as SVGElement | null
+    if (svg) {
+      plusIconRef.current = svg
+      svg.style.transition = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)'
+      svg.style.transform = 'rotate(45deg)'
+    }
+  }, [addSectionMenu, handleAddSectionMenuClose])
+
   // Per-section state: each generated section owns its own code, schema values, and ref
-  interface SectionEntry { id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string }
-  const [insertedSections, setInsertedSections] = useState<SectionEntry[]>([])
+  const [insertedSections, setInsertedSections] = useState<Array<{ id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string }>>([])
   const sectionRefs = useRef<Map<string, HTMLDivElement | null>>(new Map())
 
   // Active section's data
@@ -475,7 +515,7 @@ export default function App() {
   }, [])
   const containerRef = useRef<HTMLDivElement>(null)
   const blockRef = useRef<HTMLDivElement>(null)
-  const focusedCanvas = snappedSide !== null
+  const focusedCanvas = snappedSide !== null && !activeSectionId
 
   const {
     files,
@@ -490,6 +530,7 @@ export default function App() {
   const fileName = activeFile?.name ?? 'index.tsx'
   const parsedSchema = useSchemaParser(activeFile?.content ?? '')
   const [showGrid, setShowGrid] = useState<'off' | 'columns' | 'fluid'>('off')
+  const [isCarouselExiting, setIsCarouselExiting] = useState(false)
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -500,10 +541,13 @@ export default function App() {
         e.preventDefault()
         setBlockPositions({})
       }
+      if (e.key === 'Escape' && activeDividerIndex !== null && !isCarouselExiting) {
+        setIsCarouselExiting(true)
+      }
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [])
+  }, [activeDividerIndex, dismissIdeas])
 
   const handleCodeChange = useCallback((val: string) => {
     updateFileContent(activeFileId, val)
@@ -533,17 +577,20 @@ export default function App() {
         if (abort.signal.aborted) return
         console.log('[schema] Transform complete for', sectionId, '- code length:', componentCode.length)
         updateSectionCode(sectionId, componentCode)
-        handleOpenIDE()
       })
       .catch((err) => {
         if (abort.signal.aborted) return
         console.warn('[schema] Transform failed for', sectionId, ':', err)
-        handleOpenIDE()
       })
       .finally(() => {
         if (!abort.signal.aborted) setIsTransforming(false)
       })
   }, [apiKey, updateSectionCode, handleOpenIDE])
+
+  const handleSectionSelect = useCallback((sectionId: string) => {
+    setActiveSectionId(sectionId)
+    if (!isPanelOpen) handleOpenIDE()
+  }, [isPanelOpen, handleOpenIDE])
 
   const handleSectionVisibility = useCallback((sectionId: string, isVisible: boolean) => {
     if (!isVisible && sectionId === activeSectionId && isPanelOpen) {
@@ -566,6 +613,7 @@ export default function App() {
       setIsPanelExiting(false)
       setSnappedSide(null)
       setDarkMode(false)
+      setActiveSectionId(null)
     }, 180)
   }, [isPanelOpen])
 
@@ -577,6 +625,7 @@ export default function App() {
     if (blockName === 'Code') {
       // Selecting "Code" block from the picker opens the IDE
       setIsBlockSelected(true)
+      setActiveSectionId(null)
       handleOpenIDE()
     }
   }, [handleOpenIDE])
@@ -660,7 +709,20 @@ export default function App() {
           containerStyles={containerStyles}
           sectionRefs={sectionRefs}
           onSectionVisibility={handleSectionVisibility}
+          onSectionSelect={handleSectionSelect}
+          isCarouselExiting={isCarouselExiting}
+          onCarouselExitComplete={() => { dismissIdeas(activeDividerIndex!); setIsCarouselExiting(false) }}
           onAddSectionClick={handleAddSectionClick}
+          addSectionMenuDivider={addSectionMenu?.dividerIndex ?? null}
+          addSectionMenuAnchorX={addSectionMenu?.anchorX}
+          addSectionMenuAnchorY={addSectionMenu?.anchorY}
+          isAddSectionMenuExiting={isAddSectionMenuExiting}
+          addSectionMenuItems={addSectionMenu ? [
+            { label: 'Asset library', action: () => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }, icon: <FaRegImages size={16} /> },
+            { label: 'Custom collection', action: () => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }, icon: <FiGrid size={16} /> },
+            { label: 'Store inventory', action: () => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }, icon: <CgShoppingCart size={16} /> },
+          ] : undefined}
+          onAddSectionMenuClose={handleAddSectionMenuClose}
         />
 
         {/* Click-outside overlay — behind panel (z:9), dismisses on tap.
@@ -678,9 +740,11 @@ export default function App() {
             componentName={activeSectionId ? (activeSection?.title ?? 'Section') : componentName}
             fileName={activeSectionId ? 'index.tsx' : fileName}
             activeLanguage="typescript"
-            files={activeSectionId ? undefined : files}
-            activeFileId={activeSectionId ? undefined : activeFileId}
-            onSelectFile={activeSectionId ? undefined : setActiveFileId}
+            files={activeSectionId
+              ? [{ id: 'section-entry', name: 'index.tsx', language: 'typescript', content: activeSectionCode, isEntry: true }]
+              : files}
+            activeFileId={activeSectionId ? 'section-entry' : activeFileId}
+            onSelectFile={activeSectionId ? () => {} : setActiveFileId}
             isExiting={isPanelExiting}
             darkMode={darkMode}
             onToggleDarkMode={() => setDarkMode(d => !d)}
@@ -701,8 +765,9 @@ export default function App() {
             containerStyles={containerStyles}
             onContainerStyleChange={updateContainerStyles}
             componentTitle={activeSectionId ? (activeSection?.title ?? 'Section') : componentName}
-            defaultView={activeSectionId ? (activeSectionSchema ? 'schema' : 'code') : 'code'}
+            defaultView="code"
             themePalette={themeState.userTheme.color.palette}
+            isSchemaLoading={activeSectionId ? isTransforming : false}
           />
         )}
           </div>
@@ -713,19 +778,6 @@ export default function App() {
       <SiteThemes isOpen={isSiteStylesOpen} themeState={themeState} onClose={() => setIsSiteStylesOpen(false)} />
 
       <Agentation />
-
-      {addSectionMenu && (
-        <AddSectionMenu
-          anchorX={addSectionMenu.anchorX}
-          anchorY={addSectionMenu.anchorY}
-          isExiting={isAddSectionMenuExiting}
-          onAssetLibrary={() => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }}
-          onCustomCollection={() => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }}
-          onStoreInventory={() => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }}
-          onClose={handleAddSectionMenuClose}
-        />
-      )}
-
       <PromptPill prompt={activePrompt} isVisible={isGenerating} />
     </div>
   )
@@ -766,7 +818,16 @@ function SiteCanvas({
   containerStyles: containerStylesProp,
   sectionRefs,
   onSectionVisibility,
+  onSectionSelect,
+  isCarouselExiting,
+  onCarouselExitComplete,
   onAddSectionClick,
+  addSectionMenuDivider,
+  addSectionMenuAnchorX,
+  addSectionMenuAnchorY,
+  isAddSectionMenuExiting,
+  addSectionMenuItems,
+  onAddSectionMenuClose,
 }: {
   isSelected: boolean
   isAnnotationExiting: boolean
@@ -797,8 +858,105 @@ function SiteCanvas({
   containerStyles?: import('./types/schema-extensions').ContainerStyles
   sectionRefs: React.MutableRefObject<Map<string, HTMLDivElement | null>>
   onSectionVisibility?: (sectionId: string, isVisible: boolean) => void
+  onSectionSelect?: (sectionId: string) => void
+  isCarouselExiting?: boolean
+  onCarouselExitComplete?: () => void
   onAddSectionClick?: (e: React.MouseEvent, dividerIndex: number) => void
+  addSectionMenuDivider?: number | null
+  addSectionMenuAnchorX?: number
+  addSectionMenuAnchorY?: number
+  isAddSectionMenuExiting?: boolean
+  addSectionMenuItems?: Array<{ label: string; action: () => void; icon?: React.ReactNode; border?: boolean }>
+  onAddSectionMenuClose?: () => void
 }) {
+  const dividerWrapperRefs = useRef<(HTMLDivElement | null)[]>([null, null])
+
+  // Disable AddSectionDivider cursor-follow when dropdown menu is open
+  useEffect(() => {
+    if (addSectionMenuDivider == null) return
+    const wrapper = dividerWrapperRefs.current[addSectionMenuDivider]
+    if (!wrapper) return
+    const stop = (e: MouseEvent) => e.stopPropagation()
+    wrapper.addEventListener('mousemove', stop, true)
+    return () => wrapper.removeEventListener('mousemove', stop, true)
+  }, [addSectionMenuDivider])
+
+  // Clicking outside dropdown should dismiss it WITHOUT collapsing the chat input.
+  // Capture mousedown before the AddSectionDivider's click-outside handler can see it.
+  useEffect(() => {
+    if (addSectionMenuDivider == null || !onAddSectionMenuClose) return
+    const handleMouseDown = (e: MouseEvent) => {
+      const menu = document.querySelector('[role="menu"]')
+      if (menu?.contains(e.target as Node)) return
+      // Block the event from reaching the AddSectionDivider's collapse handler
+      e.stopPropagation()
+      onAddSectionMenuClose()
+    }
+    // Delay so the opening click doesn't immediately dismiss
+    const raf = requestAnimationFrame(() => {
+      document.addEventListener('mousedown', handleMouseDown, true)
+    })
+    return () => {
+      cancelAnimationFrame(raf)
+      document.removeEventListener('mousedown', handleMouseDown, true)
+    }
+  }, [addSectionMenuDivider, onAddSectionMenuClose])
+
+  // Scroll newly added section to center of viewport where carousel was
+  const lastSectionCount = useRef(insertedSections.length)
+  useEffect(() => {
+    if (insertedSections.length <= lastSectionCount.current) {
+      lastSectionCount.current = insertedSections.length
+      return
+    }
+    lastSectionCount.current = insertedSections.length
+
+    // Get the newest section
+    const newest = insertedSections[0]
+    if (!newest) return
+
+    const scroller = canvasRef.current
+    if (!scroller) return
+
+    // Get the viewport center Y (approximate where carousel was)
+    const scrollerRect = scroller.getBoundingClientRect()
+    const viewportCenterY = scrollerRect.height / 2
+
+    // Wait for carousel collapse (400ms) then poll for section measurement
+    const scrollToIt = (attempt = 0) => {
+      const el = sectionRefs.current.get(newest.id)
+      if (!el) {
+        if (attempt < 30) setTimeout(() => scrollToIt(attempt + 1), 100)
+        return
+      }
+      const iframe = el.querySelector('iframe')
+      let contentH = 0
+      try {
+        const doc = iframe?.contentDocument
+        if (doc) contentH = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0)
+      } catch {}
+      if (contentH < 10 && attempt < 30) {
+        setTimeout(() => scrollToIt(attempt + 1), 100)
+        return
+      }
+
+      // Section center = elTop + contentH/2. We want that at viewportCenterY.
+      const elTop = el.getBoundingClientRect().top - scrollerRect.top + scroller.scrollTop
+      const scrollTarget = elTop + contentH / 2 - viewportCenterY
+      scroller.scrollTo({ top: Math.max(0, scrollTarget), behavior: 'auto' })
+
+      // Re-scroll after carousel collapse finishes (layout shifts during collapse)
+      setTimeout(() => {
+        const elTop2 = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+        const scrollTarget2 = elTop2 + contentH / 2 - viewportCenterY
+        scroller.scrollTo({ top: Math.max(0, scrollTarget2), behavior: 'smooth' })
+      }, 500)
+    }
+    scrollToIt()
+  }, [insertedSections])
+
+  // ESC cancels FLIP animation
+
   const [isBlockHovered, setIsBlockHovered] = useState(false)
   const canvasRef = useRef<HTMLDivElement>(null)
   const codeBlockInnerRef = useRef<HTMLDivElement>(null)
@@ -964,6 +1122,7 @@ function SiteCanvas({
   }
 
   return (
+    <>
     <div
       ref={canvasRef}
       onClick={onDeselectBlock}
@@ -1047,18 +1206,86 @@ function SiteCanvas({
       </HeaderSectionWrapper>
 
       {/* ── Add Section divider — between header and hero ── */}
-      <AddSectionDivider onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 0)} onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 0)} />
-      {activeDividerIndex === 0 && (isGenerating || ideas.length > 0 || ideaError) && (
-        <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} onDismiss={() => onDismissIdeas(0)} onSelectIdea={(idea) => {
-          if (idea.htmlContent) {
-            const sid = `idea-${Date.now()}`
-            const title = idea.title || 'Section'
-            setInsertedSections(prev => [...prev, { id: sid, html: idea.htmlContent!, dividerIndex: 0, code: '', schemaValues: {}, title }])
-            onDismissIdeas(0)
-            onIdeaTransform?.(idea.htmlContent!, title, sid)
+      <div ref={(el) => { dividerWrapperRefs.current[0] = el }} style={{ position: 'relative' }}>
+        <AddSectionDivider
+          onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 0)}
+          onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 0)}
+          keepExpandedAfterSubmit
+          generationHeight={320}
+          generationContent={
+            activeDividerIndex === 0 && (isGenerating || ideas.length > 0 || ideaError)
+              ? <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 0} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
+                  console.log('[scroll] onSelectIdea FIRED for divider 0')
+                  if (!idea.htmlContent) return
+                  const sid = `idea-${Date.now()}`
+                  const title = idea.title || 'Section'
+
+                  // Capture where the carousel center is in ABSOLUTE scroll coordinates
+                  const wrapper = dividerWrapperRefs.current[0]
+                  const scroller = canvasRef.current
+                  let carouselAbsCenter = 0
+                  if (wrapper && scroller) {
+                    const sr = scroller.getBoundingClientRect()
+                    const wr = wrapper.getBoundingClientRect()
+                    // Carousel center in viewport-relative to scroller
+                    const carouselViewportY = wr.top + wr.height / 2 - sr.top
+                    carouselAbsCenter = carouselViewportY // this is where we want section center in viewport
+                  }
+
+                  // Instant: insert + dismiss
+                  setInsertedSections(prev => [{ id: sid, html: idea.htmlContent!, dividerIndex: 0, code: '', schemaValues: {}, title }, ...prev])
+                  onDismissIdeas(0)
+                  onIdeaTransform?.(idea.htmlContent!, title, sid)
+
+                  // Poll until section has real height, then scroll
+                  const scrollToCenter = (attempt = 0) => {
+                    const el = sectionRefs.current.get(sid)
+                    console.log('[scroll] attempt', attempt, 'el:', !!el, 'scroller:', !!scroller, 'sid:', sid, 'refs:', Array.from(sectionRefs.current.keys()))
+                    if (!el || !scroller) {
+                      if (attempt < 30) setTimeout(() => scrollToCenter(attempt + 1), 100)
+                      return
+                    }
+                    const iframe = el.querySelector('iframe')
+                    let contentH = 0
+                    try {
+                      const doc = iframe?.contentDocument
+                      if (doc) contentH = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0)
+                    } catch {}
+                    if (contentH < 10 && attempt < 30) {
+                      setTimeout(() => scrollToCenter(attempt + 1), 100)
+                      return
+                    }
+                    // Section's top in absolute scroll coordinates
+                    const sr = scroller.getBoundingClientRect()
+                    const elAbsTop = el.getBoundingClientRect().top - sr.top + scroller.scrollTop
+                    // Scroll so section center aligns with carousel center viewport position
+                    const scrollTarget = elAbsTop + contentH / 2 - carouselAbsCenter
+                    console.log('[scroll] attempt:', attempt, 'contentH:', contentH, 'elAbsTop:', elAbsTop, 'carouselAbsCenter:', carouselAbsCenter, 'scrollTarget:', scrollTarget, 'currentScroll:', scroller.scrollTop)
+                    scroller.scrollTo({ top: Math.max(0, scrollTarget), behavior: 'smooth' })
+                  }
+                  scrollToCenter()
+                }} />
+              : undefined
           }
-        }} />
-      )}
+        />
+        {addSectionMenuDivider === 0 && addSectionMenuItems && onAddSectionMenuClose && (() => {
+          const wr = dividerWrapperRefs.current[0]?.getBoundingClientRect()
+          const menuLeft = wr && addSectionMenuAnchorX != null ? addSectionMenuAnchorX - wr.left : '50%'
+          const menuTop = wr && addSectionMenuAnchorY != null ? addSectionMenuAnchorY - wr.top : 0
+          return (
+            <div style={{ position: 'absolute', left: menuLeft, top: menuTop, transform: 'translateX(-50%) translateY(-100%)', zIndex: 99998 }}>
+              <ToolboxDrawer
+                isExiting={isAddSectionMenuExiting}
+                label="Add to prompt"
+                items={addSectionMenuItems}
+                onClose={onAddSectionMenuClose}
+                origin="bottom"
+                style={{ position: 'relative', top: 'auto', right: 'auto' }}
+              />
+            </div>
+          )
+        })()}
+      </div>
       {insertedSections.filter(s => s.dividerIndex === 0).map(s => (
         <InsertedSection
           key={s.id}
@@ -1070,6 +1297,7 @@ function SiteCanvas({
           containerStyles={s.id === activeSectionId ? containerStylesProp : undefined}
           wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
           onVisibilityChange={onSectionVisibility}
+          onSelect={onSectionSelect}
         />
       ))}
 
@@ -1220,7 +1448,7 @@ function SiteCanvas({
                     height: 16,
                     padding: '0.25px 6px 0.75px',
                   }}>
-                    <img src="/assets/global-content-glyph.svg" alt="" style={{ width: 10, height: 10 }} />
+                    <img src="/assets/component-glyph.svg" alt="" style={{ width: 10, height: 10, filter: 'brightness(0) invert(1)' }} />
                     <span style={{
                       fontSize: 9.75,
                       fontWeight: 500,
@@ -1336,18 +1564,76 @@ function SiteCanvas({
       </SectionWrapper>
 
       {/* ── Add Section divider — between hero and split ── */}
-      <AddSectionDivider onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 1)} onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 1)} />
-      {activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError) && (
-        <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} onDismiss={() => onDismissIdeas(1)} onSelectIdea={(idea) => {
-          if (idea.htmlContent) {
-            const sid = `idea-${Date.now()}`
-            const title = idea.title || 'Section'
-            setInsertedSections(prev => [...prev, { id: sid, html: idea.htmlContent!, dividerIndex: 1, code: '', schemaValues: {}, title }])
-            onDismissIdeas(1)
-            onIdeaTransform?.(idea.htmlContent!, title, sid)
+      <div ref={(el) => { dividerWrapperRefs.current[1] = el }} style={{ position: 'relative' }}>
+        <AddSectionDivider
+          onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 1)}
+          onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 1)}
+          keepExpandedAfterSubmit
+          generationHeight={320}
+          generationContent={
+            activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError)
+              ? <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
+                  if (!idea.htmlContent) return
+                  const sid = `idea-${Date.now()}`
+                  const title = idea.title || 'Section'
+
+                  const wrapper = dividerWrapperRefs.current[1]
+                  const scroller = canvasRef.current
+                  let carouselViewportCenterY = 0
+                  if (wrapper && scroller) {
+                    const wr = wrapper.getBoundingClientRect()
+                    const sr = scroller.getBoundingClientRect()
+                    carouselViewportCenterY = wr.top + wr.height / 2 - sr.top
+                  }
+
+                  setInsertedSections(prev => [{ id: sid, html: idea.htmlContent!, dividerIndex: 1, code: '', schemaValues: {}, title }, ...prev])
+                  onDismissIdeas(1)
+                  onIdeaTransform?.(idea.htmlContent!, title, sid)
+
+                  const scrollToCenter = (attempt = 0) => {
+                    const el = sectionRefs.current.get(sid)
+                    if (!el || !scroller) {
+                      if (attempt < 30) setTimeout(() => scrollToCenter(attempt + 1), 100)
+                      return
+                    }
+                    const iframe = el.querySelector('iframe')
+                    let contentH = 0
+                    try {
+                      const doc = iframe?.contentDocument
+                      if (doc) contentH = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0)
+                    } catch {}
+                    if (contentH < 10 && attempt < 30) {
+                      setTimeout(() => scrollToCenter(attempt + 1), 100)
+                      return
+                    }
+                    const elTop = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+                    const sectionCenterOffset = contentH / 2
+                    const scrollTarget = elTop + sectionCenterOffset - carouselViewportCenterY
+                    scroller.scrollTo({ top: Math.max(0, scrollTarget), behavior: 'smooth' })
+                  }
+                  scrollToCenter()
+                }} />
+              : undefined
           }
-        }} />
-      )}
+        />
+        {addSectionMenuDivider === 1 && addSectionMenuItems && onAddSectionMenuClose && (() => {
+          const wr = dividerWrapperRefs.current[1]?.getBoundingClientRect()
+          const menuLeft = wr && addSectionMenuAnchorX != null ? addSectionMenuAnchorX - wr.left : '50%'
+          const menuTop = wr && addSectionMenuAnchorY != null ? addSectionMenuAnchorY - wr.top : 0
+          return (
+            <div style={{ position: 'absolute', left: menuLeft, top: menuTop, transform: 'translateX(-50%) translateY(-100%)', zIndex: 99998 }}>
+              <ToolboxDrawer
+                isExiting={isAddSectionMenuExiting}
+                label="Add to prompt"
+                items={addSectionMenuItems}
+                onClose={onAddSectionMenuClose}
+                origin="bottom"
+                style={{ position: 'relative', top: 'auto', right: 'auto' }}
+              />
+            </div>
+          )
+        })()}
+      </div>
       {insertedSections.filter(s => s.dividerIndex === 1).map(s => (
         <InsertedSection
           key={s.id}
@@ -1359,6 +1645,7 @@ function SiteCanvas({
           containerStyles={s.id === activeSectionId ? containerStylesProp : undefined}
           wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
           onVisibilityChange={onSectionVisibility}
+          onSelect={onSectionSelect}
         />
       ))}
 
@@ -1379,6 +1666,7 @@ function SiteCanvas({
       {/* ── 12-Column Grid Overlay ── */}
       {showGrid === 'columns' && <GridOverlay />}
     </div>
+    </>
   )
 }
 
@@ -1544,7 +1832,7 @@ void main(){
   gl.shaderSource(fs, fsSrc); gl.compileShader(fs)
   const prog = gl.createProgram()!
   gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog)
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(prog)); return }
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(prog)); return () => {} }
 
   const buf = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER, buf)
@@ -1579,7 +1867,7 @@ void main(){
 
 // ── Component placeholder ─────────────────────────────────────────────────────
 
-function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValues, containerStyles, wrapperRef, onVisibilityChange }: {
+function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValues, containerStyles, wrapperRef, onVisibilityChange, onSelect }: {
   sectionId: string
   html: string
   activeSectionId?: string | null
@@ -1588,11 +1876,13 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
   containerStyles?: import('./types/schema-extensions').ContainerStyles
   wrapperRef?: (el: HTMLDivElement | null) => void
   onVisibilityChange?: (sectionId: string, isVisible: boolean) => void
+  onSelect?: (sectionId: string) => void
 }) {
   const isActive = sectionId === activeSectionId
   const ref = useRef<HTMLIFrameElement>(null)
   const observerRef = useRef<HTMLDivElement | null>(null)
-  const [height, setHeight] = useState(800)
+  const [height, setHeight] = useState(0)
+  const measured = height > 0
 
   // IntersectionObserver — dismiss editor when section is < 10% visible
   useEffect(() => {
@@ -1636,25 +1926,49 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
     }
   }, [])
 
-  // Send schema value updates to iframe via postMessage — only for active section
+  // Apply schema value changes by rebuilding the iframe srcDoc
+  // This is more reliable than postMessage+CSS vars because it handles text, colors, and images
+  const appliedSchemaRef = useRef<string>('')
   useEffect(() => {
-    if (!isActive) return
+    if (!isActive || !schema || !schemaValues) return
     const iframe = ref.current
-    if (!iframe?.contentWindow || !schema || !schemaValues) return
-    const properties = buildSchemaUpdateMessage(schema, schemaValues)
-    if (Object.keys(properties).length > 0) {
-      iframe.contentWindow.postMessage({ type: 'schema-update', properties }, '*')
+    if (!iframe) return
+
+    // Build a modified HTML with schema values applied
+    let modifiedHtml = html
+    for (const [key, field] of Object.entries(schema)) {
+      const newValue = schemaValues[key]
+      if (newValue === undefined) continue
+      const defaultStr = String(field.defaultValue)
+      const newStr = String(newValue)
+      if (defaultStr !== newStr && defaultStr.length > 0) {
+        modifiedHtml = modifiedHtml.split(defaultStr).join(newStr)
+      }
     }
-  }, [isActive, schema, schemaValues])
+
+    // Only update if something actually changed
+    const signature = JSON.stringify(schemaValues)
+    if (signature !== appliedSchemaRef.current && Object.keys(schemaValues).length > 0) {
+      appliedSchemaRef.current = signature
+      iframe.srcdoc = wrapSrcdoc(modifiedHtml)
+    }
+  }, [isActive, schema, schemaValues, html])
 
   // Container style transforms — only for active section
   const wrapperStyle: React.CSSProperties = {
     width: '100%',
     position: 'relative',
   }
+
+  wrapperStyle.opacity = measured ? 1 : 0
+  wrapperStyle.transition = 'opacity 0.3s ease'
   if (isActive && containerStyles) {
-    wrapperStyle.padding = `${containerStyles.paddingBlock}px ${containerStyles.paddingInline}px`
-    wrapperStyle.opacity = containerStyles.opacity / 100
+    if (containerStyles.paddingBlock > 0 || containerStyles.paddingInline > 0) {
+      wrapperStyle.padding = `${containerStyles.paddingBlock}px ${containerStyles.paddingInline}px`
+    }
+    if (containerStyles.opacity < 100) {
+      wrapperStyle.opacity = containerStyles.opacity / 100
+    }
     const transform = buildContainerTransform(containerStyles)
     if (transform !== 'none') wrapperStyle.transform = transform
     wrapperStyle.transformOrigin = anchorToTransformOrigin(containerStyles.anchor)
@@ -1674,6 +1988,15 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
           overflow: 'hidden',
         }}
         title="Generated section"
+      />
+      {/* Click overlay — iframes swallow pointer events, so this captures double-tap */}
+      <div
+        onDoubleClick={() => onSelect?.(sectionId)}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          cursor: 'default',
+        }}
       />
     </div>
   )

@@ -21,19 +21,33 @@ import type { TabbedComponentSchema } from '../types/schema-extensions'
 export function useSchemaParser(code: string): TabbedComponentSchema | null {
   return useMemo(() => {
     try {
-      // Extract the schema block between `export const schema = {` and the matching `}`
-      const schemaMatch = code.match(/export\s+const\s+schema\s*=\s*(\{[\s\S]*?\n\})/m)
-      if (!schemaMatch) return null
+      // Try object format: export const schema = { ... }
+      const objectMatch = code.match(/export\s+const\s+schema\s*=\s*(\{[\s\S]*?\n\})/m)
+      if (objectMatch) {
+        const parsed = new Function(`return ${objectMatch[1]}`)()
+        if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+          return parsed as TabbedComponentSchema
+        }
+      }
 
-      // For prototype: evaluate as JS object (sandboxed in production)
-      // This is intentionally simple — production would use AST parsing
-      const schemaFn = new Function(`return ${schemaMatch[1]}`)
-      const parsed = schemaFn()
+      // Try array format: export const schema = [ { key: '...', ... }, ... ]
+      // LLM sometimes generates this format — convert to object keyed by `key` field
+      const arrayMatch = code.match(/export\s+const\s+schema\s*=\s*(\[[\s\S]*?\n\])/m)
+      if (arrayMatch) {
+        const parsed = new Function(`return ${arrayMatch[1]}`)()
+        if (Array.isArray(parsed)) {
+          const obj: TabbedComponentSchema = {}
+          for (const item of parsed) {
+            if (item && typeof item === 'object' && item.key) {
+              const { key, ...rest } = item
+              obj[key] = rest
+            }
+          }
+          if (Object.keys(obj).length > 0) return obj
+        }
+      }
 
-      // Validate shape
-      if (typeof parsed !== 'object' || parsed === null) return null
-
-      return parsed as TabbedComponentSchema
+      return null
     } catch {
       return null
     }

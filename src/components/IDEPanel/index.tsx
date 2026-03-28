@@ -76,6 +76,7 @@ interface IDEPanelProps {
   componentTitle?: string
   defaultView?: ActiveView
   themePalette?: string[]
+  isSchemaLoading?: boolean
 }
 
 // ── Position helpers ─────────────────────────────────────────────────────────
@@ -156,6 +157,7 @@ export default function IDEPanel({
   componentTitle = 'Code Canvas',
   defaultView = 'schema',
   themePalette = [],
+  isSchemaLoading = false,
 }: IDEPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const [panelState, setPanelState] = useState<PanelState>('floating')
@@ -469,16 +471,16 @@ export default function IDEPanel({
             {activeView === 'schema' ? (
               /* Schema view: Content | Design tabs + code toggle */
               <>
-                <div style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 11px' }}>
+                <div style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 0 0 11px' }}>
                   <SchemaTabBar activeTab={activeTab} onTabChange={setActiveTab} />
                 </div>
                 <div style={{ padding: '0 11px 0 0', flexShrink: 0 }}>
                   <HeaderBtn
-                    onClick={() => setActiveView('code')}
+                    onClick={() => { setActiveView('code'); setDropdownOpen(false) }}
                     title="Show code"
                     active={false}
                   >
-                    <CodeToggleIcon />
+                    <CodeToggleIcon muted />
                   </HeaderBtn>
                 </div>
               </>
@@ -494,12 +496,12 @@ export default function IDEPanel({
                 <div style={{
                   flex: 1,
                   padding: '0 11px',
-                  pointerEvents: dropdownOpen ? 'none' : 'auto',
+                  pointerEvents: !files || dropdownOpen ? 'none' : 'auto',
                 }}>
                   <div
-                    onClick={handleAddressBarClick}
-                    onMouseEnter={() => setAddressBarHovered(true)}
-                    onMouseLeave={() => setAddressBarHovered(false)}
+                    onClick={files ? handleAddressBarClick : undefined}
+                    onMouseEnter={files ? () => setAddressBarHovered(true) : undefined}
+                    onMouseLeave={files ? () => setAddressBarHovered(false) : undefined}
                     style={{
                     height: 36,
                     border: `1px solid ${(dropdownOpen && !isDropdownExiting) ? 'transparent' : 'var(--rosetta-border-default)'}`,
@@ -513,7 +515,7 @@ export default function IDEPanel({
                       : addressBarHovered
                         ? 'var(--rosetta-bg-inset)'
                         : 'var(--rosetta-bg-base)',
-                    cursor: 'pointer',
+                    cursor: files ? 'pointer' : 'default',
                     transition: 'background 0.6s ease, border-color 0.6s ease',
                   }}>
                     <div style={{ width: 22, height: 22, flexShrink: 0 }} />
@@ -539,7 +541,7 @@ export default function IDEPanel({
                       alignItems: 'center',
                       justifyContent: 'center',
                       flexShrink: 0,
-                      opacity: (dropdownOpen && !isDropdownExiting) ? 0 : 1,
+                      opacity: (dropdownOpen && !isDropdownExiting) ? 0 : files ? 1 : 0,
                       transition: 'opacity 0.08s ease',
                     }}>
                       <img src={ICON.chevronDown} alt="" style={{ width: 10, height: 7.5 }} />
@@ -549,7 +551,7 @@ export default function IDEPanel({
 
                 <div style={{ padding: '0 11px 0 0', flexShrink: 0 }}>
                   <HeaderBtn
-                    onClick={() => setActiveView('schema')}
+                    onClick={() => { setActiveView('schema'); handleDropdownClose() }}
                     title="Show controls"
                     active={true}
                   >
@@ -570,15 +572,30 @@ export default function IDEPanel({
               background: 'var(--rosetta-bg-base)',
               padding: '0 6px 6px',
             }}>
-              <FloatingActionPill
-                code={code}
-                onCodeChange={onCodeChange}
-                activeLanguage={activeLanguage}
-                darkMode={darkMode}
-                onToggleDarkMode={onToggleDarkMode}
-                onReload={onReload}
-                borderRadius={Math.max(borderRadius - 6, 4)}
-              />
+              {isSchemaLoading && !code ? (
+                <div style={{
+                  flex: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#999',
+                  fontSize: 13,
+                  borderRadius: Math.max(borderRadius - 6, 4),
+                  border: '1px solid var(--rosetta-border-default)',
+                }}>
+                  Generating component...
+                </div>
+              ) : (
+                <FloatingActionPill
+                  code={code}
+                  onCodeChange={onCodeChange}
+                  activeLanguage={activeLanguage}
+                  darkMode={darkMode}
+                  onToggleDarkMode={onToggleDarkMode}
+                  onReload={onReload}
+                  borderRadius={Math.max(borderRadius - 6, 4)}
+                />
+              )}
             </div>
           ) : (
             <div style={{
@@ -596,6 +613,7 @@ export default function IDEPanel({
                   onChange={(key, val) => onSchemaChange?.(key, val)}
                   componentTitle={componentTitle}
                   themePalette={themePalette}
+                  isLoading={isSchemaLoading}
                 />
               ) : (
                 <DesignPanel
@@ -605,6 +623,7 @@ export default function IDEPanel({
                   containerStyles={containerStyles ?? DEFAULT_CONTAINER_STYLES}
                   onContainerStyleChange={(partial) => onContainerStyleChange?.(partial)}
                   themePalette={themePalette}
+                  componentTitle={componentTitle}
                 />
               )}
             </div>
@@ -635,21 +654,23 @@ export default function IDEPanel({
           />
         )}
 
-        {/* ── Animated search icon — lives in scaler so it's above both header and dropdown ── */}
-        <div style={{
-          position: 'absolute',
-          left: 11 + 36 + 11 + 1 + 11,  // address bar wrapper(58) + border(1) + padding(11) = 70
-          top: 10 + 1 + 6,               // address bar top(10) + border(1) + centering(6) = 17
-          width: 22,
-          height: 22,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 21,
-          pointerEvents: 'none',
-        }}>
-          <AnimatedSearchIcon expanded={dropdownOpen} size={16} color="var(--rosetta-fg-muted)" />
-        </div>
+        {/* ── Animated search icon — only in code view ── */}
+        {activeView === 'code' && (
+          <div style={{
+            position: 'absolute',
+            left: 11 + 36 + 11 + 1 + 11,
+            top: 10 + 1 + 6,
+            width: 22,
+            height: 22,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 21,
+            pointerEvents: 'none',
+          }}>
+            <AnimatedSearchIcon expanded={dropdownOpen} size={16} color="var(--rosetta-fg-muted)" />
+          </div>
+        )}
       </div>
     </div>
   )
@@ -1087,8 +1108,8 @@ function HeaderBtn({
         position: 'relative',
         width: 36,
         height: 36,
-        background: active ? 'var(--rosetta-bg-inset)' : 'transparent',
-        border: active ? '1px solid var(--rosetta-border-default)' : 'none',
+        background: active ? 'var(--rosetta-bg-default)' : 'var(--rosetta-bg-base)',
+        border: 'none',
         borderRadius: 6,
         cursor: onClick ? 'pointer' : 'default',
         display: 'flex',
@@ -1096,7 +1117,7 @@ function HeaderBtn({
         justifyContent: 'center',
         flexShrink: 0,
         color: 'var(--rosetta-fg-default)',
-        transition: 'background 0.15s ease, border-color 0.15s ease',
+        transition: 'background 0.2s ease, color 0.2s ease',
       }}
     >
       {(hovered && !active) && (
@@ -1104,7 +1125,7 @@ function HeaderBtn({
           position: 'absolute',
           inset: 0,
           background: 'var(--rosetta-bg-default)',
-          borderRadius: 6,
+          borderRadius: 4,
         }} />
       )}
       <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1117,9 +1138,9 @@ function HeaderBtn({
 
 // ── Code toggle icon — official Rosetta "Code" glyph ────────────────────────
 
-function CodeToggleIcon() {
+function CodeToggleIcon({ muted = false }: { muted?: boolean }) {
   return (
-    <img src="/assets/code-icon.svg" alt="" style={{ width: 18, height: 14, display: 'block' }} />
+    <img src="/assets/code-icon.svg" alt="" style={{ width: 18, height: 14, display: 'block', opacity: muted ? 0.45 : 1 }} />
   )
 }
 
@@ -1139,31 +1160,26 @@ function SchemaTabBar({
 
   return (
     <div style={{
-      height: 40,
       display: 'flex',
       alignItems: 'center',
       gap: 4,
-      padding: '0 20px',
-      borderBottom: '1px solid var(--rosetta-border-default)',
-      background: 'var(--rosetta-bg-base)',
-      flexShrink: 0,
     }}>
       {tabs.map(({ id, label }) => (
         <button
           key={id}
           onClick={() => onTabChange(id)}
           style={{
-            height: 40,
+            height: 36,
             padding: '0 12px',
             border: 'none',
-            borderBottom: activeTab === id ? '2px solid #1a1a1a' : '2px solid transparent',
-            background: 'transparent',
+            borderRadius: 6,
+            background: activeTab === id ? 'var(--rosetta-bg-default)' : 'transparent',
             fontSize: 14,
-            fontWeight: activeTab === id ? 600 : 400,
-            color: activeTab === id ? '#1a1a1a' : '#999',
+            fontWeight: 500,
+            color: activeTab === id ? '#0E0E0E' : 'var(--rosetta-fg-muted)',
             cursor: 'pointer',
             outline: 'none',
-            transition: 'color 0.15s ease, border-color 0.15s ease',
+            transition: 'background 0.2s ease, color 0.2s ease',
           }}
         >
           {label}

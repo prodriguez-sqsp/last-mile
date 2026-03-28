@@ -2,8 +2,6 @@ import React, { useState, useEffect, useRef, type CSSProperties } from 'react'
 import type { IdeaItem } from '../../hooks/useIdeaGeneration'
 
 const CLARKSON = 'Clarkson, "Helvetica Neue", Helvetica, Arial, sans-serif'
-const EXPAND_HEIGHT = 320
-const EXPAND_DURATION = 600 // ms, matches CSS transition
 
 // ── Iframe shims: JS libraries + site theme CSS ─────────────────────────────
 
@@ -79,18 +77,31 @@ export function wrapSrcdoc(html: string): string {
 
 // ── Skeleton shimmer ─────────────────────────────────────────────────────────
 
-function SkeletonCard() {
+function SkeletonCard({ index = 0 }: { index?: number }) {
+  const [entered, setEntered] = useState(false)
+  useEffect(() => { requestAnimationFrame(() => setEntered(true)) }, [])
   return (
-    <div style={{ ...cardStyle, ...shimmerBlock, aspectRatio: '16/9' }} />
+    <div style={{
+      ...cardStyle,
+      ...shimmerBlock,
+      aspectRatio: '16/9',
+      opacity: entered ? 1 : 0,
+      transform: entered ? 'scale(1)' : 'scale(0.95)',
+      transformOrigin: 'center',
+      transition: `opacity 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms, transform 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms`,
+    }} />
   )
 }
 
 // ── Idea Card ────────────────────────────────────────────────────────────────
 
-function IdeaCard({ idea, onSelect }: { idea: IdeaItem; onSelect: () => void }) {
+function IdeaCard({ idea, onSelect, index = 0 }: { idea: IdeaItem; onSelect: (rect: DOMRect) => void; index?: number }) {
   const [previewReady, setPreviewReady] = useState(false)
+  const [entered, setEntered] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
   const [cardW, setCardW] = useState(0)
+
+  useEffect(() => { requestAnimationFrame(() => setEntered(true)) }, [])
 
   useEffect(() => {
     if (idea.htmlContent && !idea._partial) {
@@ -114,14 +125,20 @@ function IdeaCard({ idea, onSelect }: { idea: IdeaItem; onSelect: () => void }) 
   return (
     <div
       ref={cardRef}
-      onClick={onSelect}
+      onClick={() => {
+        const rect = cardRef.current?.getBoundingClientRect()
+        if (rect) onSelect(rect)
+      }}
       style={{
         ...cardStyle,
         cursor: 'pointer',
         aspectRatio: '16/9',
         padding: 0,
         position: 'relative',
-        transition: 'box-shadow 0.2s ease, transform 0.2s ease',
+        opacity: entered ? 1 : 0,
+        transform: entered ? 'scale(1)' : 'scale(0.95)',
+        transformOrigin: 'center',
+        transition: `opacity 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms, transform 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms, box-shadow 0.2s ease`,
       }}
       onMouseEnter={e => {
         e.currentTarget.style.boxShadow = '0px 12px 28px 0px rgba(0,0,0,0.1), 0px 4px 10px 0px rgba(0,0,0,0.06)'
@@ -162,50 +179,30 @@ interface IdeaCarouselProps {
   ideas: IdeaItem[]
   isGenerating: boolean
   error?: string | null
+  isExiting?: boolean
   onDismiss: () => void
-  onSelectIdea?: (idea: IdeaItem) => void
+  onSelectIdea?: (idea: IdeaItem, cardRect: DOMRect) => void
 }
 
-export default function IdeaCarousel({ ideas, isGenerating, error, onSelectIdea }: IdeaCarouselProps) {
-  const [visible, setVisible] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
+export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: exitingProp = false, onSelectIdea, onDismiss }: IdeaCarouselProps) {
+  const hasFiredDismiss = useRef(false)
 
-  // Expand and scroll the parent so the carousel appears to grow from center
+  // When isExiting becomes true: cards fade out, then call onDismiss
   useEffect(() => {
-    requestAnimationFrame(() => setVisible(true))
+    if (!exitingProp || hasFiredDismiss.current) return
+    hasFiredDismiss.current = true
+    // After cards fade out (300ms), fire dismiss so AddSectionDivider collapses
+    setTimeout(() => onDismiss(), 300)
+  }, [exitingProp, onDismiss])
 
-    const el = containerRef.current
-    if (!el) return
-    let scroller: HTMLElement | null = el.parentElement
-    while (scroller) {
-      const { overflow, overflowY } = getComputedStyle(scroller)
-      if (overflow === 'auto' || overflow === 'scroll' || overflowY === 'auto' || overflowY === 'scroll') break
-      scroller = scroller.parentElement
-    }
-    if (!scroller) return
-
-    const scrollBy = EXPAND_HEIGHT / 2
-    const start = scroller.scrollTop
-    const startTime = performance.now()
-    function ease(t: number) {
-      return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
-    }
-    function tick(now: number) {
-      const t = Math.min((now - startTime) / EXPAND_DURATION, 1)
-      scroller!.scrollTop = start + scrollBy * ease(t)
-      if (t < 1) requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
-  }, [])
+  const exiting = exitingProp
 
   return (
-    <div ref={containerRef} style={{
+    <div style={{
       position: 'relative',
       width: '100%',
-      height: visible ? EXPAND_HEIGHT : 0,
+      height: '100%',
       background: '#E7E7E7',
-      overflow: 'hidden',
-      transition: `height ${EXPAND_DURATION}ms cubic-bezier(0.25, 0.1, 0.25, 1)`,
       zIndex: 10,
     }}>
       {/* Inner shadow at top */}
@@ -226,7 +223,7 @@ export default function IdeaCarousel({ ideas, isGenerating, error, onSelectIdea 
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          height: '100%',
+          height: 320,
           fontFamily: CLARKSON,
           fontSize: 13,
           color: '#ff6b6b',
@@ -246,13 +243,17 @@ export default function IdeaCarousel({ ideas, isGenerating, error, onSelectIdea 
           padding: '0 24px',
           height: '100%',
           alignContent: 'center',
+          opacity: exiting ? 0 : 1,
+          transform: exiting ? 'scale(0.95)' : 'scale(1)',
+          transformOrigin: 'center',
+          transition: 'opacity 300ms ease-out, transform 300ms ease-out',
         }}>
           {isGenerating && ideas.length === 0
-            ? [0, 1, 2].map(i => <SkeletonCard key={i} />)
-            : [0, 2, 4].map(pos => {
-                const idea = ideas.find(i => i.position === pos)
-                if (idea) return <IdeaCard key={pos} idea={idea} onSelect={() => onSelectIdea?.(idea)} />
-                if (isGenerating) return <SkeletonCard key={pos} />
+            ? [0, 1, 2].map(i => <SkeletonCard key={i} index={i} />)
+            : [0, 2, 4].map((pos, i) => {
+                const idea = ideas.find(item => item.position === pos)
+                if (idea) return <IdeaCard key={pos} idea={idea} onSelect={(rect) => onSelectIdea?.(idea, rect)} index={i} />
+                if (isGenerating) return <SkeletonCard key={pos} index={i} />
                 return null
               })
           }

@@ -10,12 +10,24 @@ import React, { useEffect, useRef, useState } from 'react'
  *   - "Create new component" item
  */
 
+interface ToolboxMenuItem {
+  label: string
+  action: () => void
+  icon?: React.ReactNode
+  border?: boolean
+}
+
 interface ToolboxDrawerProps {
   isExiting?: boolean
-  onAddFile: () => void
-  onAddFolder: () => void
-  onCreateComponent: () => void
+  onAddFile?: () => void
+  onAddFolder?: () => void
+  onCreateComponent?: () => void
+  items?: ToolboxMenuItem[]
+  label?: string
   onClose: () => void
+  style?: React.CSSProperties
+  /** 'top' = drops down from above (default), 'bottom' = slides up from below */
+  origin?: 'top' | 'bottom'
 }
 
 export default function ToolboxDrawer({
@@ -23,11 +35,20 @@ export default function ToolboxDrawer({
   onAddFile,
   onAddFolder,
   onCreateComponent,
+  items: itemsProp,
+  label = 'maskMorph',
   onClose,
+  style: styleProp,
+  origin = 'top',
 }: ToolboxDrawerProps) {
   const drawerRef = useRef<HTMLDivElement>(null)
   const [focusIndex, setFocusIndex] = useState(-1)
-  const items = useRef([onAddFile, onAddFolder, onCreateComponent])
+
+  const menuItems: ToolboxMenuItem[] = itemsProp ?? [
+    { label: 'Add a file', action: onAddFile! },
+    { label: 'Add a folder', action: onAddFolder!, border: true },
+    { label: 'Create new component', action: onCreateComponent! },
+  ]
 
   // Close on outside click
   useEffect(() => {
@@ -55,26 +76,20 @@ export default function ToolboxDrawer({
       }
       if (e.key === 'ArrowDown') {
         e.preventDefault()
-        setFocusIndex(i => Math.min(i + 1, 2))
+        setFocusIndex(i => Math.min(i + 1, menuItems.length - 1))
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault()
         setFocusIndex(i => Math.max(i - 1, 0))
       }
       if (e.key === 'Enter' && focusIndex >= 0) {
-        items.current[focusIndex]()
+        menuItems[focusIndex].action()
         onClose()
       }
     }
     document.addEventListener('keydown', handleKey)
     return () => document.removeEventListener('keydown', handleKey)
-  }, [onClose, focusIndex])
-
-  const menuItems: { label: string; action: () => void; border?: boolean }[] = [
-    { label: 'Add a file', action: onAddFile },
-    { label: 'Add a folder', action: onAddFolder, border: true },
-    { label: 'Create new component', action: onCreateComponent },
-  ]
+  }, [onClose, focusIndex, menuItems])
 
   return (
     <div
@@ -87,20 +102,23 @@ export default function ToolboxDrawer({
         zIndex: 100,
         whiteSpace: 'nowrap',
         background: '#FFFFFF',
-        borderRadius: 8,
+        borderRadius: 11,
         boxShadow: '0px 0px 1px 0px rgba(0,0,0,0.08), 0px 6px 24px 0px rgba(0,0,0,0.12)',
         overflow: 'hidden',
-        padding: '6px 0',
+        padding: '5px',
         opacity: isExiting ? 0 : 1,
-        transform: isExiting ? 'scale(0.97) translateY(-4px)' : 'scale(1) translateY(0)',
-        transformOrigin: 'top right',
+        transform: isExiting
+          ? `scale(0.97) translateY(${origin === 'bottom' ? '6px' : '-4px'})`
+          : 'scale(1) translateY(0)',
+        transformOrigin: origin === 'bottom' ? 'bottom center' : 'top right',
         transition: 'opacity 0.12s ease, transform 0.12s ease',
-        animation: isExiting ? undefined : 'toolbox-drawer-in 0.15s ease',
+        animation: isExiting ? undefined : `toolbox-drawer-in-${origin} 0.15s ease`,
+        ...styleProp,
       }}
     >
       {/* Label */}
       <div style={{
-        padding: '8px 16px 4px 11px',
+        padding: '6px 11px 4px',
         fontSize: 9.75,
         fontWeight: 500,
         lineHeight: '16px',
@@ -108,7 +126,7 @@ export default function ToolboxDrawer({
         color: '#666666',
         textTransform: 'uppercase',
       }}>
-        maskMorph
+        {label}
       </div>
 
       {/* Menu items */}
@@ -116,6 +134,7 @@ export default function ToolboxDrawer({
         <ToolboxItem
           key={item.label}
           label={item.label}
+          icon={item.icon}
           isFocused={focusIndex === idx}
           hasBorderBottom={item.border}
           onMouseEnter={() => setFocusIndex(idx)}
@@ -128,8 +147,12 @@ export default function ToolboxDrawer({
       ))}
 
       <style>{`
-        @keyframes toolbox-drawer-in {
+        @keyframes toolbox-drawer-in-top {
           from { opacity: 0; transform: scale(0.97) translateY(-4px); }
+          to   { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes toolbox-drawer-in-bottom {
+          from { opacity: 0; transform: scale(0.97) translateY(6px); }
           to   { opacity: 1; transform: scale(1) translateY(0); }
         }
       `}</style>
@@ -139,6 +162,7 @@ export default function ToolboxDrawer({
 
 function ToolboxItem({
   label,
+  icon,
   isFocused,
   hasBorderBottom,
   onMouseEnter,
@@ -146,6 +170,7 @@ function ToolboxItem({
   onClick,
 }: {
   label: string
+  icon?: React.ReactNode
   isFocused: boolean
   hasBorderBottom?: boolean
   onMouseEnter: () => void
@@ -163,8 +188,9 @@ function ToolboxItem({
         alignItems: 'center',
         gap: 11,
         width: '100%',
-        padding: '11px 16px 11px 11px',
-        background: isFocused ? '#F5F5F5' : '#FFFFFF',
+        padding: '9px 12px',
+        background: isFocused ? '#F0F0F0' : 'transparent',
+        borderRadius: 7,
         border: 'none',
         borderBottom: hasBorderBottom ? '1px solid #E7E7E7' : 'none',
         color: '#0E0E0E',
@@ -178,6 +204,7 @@ function ToolboxItem({
         transition: 'background 0.1s ease',
       }}
     >
+      {icon && <span style={{ display: 'flex', alignItems: 'center', color: '#666666' }}>{icon}</span>}
       {label}
     </button>
   )

@@ -1,6 +1,7 @@
 import React from 'react'
 import type { TabbedComponentSchema, TabbedSchemaField, ContainerStyles, AnchorPosition } from '../../types/schema-extensions'
 import { FieldRow } from '../ContentPanel'
+import { RiAiGenerate2 } from 'react-icons/ri'
 
 /**
  * Design Panel — schema-driven style controls + evergreen container styles.
@@ -16,6 +17,7 @@ interface DesignPanelProps {
   containerStyles: ContainerStyles
   onContainerStyleChange: (partial: Partial<ContainerStyles>) => void
   themePalette: string[]
+  componentTitle?: string
 }
 
 export default function DesignPanel({
@@ -25,6 +27,7 @@ export default function DesignPanel({
   containerStyles,
   onContainerStyleChange,
   themePalette,
+  componentTitle,
 }: DesignPanelProps) {
   const designFields = schema
     ? (Object.entries(schema).filter(
@@ -37,6 +40,20 @@ export default function DesignPanel({
       {/* Section A: Generated style schema fields */}
       {designFields.length > 0 && (
         <>
+          {componentTitle && (
+            <div style={{
+              fontSize: 14,
+              fontWeight: 600,
+              color: '#1a1a1a',
+              marginBottom: 16,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+            }}>
+              {componentTitle}
+              <RiAiGenerate2 size={16} color="#999" />
+            </div>
+          )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {designFields.map(([key, field]) => (
               <FieldRow

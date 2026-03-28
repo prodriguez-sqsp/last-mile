@@ -1,6 +1,7 @@
 import React from 'react'
 import type { TabbedComponentSchema, TabbedSchemaField } from '../../types/schema-extensions'
 import ThemeColorPicker from '../ThemeColorPicker'
+import { RiAiGenerate2 } from 'react-icons/ri'
 
 /**
  * Content Panel — schema-driven controls for the Content tab.
@@ -15,12 +16,21 @@ interface ContentPanelProps {
   onChange: (key: string, value: unknown) => void
   componentTitle: string
   themePalette: string[]
+  isLoading?: boolean
 }
 
-export default function ContentPanel({ schema, values, onChange, componentTitle, themePalette }: ContentPanelProps) {
+export default function ContentPanel({ schema, values, onChange, componentTitle, themePalette, isLoading }: ContentPanelProps) {
+  if (isLoading) {
+    return (
+      <div style={{ padding: '24px 22px', color: '#999', fontSize: 13 }}>
+        Generating schema...
+      </div>
+    )
+  }
+
   if (!schema) {
     return (
-      <div style={{ padding: '24px 20px', color: '#999', fontSize: 13 }}>
+      <div style={{ padding: '24px 22px', color: '#999', fontSize: 13 }}>
         No schema detected. Select an idea or export a <code>schema</code> from your component.
       </div>
     )
@@ -42,12 +52,16 @@ export default function ContentPanel({ schema, values, onChange, componentTitle,
     <div style={{ padding: '20px 22px', overflow: 'auto', flex: 1 }}>
       {/* Component title */}
       <div style={{
-        fontSize: 16,
+        fontSize: 14,
         fontWeight: 600,
         color: '#1a1a1a',
-        marginBottom: 20,
+        marginBottom: 16,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
       }}>
         {componentTitle}
+        <RiAiGenerate2 size={16} color="#999" />
       </div>
 
       {/* Fields */}
@@ -93,13 +107,22 @@ function FieldRow({
         fontSize: 14,
         fontWeight: 400,
         color: '#1a1a1a',
-        flexShrink: 0,
-        marginRight: 16,
+        flexShrink: 1,
+        minWidth: 0,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        marginRight: 12,
       }}>
         {field.label}
       </label>
 
-      <div style={{ flexShrink: 0 }}>
+      <div style={{
+        flexShrink: 0,
+        width: (field.type === 'string' || field.type === 'number') ? 180 : undefined,
+        display: 'flex',
+        justifyContent: 'flex-end',
+      }}>
         {field.type === 'string' && (
           <StringInput value={String(value)} onChange={onChange} />
         )}
@@ -136,7 +159,7 @@ function StringInput({ value, onChange }: { value: string; onChange: (v: string)
       value={value}
       onChange={(e) => onChange(e.target.value)}
       style={{
-        width: 200,
+        width: 180,
         height: 36,
         padding: '0 10px',
         border: 'none',
@@ -165,27 +188,59 @@ function NumberInput({
   max?: number
   step?: number
 }) {
+  const [hovered, setHovered] = React.useState(false)
   return (
-    <input
-      type="text"
-      value={value}
-      onChange={(e) => {
-        const n = Number(e.target.value)
-        if (!isNaN(n)) onChange(n)
-      }}
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       style={{
-        width: 120,
+        width: 180,
         height: 36,
-        padding: '0 10px',
-        border: 'none',
         borderRadius: 6,
-        fontSize: 14,
-        color: '#1a1a1a',
         background: '#F5F5F5',
-        outline: 'none',
-        textAlign: 'right',
+        display: 'flex',
+        alignItems: 'center',
+        position: 'relative',
+        cursor: 'ew-resize',
       }}
-    />
+    >
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => {
+          const n = Number(e.target.value)
+          if (!isNaN(n)) onChange(n)
+        }}
+        style={{
+          width: '100%',
+          height: '100%',
+          padding: '0 32px 0 10px',
+          border: 'none',
+          borderRadius: 6,
+          fontSize: 14,
+          color: '#1a1a1a',
+          background: 'transparent',
+          outline: 'none',
+          textAlign: 'right',
+          cursor: 'ew-resize',
+        }}
+      />
+      {/* Scrubber icon — visible on hover */}
+      <div style={{
+        position: 'absolute',
+        right: 8,
+        top: '50%',
+        transform: 'translateY(-50%)',
+        opacity: hovered ? 1 : 0,
+        transition: 'opacity 0.15s ease',
+        pointerEvents: 'none',
+        color: '#999',
+        display: 'flex',
+        alignItems: 'center',
+      }}>
+        <ScrubberIcon />
+      </div>
+    </div>
   )
 }
 
@@ -218,6 +273,15 @@ function ToggleSwitch({ value, onChange }: { value: boolean; onChange: (v: boole
         boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
       }} />
     </button>
+  )
+}
+
+function ScrubberIcon() {
+  return (
+    <svg width="14" height="10" viewBox="0 0 14 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="4,1 1,5 4,9" />
+      <polyline points="10,1 13,5 10,9" />
+    </svg>
   )
 }
 

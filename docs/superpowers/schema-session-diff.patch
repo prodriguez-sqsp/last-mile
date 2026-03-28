@@ -1,0 +1,1810 @@
+diff --git a/public/211216_ZEITMagazin_JadenSmith_01_0114-layers_CROP.webp b/public/211216_ZEITMagazin_JadenSmith_01_0114-layers_CROP.webp
+deleted file mode 100644
+index cd92ee8..0000000
+Binary files a/public/211216_ZEITMagazin_JadenSmith_01_0114-layers_CROP.webp and /dev/null differ
+diff --git a/public/211216_ZEITMagazin_JadenSmith_02_0295+1.webp b/public/211216_ZEITMagazin_JadenSmith_02_0295+1.webp
+deleted file mode 100644
+index 39b04e7..0000000
+Binary files a/public/211216_ZEITMagazin_JadenSmith_02_0295+1.webp and /dev/null differ
+diff --git a/public/211216_ZEITMagazin_JadenSmith_05_0569+3_CROP.webp b/public/211216_ZEITMagazin_JadenSmith_05_0569+3_CROP.webp
+deleted file mode 100644
+index a0b2e20..0000000
+Binary files a/public/211216_ZEITMagazin_JadenSmith_05_0569+3_CROP.webp and /dev/null differ
+diff --git a/public/P856_ARA_211216_ZEITMagazin_JadenSmith_02_0258-2_FNL.webp b/public/P856_ARA_211216_ZEITMagazin_JadenSmith_02_0258-2_FNL.webp
+deleted file mode 100644
+index 36c4e3e..0000000
+Binary files a/public/P856_ARA_211216_ZEITMagazin_JadenSmith_02_0258-2_FNL.webp and /dev/null differ
+diff --git a/public/P856_ARA_211216_ZEITMagazin_JadenSmith_03_0399-2_FNL.webp b/public/P856_ARA_211216_ZEITMagazin_JadenSmith_03_0399-2_FNL.webp
+deleted file mode 100644
+index fa09a94..0000000
+Binary files a/public/P856_ARA_211216_ZEITMagazin_JadenSmith_03_0399-2_FNL.webp and /dev/null differ
+diff --git a/public/P856_ARA_211216_ZEITMagazin_JadenSmith_04_0444-2_FNL_ALT+2.webp b/public/P856_ARA_211216_ZEITMagazin_JadenSmith_04_0444-2_FNL_ALT+2.webp
+deleted file mode 100644
+index 468e161..0000000
+Binary files a/public/P856_ARA_211216_ZEITMagazin_JadenSmith_04_0444-2_FNL_ALT+2.webp and /dev/null differ
+diff --git a/public/p856_ara_211216_zeitmagazin_jadensmith_06_0754-2_fnl_alt_1_CROP.webp b/public/p856_ara_211216_zeitmagazin_jadensmith_06_0754-2_fnl_alt_1_CROP.webp
+deleted file mode 100644
+index 817f336..0000000
+Binary files a/public/p856_ara_211216_zeitmagazin_jadensmith_06_0754-2_fnl_alt_1_CROP.webp and /dev/null differ
+diff --git a/src/App.tsx b/src/App.tsx
+index 323756e..b6a93b9 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -33,7 +33,10 @@ import { useContainerStyles } from './hooks/useContainerStyles'
+ import { transformIdeaToComponent, buildSchemaUpdateMessage } from './utils/ideaToComponent'
+ import { buildContainerTransform, anchorToTransformOrigin } from './types/schema-extensions'
+ import DitheringShader from './components/DitheringShader'
+-import AddSectionMenu from './components/AddSectionMenu'
++import ToolboxDrawer from './components/ToolboxDrawer'
++import { FaRegImages } from 'react-icons/fa'
++import { FiGrid } from 'react-icons/fi'
++import { CgShoppingCart } from 'react-icons/cg'
+ import { Agentation } from 'agentation'
+ 
+ // ── Black confetti — fires on unwired actions as a prototype affordance ───────
+@@ -430,22 +433,59 @@ export default function App() {
+   // Add Section floating menu state
+   const [addSectionMenu, setAddSectionMenu] = useState<{ anchorX: number; anchorY: number; dividerIndex: number } | null>(null)
+   const [isAddSectionMenuExiting, setIsAddSectionMenuExiting] = useState(false)
+-
+-  const handleAddSectionClick = useCallback((e: React.MouseEvent, dividerIndex: number) => {
+-    setAddSectionMenu({ anchorX: e.clientX, anchorY: e.clientY, dividerIndex })
+-  }, [])
++  const plusIconRef = useRef<SVGElement | null>(null)
++  const plusBtnRef = useRef<HTMLElement | null>(null)
+ 
+   const handleAddSectionMenuClose = useCallback(() => {
+     setIsAddSectionMenuExiting(true)
++    if (plusIconRef.current) {
++      plusIconRef.current.style.transform = 'rotate(0deg)'
++    }
++    if (plusBtnRef.current) {
++      plusBtnRef.current.style.opacity = ''
++      plusBtnRef.current.style.transform = ''
++    }
+     setTimeout(() => {
+       setAddSectionMenu(null)
+       setIsAddSectionMenuExiting(false)
++      if (plusIconRef.current) {
++        plusIconRef.current.style.transition = ''
++        plusIconRef.current.style.transform = ''
++        plusIconRef.current = null
++      }
++      plusBtnRef.current = null
+     }, 120)
+   }, [])
+ 
++  const handleAddSectionClick = useCallback((e: React.MouseEvent, dividerIndex: number) => {
++    // Toggle — if menu is already open for this divider, close it
++    if (addSectionMenu && addSectionMenu.dividerIndex === dividerIndex) {
++      handleAddSectionMenuClose()
++      return
++    }
++    // Anchor to the button's center, not the raw click position
++    const btn = (e.target as HTMLElement).closest('button') ?? (e.target as HTMLElement).closest('[role="button"]') ?? (e.target as HTMLElement)
++    const btnRect = btn.getBoundingClientRect()
++    setAddSectionMenu({
++      anchorX: btnRect.left + btnRect.width / 2,
++      anchorY: btnRect.top,
++      dividerIndex,
++    })
++    // Keep the button in its hover/selected state
++    plusBtnRef.current = btn as HTMLElement
++    ;(btn as HTMLElement).style.opacity = '1'
++    ;(btn as HTMLElement).style.transform = 'scale(1.048)'
++    // Find the plus icon SVG and rotate it to an X
++    const svg = btn.querySelector('svg') as SVGElement | null
++    if (svg) {
++      plusIconRef.current = svg
++      svg.style.transition = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)'
++      svg.style.transform = 'rotate(45deg)'
++    }
++  }, [addSectionMenu, handleAddSectionMenuClose])
++
+   // Per-section state: each generated section owns its own code, schema values, and ref
+-  interface SectionEntry { id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string }
+-  const [insertedSections, setInsertedSections] = useState<SectionEntry[]>([])
++  const [insertedSections, setInsertedSections] = useState<Array<{ id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string }>>([])
+   const sectionRefs = useRef<Map<string, HTMLDivElement | null>>(new Map())
+ 
+   // Active section's data
+@@ -475,7 +515,7 @@ export default function App() {
+   }, [])
+   const containerRef = useRef<HTMLDivElement>(null)
+   const blockRef = useRef<HTMLDivElement>(null)
+-  const focusedCanvas = snappedSide !== null
++  const focusedCanvas = snappedSide !== null && !activeSectionId
+ 
+   const {
+     files,
+@@ -490,6 +530,7 @@ export default function App() {
+   const fileName = activeFile?.name ?? 'index.tsx'
+   const parsedSchema = useSchemaParser(activeFile?.content ?? '')
+   const [showGrid, setShowGrid] = useState<'off' | 'columns' | 'fluid'>('off')
++  const [isCarouselExiting, setIsCarouselExiting] = useState(false)
+ 
+   useEffect(() => {
+     const handleKey = (e: KeyboardEvent) => {
+@@ -500,10 +541,13 @@ export default function App() {
+         e.preventDefault()
+         setBlockPositions({})
+       }
++      if (e.key === 'Escape' && activeDividerIndex !== null && !isCarouselExiting) {
++        setIsCarouselExiting(true)
++      }
+     }
+     window.addEventListener('keydown', handleKey)
+     return () => window.removeEventListener('keydown', handleKey)
+-  }, [])
++  }, [activeDividerIndex, dismissIdeas])
+ 
+   const handleCodeChange = useCallback((val: string) => {
+     updateFileContent(activeFileId, val)
+@@ -533,18 +577,21 @@ export default function App() {
+         if (abort.signal.aborted) return
+         console.log('[schema] Transform complete for', sectionId, '- code length:', componentCode.length)
+         updateSectionCode(sectionId, componentCode)
+-        handleOpenIDE()
+       })
+       .catch((err) => {
+         if (abort.signal.aborted) return
+         console.warn('[schema] Transform failed for', sectionId, ':', err)
+-        handleOpenIDE()
+       })
+       .finally(() => {
+         if (!abort.signal.aborted) setIsTransforming(false)
+       })
+   }, [apiKey, updateSectionCode, handleOpenIDE])
+ 
++  const handleSectionSelect = useCallback((sectionId: string) => {
++    setActiveSectionId(sectionId)
++    if (!isPanelOpen) handleOpenIDE()
++  }, [isPanelOpen, handleOpenIDE])
++
+   const handleSectionVisibility = useCallback((sectionId: string, isVisible: boolean) => {
+     if (!isVisible && sectionId === activeSectionId && isPanelOpen) {
+       setIsPanelExiting(true)
+@@ -566,6 +613,7 @@ export default function App() {
+       setIsPanelExiting(false)
+       setSnappedSide(null)
+       setDarkMode(false)
++      setActiveSectionId(null)
+     }, 180)
+   }, [isPanelOpen])
+ 
+@@ -577,6 +625,7 @@ export default function App() {
+     if (blockName === 'Code') {
+       // Selecting "Code" block from the picker opens the IDE
+       setIsBlockSelected(true)
++      setActiveSectionId(null)
+       handleOpenIDE()
+     }
+   }, [handleOpenIDE])
+@@ -660,7 +709,20 @@ export default function App() {
+           containerStyles={containerStyles}
+           sectionRefs={sectionRefs}
+           onSectionVisibility={handleSectionVisibility}
++          onSectionSelect={handleSectionSelect}
++          isCarouselExiting={isCarouselExiting}
++          onCarouselExitComplete={() => { dismissIdeas(activeDividerIndex!); setIsCarouselExiting(false) }}
+           onAddSectionClick={handleAddSectionClick}
++          addSectionMenuDivider={addSectionMenu?.dividerIndex ?? null}
++          addSectionMenuAnchorX={addSectionMenu?.anchorX}
++          addSectionMenuAnchorY={addSectionMenu?.anchorY}
++          isAddSectionMenuExiting={isAddSectionMenuExiting}
++          addSectionMenuItems={addSectionMenu ? [
++            { label: 'Asset library', action: () => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }, icon: <FaRegImages size={16} /> },
++            { label: 'Custom collection', action: () => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }, icon: <FiGrid size={16} /> },
++            { label: 'Store inventory', action: () => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }, icon: <CgShoppingCart size={16} /> },
++          ] : undefined}
++          onAddSectionMenuClose={handleAddSectionMenuClose}
+         />
+ 
+         {/* Click-outside overlay — behind panel (z:9), dismisses on tap.
+@@ -678,9 +740,11 @@ export default function App() {
+             componentName={activeSectionId ? (activeSection?.title ?? 'Section') : componentName}
+             fileName={activeSectionId ? 'index.tsx' : fileName}
+             activeLanguage="typescript"
+-            files={activeSectionId ? undefined : files}
+-            activeFileId={activeSectionId ? undefined : activeFileId}
+-            onSelectFile={activeSectionId ? undefined : setActiveFileId}
++            files={activeSectionId
++              ? [{ id: 'section-entry', name: 'index.tsx', language: 'typescript', content: activeSectionCode, isEntry: true }]
++              : files}
++            activeFileId={activeSectionId ? 'section-entry' : activeFileId}
++            onSelectFile={activeSectionId ? () => {} : setActiveFileId}
+             isExiting={isPanelExiting}
+             darkMode={darkMode}
+             onToggleDarkMode={() => setDarkMode(d => !d)}
+@@ -701,8 +765,9 @@ export default function App() {
+             containerStyles={containerStyles}
+             onContainerStyleChange={updateContainerStyles}
+             componentTitle={activeSectionId ? (activeSection?.title ?? 'Section') : componentName}
+-            defaultView={activeSectionId ? (activeSectionSchema ? 'schema' : 'code') : 'code'}
++            defaultView="code"
+             themePalette={themeState.userTheme.color.palette}
++            isSchemaLoading={activeSectionId ? isTransforming : false}
+           />
+         )}
+           </div>
+@@ -713,19 +778,6 @@ export default function App() {
+       <SiteThemes isOpen={isSiteStylesOpen} themeState={themeState} onClose={() => setIsSiteStylesOpen(false)} />
+ 
+       <Agentation />
+-
+-      {addSectionMenu && (
+-        <AddSectionMenu
+-          anchorX={addSectionMenu.anchorX}
+-          anchorY={addSectionMenu.anchorY}
+-          isExiting={isAddSectionMenuExiting}
+-          onAssetLibrary={() => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }}
+-          onCustomCollection={() => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }}
+-          onStoreInventory={() => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }}
+-          onClose={handleAddSectionMenuClose}
+-        />
+-      )}
+-
+       <PromptPill prompt={activePrompt} isVisible={isGenerating} />
+     </div>
+   )
+@@ -766,7 +818,16 @@ function SiteCanvas({
+   containerStyles: containerStylesProp,
+   sectionRefs,
+   onSectionVisibility,
++  onSectionSelect,
++  isCarouselExiting,
++  onCarouselExitComplete,
+   onAddSectionClick,
++  addSectionMenuDivider,
++  addSectionMenuAnchorX,
++  addSectionMenuAnchorY,
++  isAddSectionMenuExiting,
++  addSectionMenuItems,
++  onAddSectionMenuClose,
+ }: {
+   isSelected: boolean
+   isAnnotationExiting: boolean
+@@ -797,8 +858,105 @@ function SiteCanvas({
+   containerStyles?: import('./types/schema-extensions').ContainerStyles
+   sectionRefs: React.MutableRefObject<Map<string, HTMLDivElement | null>>
+   onSectionVisibility?: (sectionId: string, isVisible: boolean) => void
++  onSectionSelect?: (sectionId: string) => void
++  isCarouselExiting?: boolean
++  onCarouselExitComplete?: () => void
+   onAddSectionClick?: (e: React.MouseEvent, dividerIndex: number) => void
++  addSectionMenuDivider?: number | null
++  addSectionMenuAnchorX?: number
++  addSectionMenuAnchorY?: number
++  isAddSectionMenuExiting?: boolean
++  addSectionMenuItems?: Array<{ label: string; action: () => void; icon?: React.ReactNode; border?: boolean }>
++  onAddSectionMenuClose?: () => void
+ }) {
++  const dividerWrapperRefs = useRef<(HTMLDivElement | null)[]>([null, null])
++
++  // Disable AddSectionDivider cursor-follow when dropdown menu is open
++  useEffect(() => {
++    if (addSectionMenuDivider == null) return
++    const wrapper = dividerWrapperRefs.current[addSectionMenuDivider]
++    if (!wrapper) return
++    const stop = (e: MouseEvent) => e.stopPropagation()
++    wrapper.addEventListener('mousemove', stop, true)
++    return () => wrapper.removeEventListener('mousemove', stop, true)
++  }, [addSectionMenuDivider])
++
++  // Clicking outside dropdown should dismiss it WITHOUT collapsing the chat input.
++  // Capture mousedown before the AddSectionDivider's click-outside handler can see it.
++  useEffect(() => {
++    if (addSectionMenuDivider == null || !onAddSectionMenuClose) return
++    const handleMouseDown = (e: MouseEvent) => {
++      const menu = document.querySelector('[role="menu"]')
++      if (menu?.contains(e.target as Node)) return
++      // Block the event from reaching the AddSectionDivider's collapse handler
++      e.stopPropagation()
++      onAddSectionMenuClose()
++    }
++    // Delay so the opening click doesn't immediately dismiss
++    const raf = requestAnimationFrame(() => {
++      document.addEventListener('mousedown', handleMouseDown, true)
++    })
++    return () => {
++      cancelAnimationFrame(raf)
++      document.removeEventListener('mousedown', handleMouseDown, true)
++    }
++  }, [addSectionMenuDivider, onAddSectionMenuClose])
++
++  // Scroll newly added section to center of viewport where carousel was
++  const lastSectionCount = useRef(insertedSections.length)
++  useEffect(() => {
++    if (insertedSections.length <= lastSectionCount.current) {
++      lastSectionCount.current = insertedSections.length
++      return
++    }
++    lastSectionCount.current = insertedSections.length
++
++    // Get the newest section
++    const newest = insertedSections[0]
++    if (!newest) return
++
++    const scroller = canvasRef.current
++    if (!scroller) return
++
++    // Get the viewport center Y (approximate where carousel was)
++    const scrollerRect = scroller.getBoundingClientRect()
++    const viewportCenterY = scrollerRect.height / 2
++
++    // Wait for carousel collapse (400ms) then poll for section measurement
++    const scrollToIt = (attempt = 0) => {
++      const el = sectionRefs.current.get(newest.id)
++      if (!el) {
++        if (attempt < 30) setTimeout(() => scrollToIt(attempt + 1), 100)
++        return
++      }
++      const iframe = el.querySelector('iframe')
++      let contentH = 0
++      try {
++        const doc = iframe?.contentDocument
++        if (doc) contentH = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0)
++      } catch {}
++      if (contentH < 10 && attempt < 30) {
++        setTimeout(() => scrollToIt(attempt + 1), 100)
++        return
++      }
++
++      // Section center = elTop + contentH/2. We want that at viewportCenterY.
++      const elTop = el.getBoundingClientRect().top - scrollerRect.top + scroller.scrollTop
++      const scrollTarget = elTop + contentH / 2 - viewportCenterY
++      scroller.scrollTo({ top: Math.max(0, scrollTarget), behavior: 'auto' })
++
++      // Re-scroll after carousel collapse finishes (layout shifts during collapse)
++      setTimeout(() => {
++        const elTop2 = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
++        const scrollTarget2 = elTop2 + contentH / 2 - viewportCenterY
++        scroller.scrollTo({ top: Math.max(0, scrollTarget2), behavior: 'smooth' })
++      }, 500)
++    }
++    scrollToIt()
++  }, [insertedSections])
++
++  // ESC cancels FLIP animation
++
+   const [isBlockHovered, setIsBlockHovered] = useState(false)
+   const canvasRef = useRef<HTMLDivElement>(null)
+   const codeBlockInnerRef = useRef<HTMLDivElement>(null)
+@@ -964,6 +1122,7 @@ function SiteCanvas({
+   }
+ 
+   return (
++    <>
+     <div
+       ref={canvasRef}
+       onClick={onDeselectBlock}
+@@ -1047,18 +1206,86 @@ function SiteCanvas({
+       </HeaderSectionWrapper>
+ 
+       {/* ── Add Section divider — between header and hero ── */}
+-      <AddSectionDivider onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 0)} onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 0)} />
+-      {activeDividerIndex === 0 && (isGenerating || ideas.length > 0 || ideaError) && (
+-        <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} onDismiss={() => onDismissIdeas(0)} onSelectIdea={(idea) => {
+-          if (idea.htmlContent) {
+-            const sid = `idea-${Date.now()}`
+-            const title = idea.title || 'Section'
+-            setInsertedSections(prev => [...prev, { id: sid, html: idea.htmlContent!, dividerIndex: 0, code: '', schemaValues: {}, title }])
+-            onDismissIdeas(0)
+-            onIdeaTransform?.(idea.htmlContent!, title, sid)
++      <div ref={(el) => { dividerWrapperRefs.current[0] = el }} style={{ position: 'relative' }}>
++        <AddSectionDivider
++          onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 0)}
++          onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 0)}
++          keepExpandedAfterSubmit
++          generationHeight={320}
++          generationContent={
++            activeDividerIndex === 0 && (isGenerating || ideas.length > 0 || ideaError)
++              ? <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 0} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
++                  console.log('[scroll] onSelectIdea FIRED for divider 0')
++                  if (!idea.htmlContent) return
++                  const sid = `idea-${Date.now()}`
++                  const title = idea.title || 'Section'
++
++                  // Capture where the carousel center is in ABSOLUTE scroll coordinates
++                  const wrapper = dividerWrapperRefs.current[0]
++                  const scroller = canvasRef.current
++                  let carouselAbsCenter = 0
++                  if (wrapper && scroller) {
++                    const sr = scroller.getBoundingClientRect()
++                    const wr = wrapper.getBoundingClientRect()
++                    // Carousel center in viewport-relative to scroller
++                    const carouselViewportY = wr.top + wr.height / 2 - sr.top
++                    carouselAbsCenter = carouselViewportY // this is where we want section center in viewport
++                  }
++
++                  // Instant: insert + dismiss
++                  setInsertedSections(prev => [{ id: sid, html: idea.htmlContent!, dividerIndex: 0, code: '', schemaValues: {}, title }, ...prev])
++                  onDismissIdeas(0)
++                  onIdeaTransform?.(idea.htmlContent!, title, sid)
++
++                  // Poll until section has real height, then scroll
++                  const scrollToCenter = (attempt = 0) => {
++                    const el = sectionRefs.current.get(sid)
++                    console.log('[scroll] attempt', attempt, 'el:', !!el, 'scroller:', !!scroller, 'sid:', sid, 'refs:', Array.from(sectionRefs.current.keys()))
++                    if (!el || !scroller) {
++                      if (attempt < 30) setTimeout(() => scrollToCenter(attempt + 1), 100)
++                      return
++                    }
++                    const iframe = el.querySelector('iframe')
++                    let contentH = 0
++                    try {
++                      const doc = iframe?.contentDocument
++                      if (doc) contentH = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0)
++                    } catch {}
++                    if (contentH < 10 && attempt < 30) {
++                      setTimeout(() => scrollToCenter(attempt + 1), 100)
++                      return
++                    }
++                    // Section's top in absolute scroll coordinates
++                    const sr = scroller.getBoundingClientRect()
++                    const elAbsTop = el.getBoundingClientRect().top - sr.top + scroller.scrollTop
++                    // Scroll so section center aligns with carousel center viewport position
++                    const scrollTarget = elAbsTop + contentH / 2 - carouselAbsCenter
++                    console.log('[scroll] attempt:', attempt, 'contentH:', contentH, 'elAbsTop:', elAbsTop, 'carouselAbsCenter:', carouselAbsCenter, 'scrollTarget:', scrollTarget, 'currentScroll:', scroller.scrollTop)
++                    scroller.scrollTo({ top: Math.max(0, scrollTarget), behavior: 'smooth' })
++                  }
++                  scrollToCenter()
++                }} />
++              : undefined
+           }
+-        }} />
+-      )}
++        />
++        {addSectionMenuDivider === 0 && addSectionMenuItems && onAddSectionMenuClose && (() => {
++          const wr = dividerWrapperRefs.current[0]?.getBoundingClientRect()
++          const menuLeft = wr && addSectionMenuAnchorX != null ? addSectionMenuAnchorX - wr.left : '50%'
++          const menuTop = wr && addSectionMenuAnchorY != null ? addSectionMenuAnchorY - wr.top : 0
++          return (
++            <div style={{ position: 'absolute', left: menuLeft, top: menuTop, transform: 'translateX(-50%) translateY(-100%)', zIndex: 99998 }}>
++              <ToolboxDrawer
++                isExiting={isAddSectionMenuExiting}
++                label="Add to prompt"
++                items={addSectionMenuItems}
++                onClose={onAddSectionMenuClose}
++                origin="bottom"
++                style={{ position: 'relative', top: 'auto', right: 'auto' }}
++              />
++            </div>
++          )
++        })()}
++      </div>
+       {insertedSections.filter(s => s.dividerIndex === 0).map(s => (
+         <InsertedSection
+           key={s.id}
+@@ -1070,6 +1297,7 @@ function SiteCanvas({
+           containerStyles={s.id === activeSectionId ? containerStylesProp : undefined}
+           wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
+           onVisibilityChange={onSectionVisibility}
++          onSelect={onSectionSelect}
+         />
+       ))}
+ 
+@@ -1220,7 +1448,7 @@ function SiteCanvas({
+                     height: 16,
+                     padding: '0.25px 6px 0.75px',
+                   }}>
+-                    <img src="/assets/global-content-glyph.svg" alt="" style={{ width: 10, height: 10 }} />
++                    <img src="/assets/component-glyph.svg" alt="" style={{ width: 10, height: 10, filter: 'brightness(0) invert(1)' }} />
+                     <span style={{
+                       fontSize: 9.75,
+                       fontWeight: 500,
+@@ -1336,18 +1564,76 @@ function SiteCanvas({
+       </SectionWrapper>
+ 
+       {/* ── Add Section divider — between hero and split ── */}
+-      <AddSectionDivider onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 1)} onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 1)} />
+-      {activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError) && (
+-        <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} onDismiss={() => onDismissIdeas(1)} onSelectIdea={(idea) => {
+-          if (idea.htmlContent) {
+-            const sid = `idea-${Date.now()}`
+-            const title = idea.title || 'Section'
+-            setInsertedSections(prev => [...prev, { id: sid, html: idea.htmlContent!, dividerIndex: 1, code: '', schemaValues: {}, title }])
+-            onDismissIdeas(1)
+-            onIdeaTransform?.(idea.htmlContent!, title, sid)
++      <div ref={(el) => { dividerWrapperRefs.current[1] = el }} style={{ position: 'relative' }}>
++        <AddSectionDivider
++          onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 1)}
++          onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 1)}
++          keepExpandedAfterSubmit
++          generationHeight={320}
++          generationContent={
++            activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError)
++              ? <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
++                  if (!idea.htmlContent) return
++                  const sid = `idea-${Date.now()}`
++                  const title = idea.title || 'Section'
++
++                  const wrapper = dividerWrapperRefs.current[1]
++                  const scroller = canvasRef.current
++                  let carouselViewportCenterY = 0
++                  if (wrapper && scroller) {
++                    const wr = wrapper.getBoundingClientRect()
++                    const sr = scroller.getBoundingClientRect()
++                    carouselViewportCenterY = wr.top + wr.height / 2 - sr.top
++                  }
++
++                  setInsertedSections(prev => [{ id: sid, html: idea.htmlContent!, dividerIndex: 1, code: '', schemaValues: {}, title }, ...prev])
++                  onDismissIdeas(1)
++                  onIdeaTransform?.(idea.htmlContent!, title, sid)
++
++                  const scrollToCenter = (attempt = 0) => {
++                    const el = sectionRefs.current.get(sid)
++                    if (!el || !scroller) {
++                      if (attempt < 30) setTimeout(() => scrollToCenter(attempt + 1), 100)
++                      return
++                    }
++                    const iframe = el.querySelector('iframe')
++                    let contentH = 0
++                    try {
++                      const doc = iframe?.contentDocument
++                      if (doc) contentH = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0)
++                    } catch {}
++                    if (contentH < 10 && attempt < 30) {
++                      setTimeout(() => scrollToCenter(attempt + 1), 100)
++                      return
++                    }
++                    const elTop = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
++                    const sectionCenterOffset = contentH / 2
++                    const scrollTarget = elTop + sectionCenterOffset - carouselViewportCenterY
++                    scroller.scrollTo({ top: Math.max(0, scrollTarget), behavior: 'smooth' })
++                  }
++                  scrollToCenter()
++                }} />
++              : undefined
+           }
+-        }} />
+-      )}
++        />
++        {addSectionMenuDivider === 1 && addSectionMenuItems && onAddSectionMenuClose && (() => {
++          const wr = dividerWrapperRefs.current[1]?.getBoundingClientRect()
++          const menuLeft = wr && addSectionMenuAnchorX != null ? addSectionMenuAnchorX - wr.left : '50%'
++          const menuTop = wr && addSectionMenuAnchorY != null ? addSectionMenuAnchorY - wr.top : 0
++          return (
++            <div style={{ position: 'absolute', left: menuLeft, top: menuTop, transform: 'translateX(-50%) translateY(-100%)', zIndex: 99998 }}>
++              <ToolboxDrawer
++                isExiting={isAddSectionMenuExiting}
++                label="Add to prompt"
++                items={addSectionMenuItems}
++                onClose={onAddSectionMenuClose}
++                origin="bottom"
++                style={{ position: 'relative', top: 'auto', right: 'auto' }}
++              />
++            </div>
++          )
++        })()}
++      </div>
+       {insertedSections.filter(s => s.dividerIndex === 1).map(s => (
+         <InsertedSection
+           key={s.id}
+@@ -1359,6 +1645,7 @@ function SiteCanvas({
+           containerStyles={s.id === activeSectionId ? containerStylesProp : undefined}
+           wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
+           onVisibilityChange={onSectionVisibility}
++          onSelect={onSectionSelect}
+         />
+       ))}
+ 
+@@ -1379,6 +1666,7 @@ function SiteCanvas({
+       {/* ── 12-Column Grid Overlay ── */}
+       {showGrid === 'columns' && <GridOverlay />}
+     </div>
++    </>
+   )
+ }
+ 
+@@ -1544,7 +1832,7 @@ void main(){
+   gl.shaderSource(fs, fsSrc); gl.compileShader(fs)
+   const prog = gl.createProgram()!
+   gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog)
+-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(prog)); return }
++  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(prog)); return () => {} }
+ 
+   const buf = gl.createBuffer()
+   gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+@@ -1579,7 +1867,7 @@ void main(){
+ 
+ // ── Component placeholder ─────────────────────────────────────────────────────
+ 
+-function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValues, containerStyles, wrapperRef, onVisibilityChange }: {
++function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValues, containerStyles, wrapperRef, onVisibilityChange, onSelect }: {
+   sectionId: string
+   html: string
+   activeSectionId?: string | null
+@@ -1588,11 +1876,13 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
+   containerStyles?: import('./types/schema-extensions').ContainerStyles
+   wrapperRef?: (el: HTMLDivElement | null) => void
+   onVisibilityChange?: (sectionId: string, isVisible: boolean) => void
++  onSelect?: (sectionId: string) => void
+ }) {
+   const isActive = sectionId === activeSectionId
+   const ref = useRef<HTMLIFrameElement>(null)
+   const observerRef = useRef<HTMLDivElement | null>(null)
+-  const [height, setHeight] = useState(800)
++  const [height, setHeight] = useState(0)
++  const measured = height > 0
+ 
+   // IntersectionObserver — dismiss editor when section is < 10% visible
+   useEffect(() => {
+@@ -1636,25 +1926,49 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
+     }
+   }, [])
+ 
+-  // Send schema value updates to iframe via postMessage — only for active section
++  // Apply schema value changes by rebuilding the iframe srcDoc
++  // This is more reliable than postMessage+CSS vars because it handles text, colors, and images
++  const appliedSchemaRef = useRef<string>('')
+   useEffect(() => {
+-    if (!isActive) return
++    if (!isActive || !schema || !schemaValues) return
+     const iframe = ref.current
+-    if (!iframe?.contentWindow || !schema || !schemaValues) return
+-    const properties = buildSchemaUpdateMessage(schema, schemaValues)
+-    if (Object.keys(properties).length > 0) {
+-      iframe.contentWindow.postMessage({ type: 'schema-update', properties }, '*')
++    if (!iframe) return
++
++    // Build a modified HTML with schema values applied
++    let modifiedHtml = html
++    for (const [key, field] of Object.entries(schema)) {
++      const newValue = schemaValues[key]
++      if (newValue === undefined) continue
++      const defaultStr = String(field.defaultValue)
++      const newStr = String(newValue)
++      if (defaultStr !== newStr && defaultStr.length > 0) {
++        modifiedHtml = modifiedHtml.split(defaultStr).join(newStr)
++      }
+     }
+-  }, [isActive, schema, schemaValues])
++
++    // Only update if something actually changed
++    const signature = JSON.stringify(schemaValues)
++    if (signature !== appliedSchemaRef.current && Object.keys(schemaValues).length > 0) {
++      appliedSchemaRef.current = signature
++      iframe.srcdoc = wrapSrcdoc(modifiedHtml)
++    }
++  }, [isActive, schema, schemaValues, html])
+ 
+   // Container style transforms — only for active section
+   const wrapperStyle: React.CSSProperties = {
+     width: '100%',
+     position: 'relative',
+   }
++
++  wrapperStyle.opacity = measured ? 1 : 0
++  wrapperStyle.transition = 'opacity 0.3s ease'
+   if (isActive && containerStyles) {
+-    wrapperStyle.padding = `${containerStyles.paddingBlock}px ${containerStyles.paddingInline}px`
+-    wrapperStyle.opacity = containerStyles.opacity / 100
++    if (containerStyles.paddingBlock > 0 || containerStyles.paddingInline > 0) {
++      wrapperStyle.padding = `${containerStyles.paddingBlock}px ${containerStyles.paddingInline}px`
++    }
++    if (containerStyles.opacity < 100) {
++      wrapperStyle.opacity = containerStyles.opacity / 100
++    }
+     const transform = buildContainerTransform(containerStyles)
+     if (transform !== 'none') wrapperStyle.transform = transform
+     wrapperStyle.transformOrigin = anchorToTransformOrigin(containerStyles.anchor)
+@@ -1675,6 +1989,15 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
+         }}
+         title="Generated section"
+       />
++      {/* Click overlay — iframes swallow pointer events, so this captures double-tap */}
++      <div
++        onDoubleClick={() => onSelect?.(sectionId)}
++        style={{
++          position: 'absolute',
++          inset: 0,
++          cursor: 'default',
++        }}
++      />
+     </div>
+   )
+ }
+diff --git a/src/components/AddSectionMenu/index.tsx b/src/components/AddSectionMenu/index.tsx
+deleted file mode 100644
+index 394084f..0000000
+--- a/src/components/AddSectionMenu/index.tsx
++++ /dev/null
+@@ -1,182 +0,0 @@
+-import React, { useEffect, useRef, useState } from 'react'
+-import { FaRegImages } from 'react-icons/fa'
+-import { FiGrid } from 'react-icons/fi'
+-import { CgShoppingCart } from 'react-icons/cg'
+-
+-interface AddSectionMenuProps {
+-  anchorX: number
+-  anchorY: number
+-  isExiting: boolean
+-  onAssetLibrary: () => void
+-  onCustomCollection: () => void
+-  onStoreInventory: () => void
+-  onClose: () => void
+-}
+-
+-const menuItems = [
+-  { key: 'asset-library', label: 'Asset library', Icon: FaRegImages },
+-  { key: 'custom-collection', label: 'Custom collection', Icon: FiGrid },
+-  { key: 'store-inventory', label: 'Store inventory', Icon: CgShoppingCart },
+-] as const
+-
+-export default function AddSectionMenu({
+-  anchorX,
+-  anchorY,
+-  isExiting,
+-  onAssetLibrary,
+-  onCustomCollection,
+-  onStoreInventory,
+-  onClose,
+-}: AddSectionMenuProps) {
+-  const menuRef = useRef<HTMLDivElement>(null)
+-  const [focusIndex, setFocusIndex] = useState(-1)
+-  const actions = useRef([onAssetLibrary, onCustomCollection, onStoreInventory])
+-
+-  // Close on outside click
+-  useEffect(() => {
+-    const handleClick = (e: MouseEvent) => {
+-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+-        onClose()
+-      }
+-    }
+-    // Delay listener so the triggering click doesn't immediately close
+-    const raf = requestAnimationFrame(() => {
+-      document.addEventListener('mousedown', handleClick)
+-    })
+-    return () => {
+-      cancelAnimationFrame(raf)
+-      document.removeEventListener('mousedown', handleClick)
+-    }
+-  }, [onClose])
+-
+-  // Keyboard nav
+-  useEffect(() => {
+-    const handleKey = (e: KeyboardEvent) => {
+-      if (e.key === 'Escape') {
+-        onClose()
+-        return
+-      }
+-      if (e.key === 'ArrowDown') {
+-        e.preventDefault()
+-        setFocusIndex(i => Math.min(i + 1, 2))
+-      }
+-      if (e.key === 'ArrowUp') {
+-        e.preventDefault()
+-        setFocusIndex(i => Math.max(i - 1, 0))
+-      }
+-      if (e.key === 'Enter' && focusIndex >= 0) {
+-        actions.current[focusIndex]()
+-        onClose()
+-      }
+-    }
+-    document.addEventListener('keydown', handleKey)
+-    return () => document.removeEventListener('keydown', handleKey)
+-  }, [onClose, focusIndex])
+-
+-  return (
+-    <div
+-      ref={menuRef}
+-      role="menu"
+-      style={{
+-        position: 'fixed',
+-        left: anchorX,
+-        bottom: window.innerHeight - anchorY + 12,
+-        zIndex: 99998,
+-        whiteSpace: 'nowrap',
+-        background: 'rgba(17, 17, 17, 0.94)',
+-        backdropFilter: 'blur(12px)',
+-        WebkitBackdropFilter: 'blur(12px)',
+-        borderRadius: 12,
+-        boxShadow: '0 8px 32px rgba(0,0,0,0.28), 0 0 1px rgba(0,0,0,0.12)',
+-        overflow: 'hidden',
+-        padding: '6px 0',
+-        opacity: isExiting ? 0 : 1,
+-        transform: isExiting
+-          ? 'translateX(-50%) scale(0.97) translateY(4px)'
+-          : 'translateX(-50%)',
+-        transition: isExiting
+-          ? 'opacity 0.12s ease, transform 0.12s ease'
+-          : undefined,
+-        animation: isExiting ? undefined : 'addsection-menu-in 0.2s cubic-bezier(0.22, 1, 0.36, 1)',
+-      }}
+-    >
+-      {menuItems.map((item, idx) => (
+-        <AddSectionMenuItem
+-          key={item.key}
+-          label={item.label}
+-          Icon={item.Icon}
+-          isFocused={focusIndex === idx}
+-          delayIndex={idx}
+-          isExiting={isExiting}
+-          onMouseEnter={() => setFocusIndex(idx)}
+-          onMouseLeave={() => setFocusIndex(-1)}
+-          onClick={() => {
+-            actions.current[idx]()
+-            onClose()
+-          }}
+-        />
+-      ))}
+-
+-      <style>{`
+-        @keyframes addsection-menu-in {
+-          from { opacity: 0; transform: translateX(-50%) scale(0.96) translateY(8px); filter: blur(4px); }
+-          to   { opacity: 1; transform: translateX(-50%) scale(1) translateY(0); filter: blur(0); }
+-        }
+-        @keyframes addsection-item-in {
+-          from { opacity: 0; transform: translateX(12px); }
+-          to   { opacity: 1; transform: translateX(0); }
+-        }
+-      `}</style>
+-    </div>
+-  )
+-}
+-
+-function AddSectionMenuItem({
+-  label,
+-  Icon,
+-  isFocused,
+-  delayIndex,
+-  isExiting,
+-  onMouseEnter,
+-  onMouseLeave,
+-  onClick,
+-}: {
+-  label: string
+-  Icon: React.ComponentType<{ size?: number; color?: string }>
+-  isFocused: boolean
+-  delayIndex: number
+-  isExiting: boolean
+-  onMouseEnter: () => void
+-  onMouseLeave: () => void
+-  onClick: () => void
+-}) {
+-  return (
+-    <button
+-      role="menuitem"
+-      onMouseEnter={onMouseEnter}
+-      onMouseLeave={onMouseLeave}
+-      onClick={onClick}
+-      style={{
+-        display: 'flex',
+-        alignItems: 'center',
+-        gap: 11,
+-        width: '100%',
+-        padding: '11px 16px 11px 14px',
+-        background: isFocused ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+-        border: 'none',
+-        color: '#FFFFFF',
+-        fontSize: 14,
+-        fontWeight: 400,
+-        lineHeight: '22px',
+-        fontFamily: 'inherit',
+-        cursor: 'pointer',
+-        textAlign: 'left',
+-        transition: 'background 0.1s ease',
+-        animation: isExiting ? undefined : `addsection-item-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) ${delayIndex * 0.04}s both`,
+-      }}
+-    >
+-      <Icon size={16} color={isFocused ? '#FFFFFF' : 'rgba(255,255,255,0.7)'} />
+-      {label}
+-    </button>
+-  )
+-}
+diff --git a/src/components/ContentPanel/index.tsx b/src/components/ContentPanel/index.tsx
+index f14e099..d29f728 100644
+--- a/src/components/ContentPanel/index.tsx
++++ b/src/components/ContentPanel/index.tsx
+@@ -1,6 +1,7 @@
+ import React from 'react'
+ import type { TabbedComponentSchema, TabbedSchemaField } from '../../types/schema-extensions'
+ import ThemeColorPicker from '../ThemeColorPicker'
++import { RiAiGenerate2 } from 'react-icons/ri'
+ 
+ /**
+  * Content Panel — schema-driven controls for the Content tab.
+@@ -15,12 +16,21 @@ interface ContentPanelProps {
+   onChange: (key: string, value: unknown) => void
+   componentTitle: string
+   themePalette: string[]
++  isLoading?: boolean
+ }
+ 
+-export default function ContentPanel({ schema, values, onChange, componentTitle, themePalette }: ContentPanelProps) {
++export default function ContentPanel({ schema, values, onChange, componentTitle, themePalette, isLoading }: ContentPanelProps) {
++  if (isLoading) {
++    return (
++      <div style={{ padding: '24px 22px', color: '#999', fontSize: 13 }}>
++        Generating schema...
++      </div>
++    )
++  }
++
+   if (!schema) {
+     return (
+-      <div style={{ padding: '24px 20px', color: '#999', fontSize: 13 }}>
++      <div style={{ padding: '24px 22px', color: '#999', fontSize: 13 }}>
+         No schema detected. Select an idea or export a <code>schema</code> from your component.
+       </div>
+     )
+@@ -42,12 +52,16 @@ export default function ContentPanel({ schema, values, onChange, componentTitle,
+     <div style={{ padding: '20px 22px', overflow: 'auto', flex: 1 }}>
+       {/* Component title */}
+       <div style={{
+-        fontSize: 16,
++        fontSize: 14,
+         fontWeight: 600,
+         color: '#1a1a1a',
+-        marginBottom: 20,
++        marginBottom: 16,
++        display: 'flex',
++        alignItems: 'center',
++        gap: 6,
+       }}>
+         {componentTitle}
++        <RiAiGenerate2 size={16} color="#999" />
+       </div>
+ 
+       {/* Fields */}
+@@ -93,13 +107,22 @@ function FieldRow({
+         fontSize: 14,
+         fontWeight: 400,
+         color: '#1a1a1a',
+-        flexShrink: 0,
+-        marginRight: 16,
++        flexShrink: 1,
++        minWidth: 0,
++        overflow: 'hidden',
++        textOverflow: 'ellipsis',
++        whiteSpace: 'nowrap',
++        marginRight: 12,
+       }}>
+         {field.label}
+       </label>
+ 
+-      <div style={{ flexShrink: 0 }}>
++      <div style={{
++        flexShrink: 0,
++        width: (field.type === 'string' || field.type === 'number') ? 180 : undefined,
++        display: 'flex',
++        justifyContent: 'flex-end',
++      }}>
+         {field.type === 'string' && (
+           <StringInput value={String(value)} onChange={onChange} />
+         )}
+@@ -136,7 +159,7 @@ function StringInput({ value, onChange }: { value: string; onChange: (v: string)
+       value={value}
+       onChange={(e) => onChange(e.target.value)}
+       style={{
+-        width: 200,
++        width: 180,
+         height: 36,
+         padding: '0 10px',
+         border: 'none',
+@@ -165,27 +188,59 @@ function NumberInput({
+   max?: number
+   step?: number
+ }) {
++  const [hovered, setHovered] = React.useState(false)
+   return (
+-    <input
+-      type="text"
+-      value={value}
+-      onChange={(e) => {
+-        const n = Number(e.target.value)
+-        if (!isNaN(n)) onChange(n)
+-      }}
++    <div
++      onMouseEnter={() => setHovered(true)}
++      onMouseLeave={() => setHovered(false)}
+       style={{
+-        width: 120,
++        width: 180,
+         height: 36,
+-        padding: '0 10px',
+-        border: 'none',
+         borderRadius: 6,
+-        fontSize: 14,
+-        color: '#1a1a1a',
+         background: '#F5F5F5',
+-        outline: 'none',
+-        textAlign: 'right',
++        display: 'flex',
++        alignItems: 'center',
++        position: 'relative',
++        cursor: 'ew-resize',
+       }}
+-    />
++    >
++      <input
++        type="text"
++        value={value}
++        onChange={(e) => {
++          const n = Number(e.target.value)
++          if (!isNaN(n)) onChange(n)
++        }}
++        style={{
++          width: '100%',
++          height: '100%',
++          padding: '0 32px 0 10px',
++          border: 'none',
++          borderRadius: 6,
++          fontSize: 14,
++          color: '#1a1a1a',
++          background: 'transparent',
++          outline: 'none',
++          textAlign: 'right',
++          cursor: 'ew-resize',
++        }}
++      />
++      {/* Scrubber icon — visible on hover */}
++      <div style={{
++        position: 'absolute',
++        right: 8,
++        top: '50%',
++        transform: 'translateY(-50%)',
++        opacity: hovered ? 1 : 0,
++        transition: 'opacity 0.15s ease',
++        pointerEvents: 'none',
++        color: '#999',
++        display: 'flex',
++        alignItems: 'center',
++      }}>
++        <ScrubberIcon />
++      </div>
++    </div>
+   )
+ }
+ 
+@@ -221,5 +276,14 @@ function ToggleSwitch({ value, onChange }: { value: boolean; onChange: (v: boole
+   )
+ }
+ 
++function ScrubberIcon() {
++  return (
++    <svg width="14" height="10" viewBox="0 0 14 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
++      <polyline points="4,1 1,5 4,9" />
++      <polyline points="10,1 13,5 10,9" />
++    </svg>
++  )
++}
++
+ // Re-export FieldRow for use by DesignPanel
+ export { FieldRow }
+diff --git a/src/components/DesignPanel/index.tsx b/src/components/DesignPanel/index.tsx
+index 0636bcc..eefc5d6 100644
+--- a/src/components/DesignPanel/index.tsx
++++ b/src/components/DesignPanel/index.tsx
+@@ -1,6 +1,7 @@
+ import React from 'react'
+ import type { TabbedComponentSchema, TabbedSchemaField, ContainerStyles, AnchorPosition } from '../../types/schema-extensions'
+ import { FieldRow } from '../ContentPanel'
++import { RiAiGenerate2 } from 'react-icons/ri'
+ 
+ /**
+  * Design Panel — schema-driven style controls + evergreen container styles.
+@@ -16,6 +17,7 @@ interface DesignPanelProps {
+   containerStyles: ContainerStyles
+   onContainerStyleChange: (partial: Partial<ContainerStyles>) => void
+   themePalette: string[]
++  componentTitle?: string
+ }
+ 
+ export default function DesignPanel({
+@@ -25,6 +27,7 @@ export default function DesignPanel({
+   containerStyles,
+   onContainerStyleChange,
+   themePalette,
++  componentTitle,
+ }: DesignPanelProps) {
+   const designFields = schema
+     ? (Object.entries(schema).filter(
+@@ -37,6 +40,20 @@ export default function DesignPanel({
+       {/* Section A: Generated style schema fields */}
+       {designFields.length > 0 && (
+         <>
++          {componentTitle && (
++            <div style={{
++              fontSize: 14,
++              fontWeight: 600,
++              color: '#1a1a1a',
++              marginBottom: 16,
++              display: 'flex',
++              alignItems: 'center',
++              gap: 6,
++            }}>
++              {componentTitle}
++              <RiAiGenerate2 size={16} color="#999" />
++            </div>
++          )}
+           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+             {designFields.map(([key, field]) => (
+               <FieldRow
+diff --git a/src/components/IDEPanel/index.tsx b/src/components/IDEPanel/index.tsx
+index ed816f0..c5f2e6b 100644
+--- a/src/components/IDEPanel/index.tsx
++++ b/src/components/IDEPanel/index.tsx
+@@ -76,6 +76,7 @@ interface IDEPanelProps {
+   componentTitle?: string
+   defaultView?: ActiveView
+   themePalette?: string[]
++  isSchemaLoading?: boolean
+ }
+ 
+ // ── Position helpers ─────────────────────────────────────────────────────────
+@@ -156,6 +157,7 @@ export default function IDEPanel({
+   componentTitle = 'Code Canvas',
+   defaultView = 'schema',
+   themePalette = [],
++  isSchemaLoading = false,
+ }: IDEPanelProps) {
+   const panelRef = useRef<HTMLDivElement>(null)
+   const [panelState, setPanelState] = useState<PanelState>('floating')
+@@ -469,16 +471,16 @@ export default function IDEPanel({
+             {activeView === 'schema' ? (
+               /* Schema view: Content | Design tabs + code toggle */
+               <>
+-                <div style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 11px' }}>
++                <div style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 0 0 11px' }}>
+                   <SchemaTabBar activeTab={activeTab} onTabChange={setActiveTab} />
+                 </div>
+                 <div style={{ padding: '0 11px 0 0', flexShrink: 0 }}>
+                   <HeaderBtn
+-                    onClick={() => setActiveView('code')}
++                    onClick={() => { setActiveView('code'); setDropdownOpen(false) }}
+                     title="Show code"
+                     active={false}
+                   >
+-                    <CodeToggleIcon />
++                    <CodeToggleIcon muted />
+                   </HeaderBtn>
+                 </div>
+               </>
+@@ -494,12 +496,12 @@ export default function IDEPanel({
+                 <div style={{
+                   flex: 1,
+                   padding: '0 11px',
+-                  pointerEvents: dropdownOpen ? 'none' : 'auto',
++                  pointerEvents: !files || dropdownOpen ? 'none' : 'auto',
+                 }}>
+                   <div
+-                    onClick={handleAddressBarClick}
+-                    onMouseEnter={() => setAddressBarHovered(true)}
+-                    onMouseLeave={() => setAddressBarHovered(false)}
++                    onClick={files ? handleAddressBarClick : undefined}
++                    onMouseEnter={files ? () => setAddressBarHovered(true) : undefined}
++                    onMouseLeave={files ? () => setAddressBarHovered(false) : undefined}
+                     style={{
+                     height: 36,
+                     border: `1px solid ${(dropdownOpen && !isDropdownExiting) ? 'transparent' : 'var(--rosetta-border-default)'}`,
+@@ -513,7 +515,7 @@ export default function IDEPanel({
+                       : addressBarHovered
+                         ? 'var(--rosetta-bg-inset)'
+                         : 'var(--rosetta-bg-base)',
+-                    cursor: 'pointer',
++                    cursor: files ? 'pointer' : 'default',
+                     transition: 'background 0.6s ease, border-color 0.6s ease',
+                   }}>
+                     <div style={{ width: 22, height: 22, flexShrink: 0 }} />
+@@ -539,7 +541,7 @@ export default function IDEPanel({
+                       alignItems: 'center',
+                       justifyContent: 'center',
+                       flexShrink: 0,
+-                      opacity: (dropdownOpen && !isDropdownExiting) ? 0 : 1,
++                      opacity: (dropdownOpen && !isDropdownExiting) ? 0 : files ? 1 : 0,
+                       transition: 'opacity 0.08s ease',
+                     }}>
+                       <img src={ICON.chevronDown} alt="" style={{ width: 10, height: 7.5 }} />
+@@ -549,7 +551,7 @@ export default function IDEPanel({
+ 
+                 <div style={{ padding: '0 11px 0 0', flexShrink: 0 }}>
+                   <HeaderBtn
+-                    onClick={() => setActiveView('schema')}
++                    onClick={() => { setActiveView('schema'); handleDropdownClose() }}
+                     title="Show controls"
+                     active={true}
+                   >
+@@ -570,15 +572,30 @@ export default function IDEPanel({
+               background: 'var(--rosetta-bg-base)',
+               padding: '0 6px 6px',
+             }}>
+-              <FloatingActionPill
+-                code={code}
+-                onCodeChange={onCodeChange}
+-                activeLanguage={activeLanguage}
+-                darkMode={darkMode}
+-                onToggleDarkMode={onToggleDarkMode}
+-                onReload={onReload}
+-                borderRadius={Math.max(borderRadius - 6, 4)}
+-              />
++              {isSchemaLoading && !code ? (
++                <div style={{
++                  flex: 1,
++                  display: 'flex',
++                  alignItems: 'center',
++                  justifyContent: 'center',
++                  color: '#999',
++                  fontSize: 13,
++                  borderRadius: Math.max(borderRadius - 6, 4),
++                  border: '1px solid var(--rosetta-border-default)',
++                }}>
++                  Generating component...
++                </div>
++              ) : (
++                <FloatingActionPill
++                  code={code}
++                  onCodeChange={onCodeChange}
++                  activeLanguage={activeLanguage}
++                  darkMode={darkMode}
++                  onToggleDarkMode={onToggleDarkMode}
++                  onReload={onReload}
++                  borderRadius={Math.max(borderRadius - 6, 4)}
++                />
++              )}
+             </div>
+           ) : (
+             <div style={{
+@@ -596,6 +613,7 @@ export default function IDEPanel({
+                   onChange={(key, val) => onSchemaChange?.(key, val)}
+                   componentTitle={componentTitle}
+                   themePalette={themePalette}
++                  isLoading={isSchemaLoading}
+                 />
+               ) : (
+                 <DesignPanel
+@@ -605,6 +623,7 @@ export default function IDEPanel({
+                   containerStyles={containerStyles ?? DEFAULT_CONTAINER_STYLES}
+                   onContainerStyleChange={(partial) => onContainerStyleChange?.(partial)}
+                   themePalette={themePalette}
++                  componentTitle={componentTitle}
+                 />
+               )}
+             </div>
+@@ -635,21 +654,23 @@ export default function IDEPanel({
+           />
+         )}
+ 
+-        {/* ── Animated search icon — lives in scaler so it's above both header and dropdown ── */}
+-        <div style={{
+-          position: 'absolute',
+-          left: 11 + 36 + 11 + 1 + 11,  // address bar wrapper(58) + border(1) + padding(11) = 70
+-          top: 10 + 1 + 6,               // address bar top(10) + border(1) + centering(6) = 17
+-          width: 22,
+-          height: 22,
+-          display: 'flex',
+-          alignItems: 'center',
+-          justifyContent: 'center',
+-          zIndex: 21,
+-          pointerEvents: 'none',
+-        }}>
+-          <AnimatedSearchIcon expanded={dropdownOpen} size={16} color="var(--rosetta-fg-muted)" />
+-        </div>
++        {/* ── Animated search icon — only in code view ── */}
++        {activeView === 'code' && (
++          <div style={{
++            position: 'absolute',
++            left: 11 + 36 + 11 + 1 + 11,
++            top: 10 + 1 + 6,
++            width: 22,
++            height: 22,
++            display: 'flex',
++            alignItems: 'center',
++            justifyContent: 'center',
++            zIndex: 21,
++            pointerEvents: 'none',
++          }}>
++            <AnimatedSearchIcon expanded={dropdownOpen} size={16} color="var(--rosetta-fg-muted)" />
++          </div>
++        )}
+       </div>
+     </div>
+   )
+@@ -1087,8 +1108,8 @@ function HeaderBtn({
+         position: 'relative',
+         width: 36,
+         height: 36,
+-        background: active ? 'var(--rosetta-bg-inset)' : 'transparent',
+-        border: active ? '1px solid var(--rosetta-border-default)' : 'none',
++        background: active ? 'var(--rosetta-bg-default)' : 'var(--rosetta-bg-base)',
++        border: 'none',
+         borderRadius: 6,
+         cursor: onClick ? 'pointer' : 'default',
+         display: 'flex',
+@@ -1096,7 +1117,7 @@ function HeaderBtn({
+         justifyContent: 'center',
+         flexShrink: 0,
+         color: 'var(--rosetta-fg-default)',
+-        transition: 'background 0.15s ease, border-color 0.15s ease',
++        transition: 'background 0.2s ease, color 0.2s ease',
+       }}
+     >
+       {(hovered && !active) && (
+@@ -1104,7 +1125,7 @@ function HeaderBtn({
+           position: 'absolute',
+           inset: 0,
+           background: 'var(--rosetta-bg-default)',
+-          borderRadius: 6,
++          borderRadius: 4,
+         }} />
+       )}
+       <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+@@ -1117,9 +1138,9 @@ function HeaderBtn({
+ 
+ // ── Code toggle icon — official Rosetta "Code" glyph ────────────────────────
+ 
+-function CodeToggleIcon() {
++function CodeToggleIcon({ muted = false }: { muted?: boolean }) {
+   return (
+-    <img src="/assets/code-icon.svg" alt="" style={{ width: 18, height: 14, display: 'block' }} />
++    <img src="/assets/code-icon.svg" alt="" style={{ width: 18, height: 14, display: 'block', opacity: muted ? 0.45 : 1 }} />
+   )
+ }
+ 
+@@ -1139,31 +1160,26 @@ function SchemaTabBar({
+ 
+   return (
+     <div style={{
+-      height: 40,
+       display: 'flex',
+       alignItems: 'center',
+       gap: 4,
+-      padding: '0 20px',
+-      borderBottom: '1px solid var(--rosetta-border-default)',
+-      background: 'var(--rosetta-bg-base)',
+-      flexShrink: 0,
+     }}>
+       {tabs.map(({ id, label }) => (
+         <button
+           key={id}
+           onClick={() => onTabChange(id)}
+           style={{
+-            height: 40,
++            height: 36,
+             padding: '0 12px',
+             border: 'none',
+-            borderBottom: activeTab === id ? '2px solid #1a1a1a' : '2px solid transparent',
+-            background: 'transparent',
++            borderRadius: 6,
++            background: activeTab === id ? 'var(--rosetta-bg-default)' : 'transparent',
+             fontSize: 14,
+-            fontWeight: activeTab === id ? 600 : 400,
+-            color: activeTab === id ? '#1a1a1a' : '#999',
++            fontWeight: 500,
++            color: activeTab === id ? '#0E0E0E' : 'var(--rosetta-fg-muted)',
+             cursor: 'pointer',
+             outline: 'none',
+-            transition: 'color 0.15s ease, border-color 0.15s ease',
++            transition: 'background 0.2s ease, color 0.2s ease',
+           }}
+         >
+           {label}
+diff --git a/src/components/IdeaCarousel/index.tsx b/src/components/IdeaCarousel/index.tsx
+index 7e29815..984e273 100644
+--- a/src/components/IdeaCarousel/index.tsx
++++ b/src/components/IdeaCarousel/index.tsx
+@@ -2,8 +2,6 @@ import React, { useState, useEffect, useRef, type CSSProperties } from 'react'
+ import type { IdeaItem } from '../../hooks/useIdeaGeneration'
+ 
+ const CLARKSON = 'Clarkson, "Helvetica Neue", Helvetica, Arial, sans-serif'
+-const EXPAND_HEIGHT = 320
+-const EXPAND_DURATION = 600 // ms, matches CSS transition
+ 
+ // ── Iframe shims: JS libraries + site theme CSS ─────────────────────────────
+ 
+@@ -79,19 +77,32 @@ export function wrapSrcdoc(html: string): string {
+ 
+ // ── Skeleton shimmer ─────────────────────────────────────────────────────────
+ 
+-function SkeletonCard() {
++function SkeletonCard({ index = 0 }: { index?: number }) {
++  const [entered, setEntered] = useState(false)
++  useEffect(() => { requestAnimationFrame(() => setEntered(true)) }, [])
+   return (
+-    <div style={{ ...cardStyle, ...shimmerBlock, aspectRatio: '16/9' }} />
++    <div style={{
++      ...cardStyle,
++      ...shimmerBlock,
++      aspectRatio: '16/9',
++      opacity: entered ? 1 : 0,
++      transform: entered ? 'scale(1)' : 'scale(0.95)',
++      transformOrigin: 'center',
++      transition: `opacity 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms, transform 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms`,
++    }} />
+   )
+ }
+ 
+ // ── Idea Card ────────────────────────────────────────────────────────────────
+ 
+-function IdeaCard({ idea, onSelect }: { idea: IdeaItem; onSelect: () => void }) {
++function IdeaCard({ idea, onSelect, index = 0 }: { idea: IdeaItem; onSelect: (rect: DOMRect) => void; index?: number }) {
+   const [previewReady, setPreviewReady] = useState(false)
++  const [entered, setEntered] = useState(false)
+   const cardRef = useRef<HTMLDivElement>(null)
+   const [cardW, setCardW] = useState(0)
+ 
++  useEffect(() => { requestAnimationFrame(() => setEntered(true)) }, [])
++
+   useEffect(() => {
+     if (idea.htmlContent && !idea._partial) {
+       setPreviewReady(true)
+@@ -114,14 +125,20 @@ function IdeaCard({ idea, onSelect }: { idea: IdeaItem; onSelect: () => void })
+   return (
+     <div
+       ref={cardRef}
+-      onClick={onSelect}
++      onClick={() => {
++        const rect = cardRef.current?.getBoundingClientRect()
++        if (rect) onSelect(rect)
++      }}
+       style={{
+         ...cardStyle,
+         cursor: 'pointer',
+         aspectRatio: '16/9',
+         padding: 0,
+         position: 'relative',
+-        transition: 'box-shadow 0.2s ease, transform 0.2s ease',
++        opacity: entered ? 1 : 0,
++        transform: entered ? 'scale(1)' : 'scale(0.95)',
++        transformOrigin: 'center',
++        transition: `opacity 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms, transform 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms, box-shadow 0.2s ease`,
+       }}
+       onMouseEnter={e => {
+         e.currentTarget.style.boxShadow = '0px 12px 28px 0px rgba(0,0,0,0.1), 0px 4px 10px 0px rgba(0,0,0,0.06)'
+@@ -162,50 +179,30 @@ interface IdeaCarouselProps {
+   ideas: IdeaItem[]
+   isGenerating: boolean
+   error?: string | null
++  isExiting?: boolean
+   onDismiss: () => void
+-  onSelectIdea?: (idea: IdeaItem) => void
++  onSelectIdea?: (idea: IdeaItem, cardRect: DOMRect) => void
+ }
+ 
+-export default function IdeaCarousel({ ideas, isGenerating, error, onSelectIdea }: IdeaCarouselProps) {
+-  const [visible, setVisible] = useState(false)
+-  const containerRef = useRef<HTMLDivElement>(null)
++export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: exitingProp = false, onSelectIdea, onDismiss }: IdeaCarouselProps) {
++  const hasFiredDismiss = useRef(false)
+ 
+-  // Expand and scroll the parent so the carousel appears to grow from center
++  // When isExiting becomes true: cards fade out, then call onDismiss
+   useEffect(() => {
+-    requestAnimationFrame(() => setVisible(true))
+-
+-    const el = containerRef.current
+-    if (!el) return
+-    let scroller: HTMLElement | null = el.parentElement
+-    while (scroller) {
+-      const { overflow, overflowY } = getComputedStyle(scroller)
+-      if (overflow === 'auto' || overflow === 'scroll' || overflowY === 'auto' || overflowY === 'scroll') break
+-      scroller = scroller.parentElement
+-    }
+-    if (!scroller) return
++    if (!exitingProp || hasFiredDismiss.current) return
++    hasFiredDismiss.current = true
++    // After cards fade out (300ms), fire dismiss so AddSectionDivider collapses
++    setTimeout(() => onDismiss(), 300)
++  }, [exitingProp, onDismiss])
+ 
+-    const scrollBy = EXPAND_HEIGHT / 2
+-    const start = scroller.scrollTop
+-    const startTime = performance.now()
+-    function ease(t: number) {
+-      return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
+-    }
+-    function tick(now: number) {
+-      const t = Math.min((now - startTime) / EXPAND_DURATION, 1)
+-      scroller!.scrollTop = start + scrollBy * ease(t)
+-      if (t < 1) requestAnimationFrame(tick)
+-    }
+-    requestAnimationFrame(tick)
+-  }, [])
++  const exiting = exitingProp
+ 
+   return (
+-    <div ref={containerRef} style={{
++    <div style={{
+       position: 'relative',
+       width: '100%',
+-      height: visible ? EXPAND_HEIGHT : 0,
++      height: '100%',
+       background: '#E7E7E7',
+-      overflow: 'hidden',
+-      transition: `height ${EXPAND_DURATION}ms cubic-bezier(0.25, 0.1, 0.25, 1)`,
+       zIndex: 10,
+     }}>
+       {/* Inner shadow at top */}
+@@ -226,7 +223,7 @@ export default function IdeaCarousel({ ideas, isGenerating, error, onSelectIdea
+           display: 'flex',
+           alignItems: 'center',
+           justifyContent: 'center',
+-          height: '100%',
++          height: 320,
+           fontFamily: CLARKSON,
+           fontSize: 13,
+           color: '#ff6b6b',
+@@ -246,13 +243,17 @@ export default function IdeaCarousel({ ideas, isGenerating, error, onSelectIdea
+           padding: '0 24px',
+           height: '100%',
+           alignContent: 'center',
++          opacity: exiting ? 0 : 1,
++          transform: exiting ? 'scale(0.95)' : 'scale(1)',
++          transformOrigin: 'center',
++          transition: 'opacity 300ms ease-out, transform 300ms ease-out',
+         }}>
+           {isGenerating && ideas.length === 0
+-            ? [0, 1, 2].map(i => <SkeletonCard key={i} />)
+-            : [0, 2, 4].map(pos => {
+-                const idea = ideas.find(i => i.position === pos)
+-                if (idea) return <IdeaCard key={pos} idea={idea} onSelect={() => onSelectIdea?.(idea)} />
+-                if (isGenerating) return <SkeletonCard key={pos} />
++            ? [0, 1, 2].map(i => <SkeletonCard key={i} index={i} />)
++            : [0, 2, 4].map((pos, i) => {
++                const idea = ideas.find(item => item.position === pos)
++                if (idea) return <IdeaCard key={pos} idea={idea} onSelect={(rect) => onSelectIdea?.(idea, rect)} index={i} />
++                if (isGenerating) return <SkeletonCard key={pos} index={i} />
+                 return null
+               })
+           }
+diff --git a/src/components/ToolboxDrawer/index.tsx b/src/components/ToolboxDrawer/index.tsx
+index ca4f365..6c369db 100644
+--- a/src/components/ToolboxDrawer/index.tsx
++++ b/src/components/ToolboxDrawer/index.tsx
+@@ -10,12 +10,24 @@ import React, { useEffect, useRef, useState } from 'react'
+  *   - "Create new component" item
+  */
+ 
++interface ToolboxMenuItem {
++  label: string
++  action: () => void
++  icon?: React.ReactNode
++  border?: boolean
++}
++
+ interface ToolboxDrawerProps {
+   isExiting?: boolean
+-  onAddFile: () => void
+-  onAddFolder: () => void
+-  onCreateComponent: () => void
++  onAddFile?: () => void
++  onAddFolder?: () => void
++  onCreateComponent?: () => void
++  items?: ToolboxMenuItem[]
++  label?: string
+   onClose: () => void
++  style?: React.CSSProperties
++  /** 'top' = drops down from above (default), 'bottom' = slides up from below */
++  origin?: 'top' | 'bottom'
+ }
+ 
+ export default function ToolboxDrawer({
+@@ -23,11 +35,20 @@ export default function ToolboxDrawer({
+   onAddFile,
+   onAddFolder,
+   onCreateComponent,
++  items: itemsProp,
++  label = 'maskMorph',
+   onClose,
++  style: styleProp,
++  origin = 'top',
+ }: ToolboxDrawerProps) {
+   const drawerRef = useRef<HTMLDivElement>(null)
+   const [focusIndex, setFocusIndex] = useState(-1)
+-  const items = useRef([onAddFile, onAddFolder, onCreateComponent])
++
++  const menuItems: ToolboxMenuItem[] = itemsProp ?? [
++    { label: 'Add a file', action: onAddFile! },
++    { label: 'Add a folder', action: onAddFolder!, border: true },
++    { label: 'Create new component', action: onCreateComponent! },
++  ]
+ 
+   // Close on outside click
+   useEffect(() => {
+@@ -55,26 +76,20 @@ export default function ToolboxDrawer({
+       }
+       if (e.key === 'ArrowDown') {
+         e.preventDefault()
+-        setFocusIndex(i => Math.min(i + 1, 2))
++        setFocusIndex(i => Math.min(i + 1, menuItems.length - 1))
+       }
+       if (e.key === 'ArrowUp') {
+         e.preventDefault()
+         setFocusIndex(i => Math.max(i - 1, 0))
+       }
+       if (e.key === 'Enter' && focusIndex >= 0) {
+-        items.current[focusIndex]()
++        menuItems[focusIndex].action()
+         onClose()
+       }
+     }
+     document.addEventListener('keydown', handleKey)
+     return () => document.removeEventListener('keydown', handleKey)
+-  }, [onClose, focusIndex])
+-
+-  const menuItems: { label: string; action: () => void; border?: boolean }[] = [
+-    { label: 'Add a file', action: onAddFile },
+-    { label: 'Add a folder', action: onAddFolder, border: true },
+-    { label: 'Create new component', action: onCreateComponent },
+-  ]
++  }, [onClose, focusIndex, menuItems])
+ 
+   return (
+     <div
+@@ -87,20 +102,23 @@ export default function ToolboxDrawer({
+         zIndex: 100,
+         whiteSpace: 'nowrap',
+         background: '#FFFFFF',
+-        borderRadius: 8,
++        borderRadius: 11,
+         boxShadow: '0px 0px 1px 0px rgba(0,0,0,0.08), 0px 6px 24px 0px rgba(0,0,0,0.12)',
+         overflow: 'hidden',
+-        padding: '6px 0',
++        padding: '5px',
+         opacity: isExiting ? 0 : 1,
+-        transform: isExiting ? 'scale(0.97) translateY(-4px)' : 'scale(1) translateY(0)',
+-        transformOrigin: 'top right',
++        transform: isExiting
++          ? `scale(0.97) translateY(${origin === 'bottom' ? '6px' : '-4px'})`
++          : 'scale(1) translateY(0)',
++        transformOrigin: origin === 'bottom' ? 'bottom center' : 'top right',
+         transition: 'opacity 0.12s ease, transform 0.12s ease',
+-        animation: isExiting ? undefined : 'toolbox-drawer-in 0.15s ease',
++        animation: isExiting ? undefined : `toolbox-drawer-in-${origin} 0.15s ease`,
++        ...styleProp,
+       }}
+     >
+       {/* Label */}
+       <div style={{
+-        padding: '8px 16px 4px 11px',
++        padding: '6px 11px 4px',
+         fontSize: 9.75,
+         fontWeight: 500,
+         lineHeight: '16px',
+@@ -108,7 +126,7 @@ export default function ToolboxDrawer({
+         color: '#666666',
+         textTransform: 'uppercase',
+       }}>
+-        maskMorph
++        {label}
+       </div>
+ 
+       {/* Menu items */}
+@@ -116,6 +134,7 @@ export default function ToolboxDrawer({
+         <ToolboxItem
+           key={item.label}
+           label={item.label}
++          icon={item.icon}
+           isFocused={focusIndex === idx}
+           hasBorderBottom={item.border}
+           onMouseEnter={() => setFocusIndex(idx)}
+@@ -128,10 +147,14 @@ export default function ToolboxDrawer({
+       ))}
+ 
+       <style>{`
+-        @keyframes toolbox-drawer-in {
++        @keyframes toolbox-drawer-in-top {
+           from { opacity: 0; transform: scale(0.97) translateY(-4px); }
+           to   { opacity: 1; transform: scale(1) translateY(0); }
+         }
++        @keyframes toolbox-drawer-in-bottom {
++          from { opacity: 0; transform: scale(0.97) translateY(6px); }
++          to   { opacity: 1; transform: scale(1) translateY(0); }
++        }
+       `}</style>
+     </div>
+   )
+@@ -139,6 +162,7 @@ export default function ToolboxDrawer({
+ 
+ function ToolboxItem({
+   label,
++  icon,
+   isFocused,
+   hasBorderBottom,
+   onMouseEnter,
+@@ -146,6 +170,7 @@ function ToolboxItem({
+   onClick,
+ }: {
+   label: string
++  icon?: React.ReactNode
+   isFocused: boolean
+   hasBorderBottom?: boolean
+   onMouseEnter: () => void
+@@ -163,8 +188,9 @@ function ToolboxItem({
+         alignItems: 'center',
+         gap: 11,
+         width: '100%',
+-        padding: '11px 16px 11px 11px',
+-        background: isFocused ? '#F5F5F5' : '#FFFFFF',
++        padding: '9px 12px',
++        background: isFocused ? '#F0F0F0' : 'transparent',
++        borderRadius: 7,
+         border: 'none',
+         borderBottom: hasBorderBottom ? '1px solid #E7E7E7' : 'none',
+         color: '#0E0E0E',
+@@ -178,6 +204,7 @@ function ToolboxItem({
+         transition: 'background 0.1s ease',
+       }}
+     >
++      {icon && <span style={{ display: 'flex', alignItems: 'center', color: '#666666' }}>{icon}</span>}
+       {label}
+     </button>
+   )
+diff --git a/src/hooks/useSchemaParser.ts b/src/hooks/useSchemaParser.ts
+index 3899f60..571a44c 100644
+--- a/src/hooks/useSchemaParser.ts
++++ b/src/hooks/useSchemaParser.ts
+@@ -21,19 +21,33 @@ import type { TabbedComponentSchema } from '../types/schema-extensions'
+ export function useSchemaParser(code: string): TabbedComponentSchema | null {
+   return useMemo(() => {
+     try {
+-      // Extract the schema block between `export const schema = {` and the matching `}`
+-      const schemaMatch = code.match(/export\s+const\s+schema\s*=\s*(\{[\s\S]*?\n\})/m)
+-      if (!schemaMatch) return null
++      // Try object format: export const schema = { ... }
++      const objectMatch = code.match(/export\s+const\s+schema\s*=\s*(\{[\s\S]*?\n\})/m)
++      if (objectMatch) {
++        const parsed = new Function(`return ${objectMatch[1]}`)()
++        if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
++          return parsed as TabbedComponentSchema
++        }
++      }
+ 
+-      // For prototype: evaluate as JS object (sandboxed in production)
+-      // This is intentionally simple — production would use AST parsing
+-      const schemaFn = new Function(`return ${schemaMatch[1]}`)
+-      const parsed = schemaFn()
++      // Try array format: export const schema = [ { key: '...', ... }, ... ]
++      // LLM sometimes generates this format — convert to object keyed by `key` field
++      const arrayMatch = code.match(/export\s+const\s+schema\s*=\s*(\[[\s\S]*?\n\])/m)
++      if (arrayMatch) {
++        const parsed = new Function(`return ${arrayMatch[1]}`)()
++        if (Array.isArray(parsed)) {
++          const obj: TabbedComponentSchema = {}
++          for (const item of parsed) {
++            if (item && typeof item === 'object' && item.key) {
++              const { key, ...rest } = item
++              obj[key] = rest
++            }
++          }
++          if (Object.keys(obj).length > 0) return obj
++        }
++      }
+ 
+-      // Validate shape
+-      if (typeof parsed !== 'object' || parsed === null) return null
+-
+-      return parsed as TabbedComponentSchema
++      return null
+     } catch {
+       return null
+     }
+diff --git a/turley.context.json b/turley.context.json
+index ace563b..d16b44f 100644
+--- a/turley.context.json
++++ b/turley.context.json
+@@ -28,7 +28,22 @@
+   },
+   "imageDescriptions": {
+     "public/adrienne-diary.png": "Screenshot of adrienneraquel.com — The Diary section of Adrienne Raquel's photography portfolio, showcasing her personal journal-style content with warm, editorial imagery.",
+-    "public/assets/adrienne.png": "Portrait of Adrienne Raquel — NYC-based photographer and art director. Used as the primary artist photo across the portfolio site."
++    "public/assets/adrienne.png": "Portrait of Adrienne Raquel — NYC-based photographer and art director. Used as the primary artist photo across the portfolio site.",
++    "public/folio/willow-smith/000077410011+3.webp": "Editorial portrait of Willow Smith — warm tones, intimate framing, film grain texture. Photographed by Adrienne Raquel.",
++    "public/folio/willow-smith/SHOT_02_0387+1.webp": "Willow Smith editorial — studio portrait with bold styling, vibrant color palette. Art directed by Adrienne Raquel.",
++    "public/folio/willow-smith/000077420013+3.webp": "Willow Smith — candid editorial moment, warm film photography aesthetic with natural light.",
++    "public/folio/willow-smith/_SHOT_01_0224+1-2.webp": "Willow Smith close-up portrait — editorial lighting, confident expression, warm color grading.",
++    "public/folio/willow-smith/_SHOT_02_0260-2_ALT.webp": "Willow Smith — alternative angle from editorial session, strong composition with warm palette.",
++    "public/folio/willow-smith/_SHOT_03_0617-2.webp": "Willow Smith editorial — full or three-quarter shot with intentional styling and warm tones.",
++    "public/folio/willow-smith/_SHOT_04_0716-3+2.webp": "Willow Smith — closing shot from editorial series, cinematic warmth, gallery-quality framing.",
++    "public/folio/willow-smith/SHOT_02_0438+1.webp": "Willow Smith studio portrait — warm lighting, editorial art direction by Adrienne Raquel.",
++    "public/folio/jaden-smith/P856_ARA_211216_ZEITMagazin_JadenSmith_02_0258-2_FNL.webp": "Jaden Smith for ZEIT Magazine — editorial portrait, bold styling, warm studio lighting. Photographed by Adrienne Raquel.",
++    "public/folio/jaden-smith/P856_ARA_211216_ZEITMagazin_JadenSmith_04_0444-2_FNL_ALT+2.webp": "Jaden Smith ZEIT Magazine — alternative editorial shot, vibrant art direction with warm tones.",
++    "public/folio/jaden-smith/211216_ZEITMagazin_JadenSmith_02_0295+1.webp": "Jaden Smith — ZEIT Magazine editorial, confident pose, warm color palette.",
++    "public/folio/jaden-smith/p856_ara_211216_zeitmagazin_jadensmith_06_0754-2_fnl_alt_1_CROP.webp": "Jaden Smith ZEIT Magazine — cropped editorial portrait, intimate framing, warm tones.",
++    "public/folio/jaden-smith/211216_ZEITMagazin_JadenSmith_05_0569+3_CROP.webp": "Jaden Smith — cropped editorial moment from ZEIT Magazine session, dynamic energy.",
++    "public/folio/jaden-smith/211216_ZEITMagazin_JadenSmith_01_0114-layers_CROP.webp": "Jaden Smith — layered editorial portrait for ZEIT Magazine, warm studio atmosphere.",
++    "public/folio/jaden-smith/P856_ARA_211216_ZEITMagazin_JadenSmith_03_0399-2_FNL.webp": "Jaden Smith ZEIT Magazine — editorial portrait, full art direction by Adrienne Raquel."
+   },
+   "_meta": {
+     "generatedAt": "2026-03-26T16:21:29.960Z",
