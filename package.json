@@ -14,8 +14,8 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-icons": "^5.6.0",
-    "site-builder-foundation": "github:peteydotco/site-builder-foundation",
-    "turley": "github:breton-studio/turley"
+    "site-builder-foundation": "git+https://github.com/peteydotco/site-builder-foundation.git",
+    "turley": "git+https://github.com/breton-studio/turley.git"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",
