@@ -660,6 +660,7 @@ export default function App() {
           containerStyles={containerStyles}
           sectionRefs={sectionRefs}
           onSectionVisibility={handleSectionVisibility}
+          onAddSectionClick={handleAddSectionClick}
         />
 
         {/* Click-outside overlay — behind panel (z:9), dismisses on tap.
@@ -1046,7 +1047,7 @@ function SiteCanvas({
       </HeaderSectionWrapper>
 
       {/* ── Add Section divider — between header and hero ── */}
-      <AddSectionDivider onClick={(e: React.MouseEvent) => handleAddSectionClick(e, 0)} onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 0)} />
+      <AddSectionDivider onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 0)} onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 0)} />
       {activeDividerIndex === 0 && (isGenerating || ideas.length > 0 || ideaError) && (
         <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} onDismiss={() => onDismissIdeas(0)} onSelectIdea={(idea) => {
           if (idea.htmlContent) {
@@ -1335,7 +1336,7 @@ function SiteCanvas({
       </SectionWrapper>
 
       {/* ── Add Section divider — between hero and split ── */}
-      <AddSectionDivider onClick={(e: React.MouseEvent) => handleAddSectionClick(e, 1)} onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 1)} />
+      <AddSectionDivider onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 1)} onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 1)} />
       {activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError) && (
         <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} onDismiss={() => onDismissIdeas(1)} onSelectIdea={(idea) => {
           if (idea.htmlContent) {
