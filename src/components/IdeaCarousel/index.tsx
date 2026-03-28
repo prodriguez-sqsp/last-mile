@@ -10,6 +10,20 @@ const EXPAND_DURATION = 600 // ms, matches CSS transition
 const IFRAME_JS_SHIMS = `<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"><\/script>`
 
+// Schema update listener — receives postMessage from parent to update CSS custom properties
+const IFRAME_SCHEMA_SHIM = `<script>
+window.addEventListener('message', function(e) {
+  if (e.data && e.data.type === 'schema-update') {
+    var props = e.data.properties;
+    for (var key in props) {
+      if (props.hasOwnProperty(key)) {
+        document.documentElement.style.setProperty(key, props[key]);
+      }
+    }
+  }
+});
+<\/script>`
+
 const IFRAME_SITE_CSS = `<style>
 @font-face {
   font-family: 'Clarkson';
@@ -56,7 +70,7 @@ export function wrapSrcdoc(html: string): string {
   let patched = html
     .replace(/\/images\/public\/assets\//g, origin + '/assets/')
     .replace(/\/images\/public\//g, origin + '/')
-  const shims = IFRAME_JS_SHIMS + IFRAME_SITE_CSS
+  const shims = IFRAME_JS_SHIMS + IFRAME_SCHEMA_SHIM + IFRAME_SITE_CSS
   if (patched.includes('<head>')) {
     return patched.replace('<head>', '<head>' + shims)
   }

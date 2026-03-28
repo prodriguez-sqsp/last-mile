@@ -28,6 +28,12 @@ import { wrapSrcdoc } from './components/IdeaCarousel'
 import PromptPill from './components/PromptPill'
 import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
 import { useIdeaGeneration } from './hooks/useIdeaGeneration'
+import { useSchemaParser } from './hooks/useSchemaParser'
+import { useContainerStyles } from './hooks/useContainerStyles'
+import { transformIdeaToComponent, buildSchemaUpdateMessage } from './utils/ideaToComponent'
+import { buildContainerTransform, anchorToTransformOrigin } from './types/schema-extensions'
+import DitheringShader from './components/DitheringShader'
+import AddSectionMenu from './components/AddSectionMenu'
 import { Agentation } from 'agentation'
 
 // ── Black confetti — fires on unwired actions as a prototype affordance ───────
@@ -416,6 +422,47 @@ export default function App() {
   const themeState = useSiteThemes()
   const { ideas, isGenerating, error: ideaError, generate: generateIdeas, dismiss: dismissIdeas, activeDividerIndex } = useIdeaGeneration(apiKey)
   const [activePrompt, setActivePrompt] = useState('')
+  const [containerStyles, updateContainerStyles] = useContainerStyles()
+  const [isTransforming, setIsTransforming] = useState(false)
+  const [activeSectionId, setActiveSectionId] = useState<string | null>(null)
+  const transformAbortRef = useRef<AbortController | null>(null)
+
+  // Add Section floating menu state
+  const [addSectionMenu, setAddSectionMenu] = useState<{ anchorX: number; anchorY: number; dividerIndex: number } | null>(null)
+  const [isAddSectionMenuExiting, setIsAddSectionMenuExiting] = useState(false)
+
+  const handleAddSectionClick = useCallback((e: React.MouseEvent, dividerIndex: number) => {
+    setAddSectionMenu({ anchorX: e.clientX, anchorY: e.clientY, dividerIndex })
+  }, [])
+
+  const handleAddSectionMenuClose = useCallback(() => {
+    setIsAddSectionMenuExiting(true)
+    setTimeout(() => {
+      setAddSectionMenu(null)
+      setIsAddSectionMenuExiting(false)
+    }, 120)
+  }, [])
+
+  // Per-section state: each generated section owns its own code, schema values, and ref
+  interface SectionEntry { id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string }
+  const [insertedSections, setInsertedSections] = useState<SectionEntry[]>([])
+  const sectionRefs = useRef<Map<string, HTMLDivElement | null>>(new Map())
+
+  // Active section's data
+  const activeSection = insertedSections.find(s => s.id === activeSectionId) ?? null
+  const activeSectionCode = activeSection?.code ?? ''
+  const activeSectionSchema = useSchemaParser(activeSectionCode)
+  const activeSectionSchemaValues = activeSection?.schemaValues ?? {}
+
+  const updateSectionCode = useCallback((sectionId: string, code: string) => {
+    setInsertedSections(prev => prev.map(s => s.id === sectionId ? { ...s, code } : s))
+  }, [])
+
+  const updateSectionSchemaValues = useCallback((sectionId: string, key: string, value: unknown) => {
+    setInsertedSections(prev => prev.map(s =>
+      s.id === sectionId ? { ...s, schemaValues: { ...s.schemaValues, [key]: value } } : s
+    ))
+  }, [])
 
   const handlePromptSubmit = useCallback((prompt: string, dividerIndex: number) => {
     setActivePrompt(prompt)
@@ -441,6 +488,7 @@ export default function App() {
 
   const componentName = 'maskMorph'
   const fileName = activeFile?.name ?? 'index.tsx'
+  const parsedSchema = useSchemaParser(activeFile?.content ?? '')
   const [showGrid, setShowGrid] = useState<'off' | 'columns' | 'fluid'>('off')
 
   useEffect(() => {
@@ -468,6 +516,46 @@ export default function App() {
       setIsAnnotationExiting(false)
     }, 120)
   }, [])
+
+  const handleIdeaTransform = useCallback((htmlContent: string, title: string, sectionId: string) => {
+    if (!apiKey) return
+
+    // Abort any in-flight transform
+    if (transformAbortRef.current) transformAbortRef.current.abort()
+    const abort = new AbortController()
+    transformAbortRef.current = abort
+
+    setIsTransforming(true)
+    setActiveSectionId(sectionId)
+
+    transformIdeaToComponent(htmlContent, title, apiKey, abort.signal)
+      .then(componentCode => {
+        if (abort.signal.aborted) return
+        console.log('[schema] Transform complete for', sectionId, '- code length:', componentCode.length)
+        updateSectionCode(sectionId, componentCode)
+        handleOpenIDE()
+      })
+      .catch((err) => {
+        if (abort.signal.aborted) return
+        console.warn('[schema] Transform failed for', sectionId, ':', err)
+        handleOpenIDE()
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setIsTransforming(false)
+      })
+  }, [apiKey, updateSectionCode, handleOpenIDE])
+
+  const handleSectionVisibility = useCallback((sectionId: string, isVisible: boolean) => {
+    if (!isVisible && sectionId === activeSectionId && isPanelOpen) {
+      setIsPanelExiting(true)
+      setTimeout(() => {
+        setIsPanelOpen(false)
+        setIsPanelExiting(false)
+        setSnappedSide(null)
+        setActiveSectionId(null)
+      }, 180)
+    }
+  }, [activeSectionId, isPanelOpen])
 
   const handleDismissPanel = useCallback(() => {
     if (!isPanelOpen) return
@@ -563,6 +651,15 @@ export default function App() {
           activeDividerIndex={activeDividerIndex}
           onPromptSubmit={handlePromptSubmit}
           onDismissIdeas={dismissIdeas}
+          onIdeaTransform={handleIdeaTransform}
+          insertedSections={insertedSections}
+          setInsertedSections={setInsertedSections}
+          activeSectionId={activeSectionId}
+          activeSectionSchema={activeSectionSchema}
+          activeSectionSchemaValues={activeSectionSchemaValues}
+          containerStyles={containerStyles}
+          sectionRefs={sectionRefs}
+          onSectionVisibility={handleSectionVisibility}
         />
 
         {/* Click-outside overlay — behind panel (z:9), dismisses on tap.
@@ -576,23 +673,35 @@ export default function App() {
 
         {isPanelOpen && (
           <IDEPanel
-            code={activeFile?.content ?? ''}
-            componentName={componentName}
-            fileName={fileName}
-            activeLanguage={activeFile?.language ?? 'typescript'}
-            files={files}
-            activeFileId={activeFileId}
-            onSelectFile={setActiveFileId}
+            code={activeSectionId ? activeSectionCode : (activeFile?.content ?? '')}
+            componentName={activeSectionId ? (activeSection?.title ?? 'Section') : componentName}
+            fileName={activeSectionId ? 'index.tsx' : fileName}
+            activeLanguage="typescript"
+            files={activeSectionId ? undefined : files}
+            activeFileId={activeSectionId ? undefined : activeFileId}
+            onSelectFile={activeSectionId ? undefined : setActiveFileId}
             isExiting={isPanelExiting}
             darkMode={darkMode}
             onToggleDarkMode={() => setDarkMode(d => !d)}
             containerRef={containerRef}
-            blockRef={blockRef}
+            blockRef={activeSectionId ? { current: sectionRefs.current.get(activeSectionId) ?? null } as React.RefObject<HTMLDivElement | null> : blockRef}
             onDismiss={handleDismissPanel}
-            onCodeChange={handleCodeChange}
+            onCodeChange={activeSectionId
+              ? (val) => updateSectionCode(activeSectionId, val)
+              : handleCodeChange}
             onPanelStateChange={handlePanelStateChange}
-            onAddFile={addFile}
-            onReload={() => setHeroReloadKey(k => k + 1)}
+            onAddFile={activeSectionId ? undefined : addFile}
+            onReload={activeSectionId ? undefined : () => setHeroReloadKey(k => k + 1)}
+            schema={activeSectionId ? activeSectionSchema : parsedSchema}
+            schemaValues={activeSectionId ? activeSectionSchemaValues : {}}
+            onSchemaChange={activeSectionId
+              ? (key, val) => updateSectionSchemaValues(activeSectionId, key, val)
+              : undefined}
+            containerStyles={containerStyles}
+            onContainerStyleChange={updateContainerStyles}
+            componentTitle={activeSectionId ? (activeSection?.title ?? 'Section') : componentName}
+            defaultView={activeSectionId ? (activeSectionSchema ? 'schema' : 'code') : 'code'}
+            themePalette={themeState.userTheme.color.palette}
           />
         )}
           </div>
@@ -603,6 +712,19 @@ export default function App() {
       <SiteThemes isOpen={isSiteStylesOpen} themeState={themeState} onClose={() => setIsSiteStylesOpen(false)} />
 
       <Agentation />
+
+      {addSectionMenu && (
+        <AddSectionMenu
+          anchorX={addSectionMenu.anchorX}
+          anchorY={addSectionMenu.anchorY}
+          isExiting={isAddSectionMenuExiting}
+          onAssetLibrary={() => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }}
+          onCustomCollection={() => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }}
+          onStoreInventory={() => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }}
+          onClose={handleAddSectionMenuClose}
+        />
+      )}
+
       <PromptPill prompt={activePrompt} isVisible={isGenerating} />
     </div>
   )
@@ -634,6 +756,16 @@ function SiteCanvas({
   activeDividerIndex,
   onPromptSubmit,
   onDismissIdeas,
+  onIdeaTransform,
+  insertedSections,
+  setInsertedSections,
+  activeSectionId,
+  activeSectionSchema,
+  activeSectionSchemaValues,
+  containerStyles: containerStylesProp,
+  sectionRefs,
+  onSectionVisibility,
+  onAddSectionClick,
 }: {
   isSelected: boolean
   isAnnotationExiting: boolean
@@ -655,9 +787,18 @@ function SiteCanvas({
   activeDividerIndex: number | null
   onPromptSubmit: (prompt: string, dividerIndex: number) => void
   onDismissIdeas: (dividerIndex: number) => void
+  onIdeaTransform?: (htmlContent: string, title: string, sectionId: string) => void
+  insertedSections: Array<{ id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string }>
+  setInsertedSections: React.Dispatch<React.SetStateAction<Array<{ id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string }>>>
+  activeSectionId?: string | null
+  activeSectionSchema?: import('./types/schema-extensions').TabbedComponentSchema | null
+  activeSectionSchemaValues?: Record<string, unknown>
+  containerStyles?: import('./types/schema-extensions').ContainerStyles
+  sectionRefs: React.MutableRefObject<Map<string, HTMLDivElement | null>>
+  onSectionVisibility?: (sectionId: string, isVisible: boolean) => void
+  onAddSectionClick?: (e: React.MouseEvent, dividerIndex: number) => void
 }) {
   const [isBlockHovered, setIsBlockHovered] = useState(false)
-  const [insertedSections, setInsertedSections] = useState<Array<{ id: string; html: string; dividerIndex: number }>>([])
   const canvasRef = useRef<HTMLDivElement>(null)
   const codeBlockInnerRef = useRef<HTMLDivElement>(null)
   const heroMaskRef = useHeroMaskMorph()
@@ -905,17 +1046,30 @@ function SiteCanvas({
       </HeaderSectionWrapper>
 
       {/* ── Add Section divider — between header and hero ── */}
-      <AddSectionDivider onClick={spawnBlackConfetti} onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 0)} />
+      <AddSectionDivider onClick={(e: React.MouseEvent) => handleAddSectionClick(e, 0)} onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 0)} />
       {activeDividerIndex === 0 && (isGenerating || ideas.length > 0 || ideaError) && (
         <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} onDismiss={() => onDismissIdeas(0)} onSelectIdea={(idea) => {
           if (idea.htmlContent) {
-            setInsertedSections(prev => [...prev, { id: `idea-${Date.now()}`, html: idea.htmlContent!, dividerIndex: 0 }])
+            const sid = `idea-${Date.now()}`
+            const title = idea.title || 'Section'
+            setInsertedSections(prev => [...prev, { id: sid, html: idea.htmlContent!, dividerIndex: 0, code: '', schemaValues: {}, title }])
             onDismissIdeas(0)
+            onIdeaTransform?.(idea.htmlContent!, title, sid)
           }
         }} />
       )}
       {insertedSections.filter(s => s.dividerIndex === 0).map(s => (
-        <InsertedSection key={s.id} html={s.html} />
+        <InsertedSection
+          key={s.id}
+          sectionId={s.id}
+          html={s.html}
+          activeSectionId={activeSectionId}
+          schema={s.id === activeSectionId ? activeSectionSchema : null}
+          schemaValues={s.id === activeSectionId ? activeSectionSchemaValues : undefined}
+          containerStyles={s.id === activeSectionId ? containerStylesProp : undefined}
+          wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
+          onVisibilityChange={onSectionVisibility}
+        />
       ))}
 
       {/* ── Section 2: Hero ── */}
@@ -1181,17 +1335,30 @@ function SiteCanvas({
       </SectionWrapper>
 
       {/* ── Add Section divider — between hero and split ── */}
-      <AddSectionDivider onClick={spawnBlackConfetti} onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 1)} />
+      <AddSectionDivider onClick={(e: React.MouseEvent) => handleAddSectionClick(e, 1)} onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 1)} />
       {activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError) && (
         <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} onDismiss={() => onDismissIdeas(1)} onSelectIdea={(idea) => {
           if (idea.htmlContent) {
-            setInsertedSections(prev => [...prev, { id: `idea-${Date.now()}`, html: idea.htmlContent!, dividerIndex: 1 }])
+            const sid = `idea-${Date.now()}`
+            const title = idea.title || 'Section'
+            setInsertedSections(prev => [...prev, { id: sid, html: idea.htmlContent!, dividerIndex: 1, code: '', schemaValues: {}, title }])
             onDismissIdeas(1)
+            onIdeaTransform?.(idea.htmlContent!, title, sid)
           }
         }} />
       )}
       {insertedSections.filter(s => s.dividerIndex === 1).map(s => (
-        <InsertedSection key={s.id} html={s.html} />
+        <InsertedSection
+          key={s.id}
+          sectionId={s.id}
+          html={s.html}
+          activeSectionId={activeSectionId}
+          schema={s.id === activeSectionId ? activeSectionSchema : null}
+          schemaValues={s.id === activeSectionId ? activeSectionSchemaValues : undefined}
+          containerStyles={s.id === activeSectionId ? containerStylesProp : undefined}
+          wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
+          onVisibilityChange={onSectionVisibility}
+        />
       ))}
 
       {/* ── Section 3: Vertical Split ── */}
@@ -1307,12 +1474,138 @@ function VerticalSplitSection({ disabled = false, canvasWidth = 0, sectionHeight
   )
 }
 
+// ── Shader-wrapped divider — plays a subtle ripple when sections split ────────
+
+function ExpandShaderEffect() {
+  const initedRef = useRef(false)
+
+  return (
+    <canvas
+      ref={(canvas) => {
+        if (!canvas || initedRef.current) return
+        initedRef.current = true
+        const p = canvas.parentElement
+        const w = p?.clientWidth || 1400
+        const h = p?.clientHeight || 500
+        canvas.width = w
+        canvas.height = h
+        const gl = canvas.getContext('webgl2')
+        if (gl) initShader(gl, w, h)
+      }}
+      style={{ display: 'block', width: '100%', height: '100%' }}
+    />
+  )
+}
+
+// Standalone shader init — single radial burst then fade to gray
+function initShader(gl: WebGL2RenderingContext, w: number, h: number, onComplete?: () => void): () => void {
+  const vsSrc = `#version 300 es
+precision mediump float;
+layout(location=0) in vec4 a_position;
+void main(){gl_Position=a_position;}`
+
+  const fsSrc = `#version 300 es
+precision mediump float;
+uniform float u_time;
+uniform vec2 u_resolution;
+out vec4 fragColor;
+void main(){
+  float t=u_time;
+  vec2 uv=(gl_FragCoord.xy-0.5*u_resolution.xy)/min(u_resolution.x,u_resolution.y);
+  float d=length(uv);
+
+  // Expanding ring: radius grows outward over time
+  float radius=t*0.8; // ring expands outward fast
+  float ring=1.0-smoothstep(radius-0.08,radius,d); // sharp leading edge
+  ring*=smoothstep(0.0,radius*0.5,d); // hollow center (already passed)
+
+  // Fade out the whole effect over time
+  float fade=1.0-smoothstep(0.8,2.5,t);
+  float shape=ring*fade;
+
+  // Bayer 4x4 dithering
+  int bayer[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
+  vec2 px=gl_FragCoord.xy/3.0;
+  ivec2 p=ivec2(mod(px,4.0));
+  float dith=float(bayer[p.y*4+p.x])/16.0-0.5;
+  float res=step(0.5,shape+dith);
+
+  // Gray on gray
+  vec3 bg=vec3(0.906); // #E7E7E7
+  vec3 fg=vec3(0.82);  // slightly darker
+  vec3 c=mix(bg,fg,res*0.5);
+  fragColor=vec4(c,1.0);
+}`
+
+  const vs = gl.createShader(gl.VERTEX_SHADER)!
+  gl.shaderSource(vs, vsSrc); gl.compileShader(vs)
+  const fs = gl.createShader(gl.FRAGMENT_SHADER)!
+  gl.shaderSource(fs, fsSrc); gl.compileShader(fs)
+  const prog = gl.createProgram()!
+  gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog)
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(prog)); return }
+
+  const buf = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]), gl.STATIC_DRAW)
+  gl.enableVertexAttribArray(0)
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+  gl.viewport(0, 0, w, h)
+
+  const uTime = gl.getUniformLocation(prog, 'u_time')
+  const uRes = gl.getUniformLocation(prog, 'u_resolution')
+  const start = performance.now()
+
+  const render = () => {
+    const elapsed = (performance.now() - start) / 1000
+    if (elapsed > 3) {
+      gl.clearColor(0.906, 0.906, 0.906, 1.0)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.deleteProgram(prog)
+      onComplete?.()
+      return
+    }
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.useProgram(prog)
+    if (uTime) gl.uniform1f(uTime, elapsed)
+    if (uRes) gl.uniform2f(uRes, w, h)
+    gl.drawArrays(gl.TRIANGLES, 0, 6)
+    raf = requestAnimationFrame(render)
+  }
+  let raf = requestAnimationFrame(render)
+  return () => cancelAnimationFrame(raf)
+}
+
 // ── Component placeholder ─────────────────────────────────────────────────────
 
-function InsertedSection({ html }: { html: string }) {
+function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValues, containerStyles, wrapperRef, onVisibilityChange }: {
+  sectionId: string
+  html: string
+  activeSectionId?: string | null
+  schema?: import('./types/schema-extensions').TabbedComponentSchema | null
+  schemaValues?: Record<string, unknown>
+  containerStyles?: import('./types/schema-extensions').ContainerStyles
+  wrapperRef?: (el: HTMLDivElement | null) => void
+  onVisibilityChange?: (sectionId: string, isVisible: boolean) => void
+}) {
+  const isActive = sectionId === activeSectionId
   const ref = useRef<HTMLIFrameElement>(null)
+  const observerRef = useRef<HTMLDivElement | null>(null)
   const [height, setHeight] = useState(800)
 
+  // IntersectionObserver — dismiss editor when section is < 10% visible
+  useEffect(() => {
+    const el = observerRef.current
+    if (!el) return
+    const observer = new IntersectionObserver(
+      ([entry]) => onVisibilityChange?.(sectionId, entry.isIntersecting),
+      { threshold: 0.1 }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [sectionId, onVisibilityChange])
+
+  // Height measurement polling
   useEffect(() => {
     const iframe = ref.current
     if (!iframe) return
@@ -1334,7 +1627,6 @@ function InsertedSection({ html }: { html: string }) {
       raf = requestAnimationFrame(measure)
     }
 
-    // Start polling after a short delay for content to render
     const timer = setTimeout(() => { raf = requestAnimationFrame(measure) }, 100)
 
     return () => {
@@ -1343,8 +1635,32 @@ function InsertedSection({ html }: { html: string }) {
     }
   }, [])
 
+  // Send schema value updates to iframe via postMessage — only for active section
+  useEffect(() => {
+    if (!isActive) return
+    const iframe = ref.current
+    if (!iframe?.contentWindow || !schema || !schemaValues) return
+    const properties = buildSchemaUpdateMessage(schema, schemaValues)
+    if (Object.keys(properties).length > 0) {
+      iframe.contentWindow.postMessage({ type: 'schema-update', properties }, '*')
+    }
+  }, [isActive, schema, schemaValues])
+
+  // Container style transforms — only for active section
+  const wrapperStyle: React.CSSProperties = {
+    width: '100%',
+    position: 'relative',
+  }
+  if (isActive && containerStyles) {
+    wrapperStyle.padding = `${containerStyles.paddingBlock}px ${containerStyles.paddingInline}px`
+    wrapperStyle.opacity = containerStyles.opacity / 100
+    const transform = buildContainerTransform(containerStyles)
+    if (transform !== 'none') wrapperStyle.transform = transform
+    wrapperStyle.transformOrigin = anchorToTransformOrigin(containerStyles.anchor)
+  }
+
   return (
-    <div style={{ width: '100%', position: 'relative' }}>
+    <div ref={(el) => { observerRef.current = el; wrapperRef?.(el) }} style={wrapperStyle}>
       <iframe
         ref={ref}
         srcDoc={wrapSrcdoc(html)}
@@ -1388,3 +1704,4 @@ function ComponentPlaceholder() {
     </div>
   )
 }
+// CACHE_BUST 1774664742

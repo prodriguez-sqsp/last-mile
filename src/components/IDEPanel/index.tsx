@@ -5,6 +5,10 @@ import type { ComponentFile } from 'site-builder-foundation'
 import { AnimatedSearchIcon, getRosettaTheme, rosettaLight, rosettaDark, hex, usePanelDrag, Tooltip, useTooltip } from 'site-builder-foundation'
 import AddressBarDropdown from '../AddressBarDropdown'
 import ToolboxDrawer from '../ToolboxDrawer'
+import type { TabbedComponentSchema, ContainerStyles } from '../../types/schema-extensions'
+import { DEFAULT_CONTAINER_STYLES } from '../../types/schema-extensions'
+import ContentPanel from '../ContentPanel'
+import DesignPanel from '../DesignPanel'
 
 /**
  * IDE Panel — unified floating/docked code editor panel.
@@ -32,7 +36,8 @@ const ICON = {
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
-const PANEL_W = 575
+const PANEL_W_CODE = 575
+const PANEL_W_SCHEMA = 320
 const PANEL_FLOATING_H = 500
 const PANEL_MARGIN = 11
 const HANDLE_AREA_H = 17 // height of the revealed drag-handle area (center hover)
@@ -41,6 +46,9 @@ const HANDLE_AREA_SNAP_H = 28 // height when snap hint is active (corner hover)
 // ── Types ────────────────────────────────────────────────────────────────────
 
 type PanelState = 'floating' | 'snapped-left' | 'snapped-right'
+
+type ActiveView = 'schema' | 'code'
+type ActiveTab = 'content' | 'design'
 
 interface IDEPanelProps {
   code: string
@@ -60,6 +68,14 @@ interface IDEPanelProps {
   onPanelStateChange?: (state: PanelState) => void
   onAddFile?: (name: string) => void
   onReload?: () => void
+  schema?: TabbedComponentSchema | null
+  schemaValues?: Record<string, unknown>
+  onSchemaChange?: (key: string, value: unknown) => void
+  containerStyles?: ContainerStyles
+  onContainerStyleChange?: (partial: Partial<ContainerStyles>) => void
+  componentTitle?: string
+  defaultView?: ActiveView
+  themePalette?: string[]
 }
 
 // ── Position helpers ─────────────────────────────────────────────────────────
@@ -70,6 +86,7 @@ function getFloatingPosition(
   cw: number,
   ch: number,
   blockRect?: { left: number; top: number; height: number } | null,
+  panelW = PANEL_W_CODE,
 ): { x: number; y: number } {
   // Vertical: center modal on the block, clamped to container
   const y = blockRect
@@ -81,14 +98,13 @@ function getFloatingPosition(
 
   if (!blockRect) {
     // Fallback when no block rect available
-    const x = cw - cw * 0.09 - 588 - PANEL_W
+    const x = cw - cw * 0.09 - 588 - panelW
     return { x: Math.max(0, x), y }
   }
 
   // Horizontal: try to place modal MODAL_GAP px to the left of the block
-  const idealX = blockRect.left - MODAL_GAP - PANEL_W
+  const idealX = blockRect.left - MODAL_GAP - panelW
   const leftEdgeSpace = idealX             // space between viewport left edge and modal left edge
-  const rightEdgeSpace = blockRect.left - (idealX + PANEL_W) // should equal MODAL_GAP
 
   if (leftEdgeSpace >= MODAL_GAP) {
     // Enough room: 22px from viewport edge and 22px from block
@@ -97,17 +113,17 @@ function getFloatingPosition(
 
   // Not enough room for 22px on both sides — center in available space
   const availableSpace = blockRect.left
-  if (availableSpace < PANEL_W) {
+  if (availableSpace < panelW) {
     // Modal wider than available space — pin 11px from left edge, will overlap block
     return { x: PANEL_MARGIN, y }
   }
-  const x = (availableSpace - PANEL_W) / 2
+  const x = (availableSpace - panelW) / 2
   return { x: Math.max(0, x), y }
 }
 
-function getSnappedPosition(side: 'left' | 'right', cw: number): { x: number; y: number } {
+function getSnappedPosition(side: 'left' | 'right', cw: number, panelW = PANEL_W_CODE): { x: number; y: number } {
   return {
-    x: side === 'left' ? PANEL_MARGIN : cw - PANEL_W - PANEL_MARGIN,
+    x: side === 'left' ? PANEL_MARGIN : cw - panelW - PANEL_MARGIN,
     y: PANEL_MARGIN + HANDLE_AREA_SNAP_H,
   }
 }
@@ -132,6 +148,14 @@ export default function IDEPanel({
   onPanelStateChange,
   onAddFile,
   onReload,
+  schema = null,
+  schemaValues = {},
+  onSchemaChange,
+  containerStyles,
+  onContainerStyleChange,
+  componentTitle = 'Code Canvas',
+  defaultView = 'schema',
+  themePalette = [],
 }: IDEPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const [panelState, setPanelState] = useState<PanelState>('floating')
@@ -142,6 +166,9 @@ export default function IDEPanel({
   const [toolboxOpen, setToolboxOpen] = useState(false)
   const [isToolboxExiting, setIsToolboxExiting] = useState(false)
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 })
+  const [activeView, setActiveView] = useState<ActiveView>(defaultView)
+  const [activeTab, setActiveTab] = useState<ActiveTab>('content')
+  const panelW = activeView === 'code' ? PANEL_W_CODE : PANEL_W_SCHEMA
 
   const handleAddressBarClick = useCallback(() => {
     if (dropdownOpen) {
@@ -221,7 +248,7 @@ export default function IDEPanel({
     const el = containerRef.current
     if (el) {
       const rect = el.getBoundingClientRect()
-      return getFloatingPosition(rect.width, rect.height, getBlockRect())
+      return getFloatingPosition(rect.width, rect.height, getBlockRect(), panelW)
     }
     return { x: 0, y: 0 }
   })()
@@ -232,10 +259,10 @@ export default function IDEPanel({
   useEffect(() => {
     if (containerSize.w > 0 && containerSize.h > 0 && !hasInitialized.current) {
       hasInitialized.current = true
-      const pos = getFloatingPosition(containerSize.w, containerSize.h, getBlockRect())
+      const pos = getFloatingPosition(containerSize.w, containerSize.h, getBlockRect(), panelW)
       basePosition.current = pos
     }
-  }, [containerSize.w, containerSize.h, getBlockRect])
+  }, [containerSize.w, containerSize.h, getBlockRect, panelW])
 
   // Enter animation timeout
   useEffect(() => {
@@ -285,7 +312,7 @@ export default function IDEPanel({
     targetPos = position
   } else if (isSnapped) {
     const side = panelState === 'snapped-left' ? 'left' : 'right'
-    targetPos = getSnappedPosition(side, containerSize.w)
+    targetPos = getSnappedPosition(side, containerSize.w, panelW)
   } else {
     targetPos = basePosition.current
   }
@@ -366,8 +393,9 @@ export default function IDEPanel({
         position: 'absolute',
         top: 0,
         left: 0,
-        width: PANEL_W,
+        width: panelW,
         zIndex: 10,
+        transition: isDragging ? undefined : 'width 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
         transform: `translate3d(${targetPos.x}px, ${targetPos.y}px, 0)`,
         willChange: isDragging ? 'transform' : undefined,
       }}
@@ -419,12 +447,10 @@ export default function IDEPanel({
             dragRegionProps={dragRegionProps}
           />
 
-          {/* ── Header — entering anywhere triggers drag indicator ── */}
+          {/* ── Header — switches between schema tabs and code address bar ── */}
           <div
             onMouseEnter={hoverZoneProps.onMouseEnter}
             onMouseLeave={(e) => {
-              // Only reset pill position when mouse leaves downward (to code area),
-              // not upward (to handle area — that would flicker)
               const rect = e.currentTarget.getBoundingClientRect()
               if (e.clientY > rect.bottom - 2) {
                 hoverZoneProps.onMouseLeave()
@@ -436,103 +462,153 @@ export default function IDEPanel({
               flexShrink: 0,
               zIndex: 6,
               background: 'var(--rosetta-bg-base)',
+              display: 'flex',
+              alignItems: 'center',
             }}
           >
-            {/* Component history — left of address bar */}
-            <div style={{ position: 'absolute', top: 10, left: 11 }}>
-              <HeaderBtn onClick={spawnConfetti} title="Component history">
-                <img src={ICON.clockHistory} alt="" style={{ width: 18, height: 18 }} />
-              </HeaderBtn>
-            </div>
+            {activeView === 'schema' ? (
+              /* Schema view: Content | Design tabs + code toggle */
+              <>
+                <div style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 11px' }}>
+                  <SchemaTabBar activeTab={activeTab} onTabChange={setActiveTab} />
+                </div>
+                <div style={{ padding: '0 11px 0 0', flexShrink: 0 }}>
+                  <HeaderBtn
+                    onClick={() => setActiveView('code')}
+                    title="Show code"
+                    active={false}
+                  >
+                    <CodeToggleIcon />
+                  </HeaderBtn>
+                </div>
+              </>
+            ) : (
+              /* Code view: history + address bar + code toggle (active) */
+              <>
+                <div style={{ padding: '0 0 0 11px', flexShrink: 0 }}>
+                  <HeaderBtn onClick={spawnConfetti} title="Component history">
+                    <img src={ICON.clockHistory} alt="" style={{ width: 18, height: 18 }} />
+                  </HeaderBtn>
+                </div>
 
-            {/* Address bar */}
-            <div style={{
-              position: 'absolute',
-              left: 11 + 36 + 11,
-              top: 10,
-              right: 11 + 36 + 11,
-              pointerEvents: dropdownOpen ? 'none' : 'auto',
-            }}>
-              <div
-                onClick={handleAddressBarClick}
-                onMouseEnter={() => setAddressBarHovered(true)}
-                onMouseLeave={() => setAddressBarHovered(false)}
-                style={{
-                height: 36,
-                border: `1px solid ${(dropdownOpen && !isDropdownExiting) ? 'transparent' : 'var(--rosetta-border-default)'}`,
-                borderRadius: 6,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '0 11px',
-                background: (dropdownOpen && !isDropdownExiting)
-                  ? 'transparent'
-                  : addressBarHovered
-                    ? 'var(--rosetta-bg-inset)'
-                    : 'var(--rosetta-bg-base)',
-                cursor: 'pointer',
-                transition: 'background 0.6s ease, border-color 0.6s ease',
-              }}>
-                {/* Invisible spacer where animated icon lives above */}
-                <div style={{ width: 22, height: 22, flexShrink: 0 }} />
-                {/* Text + chevron — hidden when dropdown is open */}
                 <div style={{
                   flex: 1,
-                  textAlign: 'center',
-                  fontSize: 14,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                  color: addressBarHovered ? 'var(--rosetta-fg-default)' : 'var(--rosetta-fg-muted)',
-                  padding: '0 4px',
-                  opacity: (dropdownOpen && !isDropdownExiting) ? 0 : 1,
-                  transition: 'color 0.15s ease, opacity 0.08s ease',
+                  padding: '0 11px',
+                  pointerEvents: dropdownOpen ? 'none' : 'auto',
                 }}>
-                  <span style={{ fontWeight: 400 }}>{componentName} </span>
-                  <span style={{ fontWeight: 400 }}>/ {fileName}</span>
+                  <div
+                    onClick={handleAddressBarClick}
+                    onMouseEnter={() => setAddressBarHovered(true)}
+                    onMouseLeave={() => setAddressBarHovered(false)}
+                    style={{
+                    height: 36,
+                    border: `1px solid ${(dropdownOpen && !isDropdownExiting) ? 'transparent' : 'var(--rosetta-border-default)'}`,
+                    borderRadius: 6,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '0 11px',
+                    background: (dropdownOpen && !isDropdownExiting)
+                      ? 'transparent'
+                      : addressBarHovered
+                        ? 'var(--rosetta-bg-inset)'
+                        : 'var(--rosetta-bg-base)',
+                    cursor: 'pointer',
+                    transition: 'background 0.6s ease, border-color 0.6s ease',
+                  }}>
+                    <div style={{ width: 22, height: 22, flexShrink: 0 }} />
+                    <div style={{
+                      flex: 1,
+                      textAlign: 'center',
+                      fontSize: 14,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      color: addressBarHovered ? 'var(--rosetta-fg-default)' : 'var(--rosetta-fg-muted)',
+                      padding: '0 4px',
+                      opacity: (dropdownOpen && !isDropdownExiting) ? 0 : 1,
+                      transition: 'color 0.15s ease, opacity 0.08s ease',
+                    }}>
+                      <span style={{ fontWeight: 400 }}>{componentName} </span>
+                      <span style={{ fontWeight: 400 }}>/ {fileName}</span>
+                    </div>
+                    <div style={{
+                      width: 22,
+                      height: 22,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      opacity: (dropdownOpen && !isDropdownExiting) ? 0 : 1,
+                      transition: 'opacity 0.08s ease',
+                    }}>
+                      <img src={ICON.chevronDown} alt="" style={{ width: 10, height: 7.5 }} />
+                    </div>
+                  </div>
                 </div>
-                <div style={{
-                  width: 22,
-                  height: 22,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                  opacity: (dropdownOpen && !isDropdownExiting) ? 0 : 1,
-                  transition: 'opacity 0.08s ease',
-                }}>
-                  <img src={ICON.chevronDown} alt="" style={{ width: 10, height: 7.5 }} />
-                </div>
-              </div>
-            </div>
 
-            {/* Plus/Add button */}
-            <div style={{ position: 'absolute', top: 10, right: 11 }}>
-              <HeaderBtn onClick={handleToolboxToggle} title="Add file">
-                <img src={ICON.plus} alt="" style={{ width: 16, height: 16 }} />
-              </HeaderBtn>
-            </div>
+                <div style={{ padding: '0 11px 0 0', flexShrink: 0 }}>
+                  <HeaderBtn
+                    onClick={() => setActiveView('schema')}
+                    title="Show controls"
+                    active={true}
+                  >
+                    <CodeToggleIcon />
+                  </HeaderBtn>
+                </div>
+              </>
+            )}
           </div>
 
-          {/* ── Code content area (inset pane with floating action pill) ── */}
-          <div style={{
-            flex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            minHeight: 0,
-            background: 'var(--rosetta-bg-base)',
-            padding: '0 6px 6px',
-          }}>
-            <FloatingActionPill
-              code={code}
-              onCodeChange={onCodeChange}
-              activeLanguage={activeLanguage}
-              darkMode={darkMode}
-              onToggleDarkMode={onToggleDarkMode}
-              onReload={onReload}
-              borderRadius={Math.max(borderRadius - 6, 4)}
-            />
-          </div>
+          {/* ── Content area — conditionally shows schema panels or code editor ── */}
+          {activeView === 'code' ? (
+            <div style={{
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              minHeight: 0,
+              background: 'var(--rosetta-bg-base)',
+              padding: '0 6px 6px',
+            }}>
+              <FloatingActionPill
+                code={code}
+                onCodeChange={onCodeChange}
+                activeLanguage={activeLanguage}
+                darkMode={darkMode}
+                onToggleDarkMode={onToggleDarkMode}
+                onReload={onReload}
+                borderRadius={Math.max(borderRadius - 6, 4)}
+              />
+            </div>
+          ) : (
+            <div style={{
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              minHeight: 0,
+              background: 'var(--rosetta-bg-base)',
+              overflow: 'auto',
+            }}>
+              {activeTab === 'content' ? (
+                <ContentPanel
+                  schema={schema}
+                  values={schemaValues}
+                  onChange={(key, val) => onSchemaChange?.(key, val)}
+                  componentTitle={componentTitle}
+                  themePalette={themePalette}
+                />
+              ) : (
+                <DesignPanel
+                  schema={schema}
+                  values={schemaValues}
+                  onChange={(key, val) => onSchemaChange?.(key, val)}
+                  containerStyles={containerStyles ?? DEFAULT_CONTAINER_STYLES}
+                  onContainerStyleChange={(partial) => onContainerStyleChange?.(partial)}
+                  themePalette={themePalette}
+                />
+              )}
+            </div>
+          )}
 
         </div>
 
@@ -992,10 +1068,12 @@ function HeaderBtn({
   children,
   onClick,
   title,
+  active = false,
 }: {
   children: React.ReactNode
   onClick?: (e: React.MouseEvent) => void
   title?: string
+  active?: boolean
 }) {
   const { ref, hovered, showTooltip, onMouseEnter, onMouseLeave } = useTooltip()
 
@@ -1009,8 +1087,8 @@ function HeaderBtn({
         position: 'relative',
         width: 36,
         height: 36,
-        background: 'transparent',
-        border: 'none',
+        background: active ? 'var(--rosetta-bg-inset)' : 'transparent',
+        border: active ? '1px solid var(--rosetta-border-default)' : 'none',
         borderRadius: 6,
         cursor: onClick ? 'pointer' : 'default',
         display: 'flex',
@@ -1018,9 +1096,10 @@ function HeaderBtn({
         justifyContent: 'center',
         flexShrink: 0,
         color: 'var(--rosetta-fg-default)',
+        transition: 'background 0.15s ease, border-color 0.15s ease',
       }}
     >
-      {hovered && (
+      {(hovered && !active) && (
         <div style={{
           position: 'absolute',
           inset: 0,
@@ -1033,6 +1112,64 @@ function HeaderBtn({
       </div>
       {title && <Tooltip text={title} anchorRef={ref} visible={showTooltip} />}
     </button>
+  )
+}
+
+// ── Code toggle icon — official Rosetta "Code" glyph ────────────────────────
+
+function CodeToggleIcon() {
+  return (
+    <img src="/assets/code-icon.svg" alt="" style={{ width: 18, height: 14, display: 'block' }} />
+  )
+}
+
+// ── Schema tab bar (Content | Design) ───────────────────────────────────────
+
+function SchemaTabBar({
+  activeTab,
+  onTabChange,
+}: {
+  activeTab: ActiveTab
+  onTabChange: (tab: ActiveTab) => void
+}) {
+  const tabs: { id: ActiveTab; label: string }[] = [
+    { id: 'content', label: 'Content' },
+    { id: 'design', label: 'Design' },
+  ]
+
+  return (
+    <div style={{
+      height: 40,
+      display: 'flex',
+      alignItems: 'center',
+      gap: 4,
+      padding: '0 20px',
+      borderBottom: '1px solid var(--rosetta-border-default)',
+      background: 'var(--rosetta-bg-base)',
+      flexShrink: 0,
+    }}>
+      {tabs.map(({ id, label }) => (
+        <button
+          key={id}
+          onClick={() => onTabChange(id)}
+          style={{
+            height: 40,
+            padding: '0 12px',
+            border: 'none',
+            borderBottom: activeTab === id ? '2px solid #1a1a1a' : '2px solid transparent',
+            background: 'transparent',
+            fontSize: 14,
+            fontWeight: activeTab === id ? 600 : 400,
+            color: activeTab === id ? '#1a1a1a' : '#999',
+            cursor: 'pointer',
+            outline: 'none',
+            transition: 'color 0.15s ease, border-color 0.15s ease',
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   )
 }
 

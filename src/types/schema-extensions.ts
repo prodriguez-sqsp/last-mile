@@ -1,0 +1,96 @@
+import type { SchemaField } from 'site-builder-foundation'
+
+/**
+ * Extended schema field with tab assignment and CSS custom property binding.
+ *
+ * `tab` determines which panel a control appears in:
+ * - 'content' (default): Content tab — text, images, sizes, content-oriented props
+ * - 'design': Design tab — colors, gradients, style-oriented props
+ *
+ * `cssProperty` binds this field to a unique CSS custom property in the iframe.
+ * When the user changes the value, we send a postMessage to the iframe to update
+ * only that property — no full re-render, no find-and-replace.
+ * Example: '--schema-hero-bg' → the iframe HTML uses var(--schema-hero-bg)
+ */
+export type TabbedSchemaField = SchemaField & {
+  tab?: 'content' | 'design'
+  cssProperty?: string
+}
+
+export type TabbedComponentSchema = Record<string, TabbedSchemaField>
+
+/**
+ * Evergreen container styles applied to ALL code blocks.
+ * These are not part of the component schema — they control
+ * the wrapper element's layout and transforms.
+ */
+export interface ContainerStyles {
+  paddingBlock: number
+  paddingInline: number
+  opacity: number
+  rotate: number
+  scale: number
+  skewX: number
+  skewY: number
+  offsetX: number
+  offsetY: number
+  anchor: AnchorPosition
+  transformMode: '2d' | '3d'
+}
+
+export type AnchorPosition =
+  | 'top-left' | 'top-center' | 'top-right'
+  | 'center-left' | 'center' | 'center-right'
+  | 'bottom-left' | 'bottom-center' | 'bottom-right'
+
+export const DEFAULT_CONTAINER_STYLES: ContainerStyles = {
+  paddingBlock: 0,
+  paddingInline: 0,
+  opacity: 100,
+  rotate: 0,
+  scale: 100,
+  skewX: 0,
+  skewY: 0,
+  offsetX: 0,
+  offsetY: 0,
+  anchor: 'center',
+  transformMode: '2d',
+}
+
+/**
+ * Maps an AnchorPosition to a CSS transform-origin value.
+ */
+export function anchorToTransformOrigin(anchor: AnchorPosition): string {
+  const map: Record<AnchorPosition, string> = {
+    'top-left': 'top left',
+    'top-center': 'top center',
+    'top-right': 'top right',
+    'center-left': 'center left',
+    'center': 'center',
+    'center-right': 'center right',
+    'bottom-left': 'bottom left',
+    'bottom-center': 'bottom center',
+    'bottom-right': 'bottom right',
+  }
+  return map[anchor]
+}
+
+/**
+ * Builds CSS transform string from container styles.
+ */
+export function buildContainerTransform(styles: ContainerStyles): string {
+  const parts: string[] = []
+  if (styles.offsetX !== 0 || styles.offsetY !== 0) {
+    parts.push(`translate(${styles.offsetX}px, ${styles.offsetY}px)`)
+  }
+  if (styles.rotate !== 0) {
+    parts.push(`rotate(${styles.rotate}deg)`)
+  }
+  if (styles.scale !== 100) {
+    parts.push(`scale(${styles.scale / 100})`)
+  }
+  if (styles.skewX !== 0 || styles.skewY !== 0) {
+    parts.push(`skew(${styles.skewX}deg, ${styles.skewY}deg)`)
+  }
+  return parts.length ? parts.join(' ') : 'none'
+}

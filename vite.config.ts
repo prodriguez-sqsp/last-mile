@@ -7,6 +7,9 @@ export default defineConfig({
   server: {
     host: 'localhost',
   },
+  optimizeDeps: {
+    exclude: ['site-builder-foundation'],
+  },
   resolve: {
     alias: {
       'node:fs': path.resolve(__dirname, 'src/stubs/node-fs.js'),
