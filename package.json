@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "clean": "rm -rf node_modules package-lock.json",
+    "reinstall": "npm run clean && npm install --no-audit --no-fund",
+    "dev:reset": "npm run reinstall && npm run dev"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.6.0",

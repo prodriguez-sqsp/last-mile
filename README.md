@@ -44,9 +44,61 @@ src/
 ## Setup
 
 ```bash
+nvm use          # optional — uses .nvmrc (Node 20)
 npm install
 npm run dev
 ```
+
+Open `http://localhost:5173/`.
+
+### Project-level .npmrc
+
+This repo includes a `.npmrc` that pins the registry to `https://registry.npmjs.org/`. This overrides any global `~/.npmrc` (e.g. a corporate artifactory) so installs work without VPN or private registry auth.
+
+### Vendor packages (required)
+
+This project depends on two local packages committed in `vendor/`. Deleting or failing to include these directories will break the project — there is no fallback.
+
+| Directory | Package name | Purpose |
+|-----------|-------------|---------|
+| `vendor/site-builder-foundation-pkg/` | `site-builder-foundation` | UI components, theme system, block icons |
+| `vendor/turley-pkg/` | `turley` | LLM context builder and system prompt generation |
+
+They are referenced as `"file:./vendor/..."` in `package.json` and installed via symlink by `npm install`. Do not delete `vendor/`, do not add it to `.gitignore`.
+
+### Recovery
+
+If `npm install` hangs, fails, or the dev server won't start:
+
+```bash
+npm run dev:reset     # nuclear option: wipes node_modules, reinstalls, starts dev
+```
+
+Or step by step:
+
+```bash
+npm run clean         # rm -rf node_modules package-lock.json
+npm install           # fresh install
+npm run dev
+```
+
+### Health check: isolating Vite vs app issues
+
+If the dev server starts but the page is blank or spinning, temporarily replace `src/main.tsx` to test whether Vite itself is working:
+
+```tsx
+// Minimal main.tsx — paste this to isolate Vite from app code
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <div style={{ padding: 40, fontFamily: 'sans-serif' }}>
+    <h1>Vite is working</h1>
+  </div>
+)
+```
+
+If this renders, Vite is fine and the issue is in your app code or imports. Restore the original `main.tsx` when done.
 
 ## Design Reference
 

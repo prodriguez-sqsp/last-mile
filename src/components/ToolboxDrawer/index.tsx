@@ -95,6 +95,7 @@ export default function ToolboxDrawer({
     <div
       ref={drawerRef}
       role="menu"
+      onMouseDown={(e) => e.stopPropagation()}
       style={{
         position: 'absolute',
         top: 50,

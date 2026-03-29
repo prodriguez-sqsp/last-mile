@@ -435,6 +435,7 @@ export default function App() {
   const [isAddSectionMenuExiting, setIsAddSectionMenuExiting] = useState(false)
   const plusIconRef = useRef<SVGElement | null>(null)
   const plusBtnRef = useRef<HTMLElement | null>(null)
+  const grayFillRef = useRef<HTMLElement | null>(null)
 
   const handleAddSectionMenuClose = useCallback(() => {
     setIsAddSectionMenuExiting(true)
@@ -445,6 +446,9 @@ export default function App() {
       plusBtnRef.current.style.opacity = ''
       plusBtnRef.current.style.transform = ''
     }
+    if (grayFillRef.current) {
+      grayFillRef.current.style.opacity = ''
+    }
     setTimeout(() => {
       setAddSectionMenu(null)
       setIsAddSectionMenuExiting(false)
@@ -454,6 +458,7 @@ export default function App() {
         plusIconRef.current = null
       }
       plusBtnRef.current = null
+      grayFillRef.current = null
     }, 120)
   }, [])
 
@@ -475,6 +480,12 @@ export default function App() {
     plusBtnRef.current = btn as HTMLElement
     ;(btn as HTMLElement).style.opacity = '1'
     ;(btn as HTMLElement).style.transform = 'scale(1.048)'
+    // Force the gray fill overlay to stay visible while menu is open
+    const grayFill = btn.firstElementChild as HTMLElement | null
+    if (grayFill) {
+      grayFillRef.current = grayFill
+      grayFill.style.opacity = '1'
+    }
     // Find the plus icon SVG and rotate it to an X
     const svg = btn.querySelector('svg') as SVGElement | null
     if (svg) {
@@ -1273,7 +1284,7 @@ function SiteCanvas({
           const menuLeft = wr && addSectionMenuAnchorX != null ? addSectionMenuAnchorX - wr.left : '50%'
           const menuTop = wr && addSectionMenuAnchorY != null ? addSectionMenuAnchorY - wr.top : 0
           return (
-            <div style={{ position: 'absolute', left: menuLeft, top: menuTop, transform: 'translateX(-50%) translateY(-100%)', zIndex: 99998 }}>
+            <div style={{ position: 'absolute', left: menuLeft, top: menuTop, transform: 'translateX(-50%) translateY(calc(-100% + 3px))', zIndex: 99998 }}>
               <ToolboxDrawer
                 isExiting={isAddSectionMenuExiting}
                 label="Add to prompt"
@@ -1621,7 +1632,7 @@ function SiteCanvas({
           const menuLeft = wr && addSectionMenuAnchorX != null ? addSectionMenuAnchorX - wr.left : '50%'
           const menuTop = wr && addSectionMenuAnchorY != null ? addSectionMenuAnchorY - wr.top : 0
           return (
-            <div style={{ position: 'absolute', left: menuLeft, top: menuTop, transform: 'translateX(-50%) translateY(-100%)', zIndex: 99998 }}>
+            <div style={{ position: 'absolute', left: menuLeft, top: menuTop, transform: 'translateX(-50%) translateY(calc(-100% + 3px))', zIndex: 99998 }}>
               <ToolboxDrawer
                 isExiting={isAddSectionMenuExiting}
                 label="Add to prompt"
