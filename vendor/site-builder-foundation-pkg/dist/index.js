@@ -2630,7 +2630,7 @@ function Ls() {
     borderRight: "1px solid rgba(255, 0, 0, 0.15)"
   } }, t)) });
 }
-const Lt = 2, mt = 0.15, ge = 575, Xe = 11, or = 0.07;
+const Lt = 2, mt = 0.15, Xe = 11, or = 0.12;
 function As({
   panelRef: e,
   containerSize: t,
@@ -2638,8 +2638,10 @@ function As({
   basePosition: o,
   onSnap: i,
   onUnsnap: a,
-  enabled: l = !0
+  enabled: l = !0,
+  panelWidth: b = 575
 }) {
+  const ge = b;
   const [c, s] = v(!1), [d, u] = v(!1), [p, m] = v({ x: 0, y: 0 }), [f, h] = v(null), [_, E] = v(!1), [T, F] = v(0), y = w(null), N = w({ x: 0, y: 0 }), I = w(!1), R = w(!1), D = w(!1), $ = w(i);
   $.current = i;
   const q = w(a);
@@ -2707,7 +2709,7 @@ function As({
     F(xe);
     const se = L.current;
     Z < me && se !== "snapped-left" ? h("left") : Z > ge - me && se !== "snapped-right" ? h("right") : h(null);
-  }, [l, c, e]);
+  }, [l, c, e, ge]);
   return A(() => {
     c || m(o.current);
   }, [o.current.x, o.current.y, c]), A(() => () => {

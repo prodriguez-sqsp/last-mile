@@ -99,7 +99,7 @@ export default function ToolboxDrawer({
       style={{
         position: 'absolute',
         top: 50,
-        right: 47,
+        left: 11,
         zIndex: 100,
         whiteSpace: 'nowrap',
         background: '#FFFFFF',
@@ -111,7 +111,7 @@ export default function ToolboxDrawer({
         transform: isExiting
           ? `scale(0.97) translateY(${origin === 'bottom' ? '6px' : '-4px'})`
           : 'scale(1) translateY(0)',
-        transformOrigin: origin === 'bottom' ? 'bottom center' : 'top right',
+        transformOrigin: origin === 'bottom' ? 'bottom center' : 'top left',
         transition: 'opacity 0.12s ease, transform 0.12s ease',
         animation: isExiting ? undefined : `toolbox-drawer-in-${origin} 0.15s ease`,
         ...styleProp,
@@ -132,19 +132,21 @@ export default function ToolboxDrawer({
 
       {/* Menu items */}
       {menuItems.map((item, idx) => (
-        <ToolboxItem
-          key={item.label}
-          label={item.label}
-          icon={item.icon}
-          isFocused={focusIndex === idx}
-          hasBorderBottom={item.border}
-          onMouseEnter={() => setFocusIndex(idx)}
-          onMouseLeave={() => setFocusIndex(-1)}
-          onClick={() => {
-            item.action()
-            onClose()
-          }}
-        />
+        <React.Fragment key={item.label}>
+          <ToolboxItem
+            label={item.label}
+            icon={item.icon}
+            isFocused={focusIndex === idx}
+            hasBorderBottom={false}
+            onMouseEnter={() => setFocusIndex(idx)}
+            onMouseLeave={() => setFocusIndex(-1)}
+            onClick={() => {
+              item.action()
+              onClose()
+            }}
+          />
+          {item.border && <div style={{ height: 1, background: '#E7E7E7', margin: '3px 0' }} />}
+        </React.Fragment>
       ))}
 
       <style>{`
@@ -193,7 +195,6 @@ function ToolboxItem({
         background: isFocused ? '#F0F0F0' : 'transparent',
         borderRadius: 7,
         border: 'none',
-        borderBottom: hasBorderBottom ? '1px solid #E7E7E7' : 'none',
         color: '#0E0E0E',
         fontSize: 14,
         fontWeight: 400,

@@ -1,7 +1,11 @@
 import React from 'react'
 import type { TabbedComponentSchema, TabbedSchemaField, ContainerStyles, AnchorPosition } from '../../types/schema-extensions'
 import { FieldRow } from '../ContentPanel'
-import { RiAiGenerate2 } from 'react-icons/ri'
+const ComponentGlyph = ({ size = 14, color = '#999' }: { size?: number; color?: string }) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" fill="none">
+    <path d="M10 10.5V11.5L7.5 14H6.5L4 11.5V10.5L6.5 8H7.5L10 10.5ZM6 6.5V7.5L3.5 10H2.5L0 7.5V6.5L2.5 4H3.5L6 6.5ZM14 6.5V7.5L11.5 10H10.5L8 7.5V6.5L10.5 4H11.5L14 6.5ZM10 2.5V3.5L7.5 6H6.5L4 3.5V2.5L6.5 0H7.5L10 2.5Z" fill={color} />
+  </svg>
+)
 
 /**
  * Design Panel — schema-driven style controls + evergreen container styles.
@@ -50,8 +54,8 @@ export default function DesignPanel({
               alignItems: 'center',
               gap: 6,
             }}>
+              <ComponentGlyph size={12} color="#1a1a1a" />
               {componentTitle}
-              <RiAiGenerate2 size={16} color="#999" />
             </div>
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

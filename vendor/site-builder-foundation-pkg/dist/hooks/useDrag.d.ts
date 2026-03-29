@@ -13,6 +13,7 @@ interface UsePanelDragOptions {
     onSnap: (side: 'left' | 'right') => void;
     onUnsnap: () => void;
     enabled?: boolean;
+    panelWidth?: number;
 }
 interface UsePanelDragReturn {
     position: {

@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react'
 import Editor, { OnMount } from '@monaco-editor/react'
 import type { editor } from 'monaco-editor'
 import type { ComponentFile } from 'site-builder-foundation'
-import { AnimatedSearchIcon, getRosettaTheme, rosettaLight, rosettaDark, hex, usePanelDrag, Tooltip, useTooltip } from 'site-builder-foundation'
+import { AnimatedSearchIcon, getRosettaTheme, rosettaLight, rosettaDark, hex, usePanelDrag, Tooltip, useTooltip, PlusIcon } from 'site-builder-foundation'
 import AddressBarDropdown from '../AddressBarDropdown'
 import ToolboxDrawer from '../ToolboxDrawer'
 import type { TabbedComponentSchema, ContainerStyles } from '../../types/schema-extensions'
@@ -66,6 +66,7 @@ interface IDEPanelProps {
   onDismiss: () => void
   onCodeChange: (code: string) => void
   onPanelStateChange?: (state: PanelState) => void
+  onPanelWidthChange?: (width: number) => void
   onAddFile?: (name: string) => void
   onReload?: () => void
   schema?: TabbedComponentSchema | null
@@ -147,6 +148,7 @@ export default function IDEPanel({
   onDismiss,
   onCodeChange,
   onPanelStateChange,
+  onPanelWidthChange,
   onAddFile,
   onReload,
   schema = null,
@@ -171,6 +173,46 @@ export default function IDEPanel({
   const [activeView, setActiveView] = useState<ActiveView>(defaultView)
   const [activeTab, setActiveTab] = useState<ActiveTab>('content')
   const panelW = activeView === 'code' ? PANEL_W_CODE : PANEL_W_SCHEMA
+
+  // Switch view — Web Animations API guarantees transform+width are frame-synced.
+  const switchView = useCallback((view: ActiveView) => {
+    const oldW = activeView === 'code' ? PANEL_W_CODE : PANEL_W_SCHEMA
+    const newW = view === 'code' ? PANEL_W_CODE : PANEL_W_SCHEMA
+    const el = panelRef.current
+
+    if (el && oldW !== newW) {
+      let oldX: number, oldY: number, newX: number, newY: number
+
+      if (panelState === 'floating') {
+        oldX = basePosition.current.x
+        oldY = basePosition.current.y
+        newX = Math.max(0, oldX + (oldW - newW))
+        newY = oldY
+        basePosition.current = { x: newX, y: newY }
+      } else {
+        const side = panelState === 'snapped-left' ? 'left' : 'right'
+        const oldPos = getSnappedPosition(side, containerSize.w, oldW)
+        const newPos = getSnappedPosition(side, containerSize.w, newW)
+        oldX = oldPos.x; oldY = oldPos.y
+        newX = newPos.x; newY = newPos.y
+      }
+
+      // Kill CSS transitions so React's re-render doesn't fight the animation
+      el.style.transition = 'none'
+
+      // Single animation = both properties interpolated on the same frame
+      const anim = el.animate(
+        [
+          { width: `${oldW}px`, transform: `translate3d(${oldX}px, ${oldY}px, 0)` },
+          { width: `${newW}px`, transform: `translate3d(${newX}px, ${newY}px, 0)` },
+        ],
+        { duration: 350, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      )
+      anim.onfinish = () => { el.style.transition = '' }
+    }
+
+    setActiveView(view)
+  }, [activeView, panelState, containerSize.w])
 
   const handleAddressBarClick = useCallback(() => {
     if (dropdownOpen) {
@@ -277,6 +319,11 @@ export default function IDEPanel({
     onPanelStateChange?.(panelState)
   }, [panelState, onPanelStateChange])
 
+  // Notify parent of panel width changes
+  useEffect(() => {
+    onPanelWidthChange?.(panelW)
+  }, [panelW, onPanelWidthChange])
+
   const handleSnap = useCallback((side: 'left' | 'right') => {
     const newState: PanelState = side === 'left' ? 'snapped-left' : 'snapped-right'
     setPanelState(newState)
@@ -303,6 +350,7 @@ export default function IDEPanel({
     onSnap: handleSnap,
     onUnsnap: handleUnsnap,
     enabled: !isExiting && !dropdownOpen,
+    panelWidth: panelW,
   })
 
   // During unsnapping transition, keep snapped layout to prevent content jumps
@@ -397,7 +445,6 @@ export default function IDEPanel({
         left: 0,
         width: panelW,
         zIndex: 10,
-        transition: isDragging ? undefined : 'width 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
         transform: `translate3d(${targetPos.x}px, ${targetPos.y}px, 0)`,
         willChange: isDragging ? 'transform' : undefined,
       }}
@@ -447,6 +494,7 @@ export default function IDEPanel({
             topGrowth={topGrowth}
             hoverZoneProps={hoverZoneProps}
             dragRegionProps={dragRegionProps}
+            panelState={panelState}
           />
 
           {/* ── Header — switches between schema tabs and code address bar ── */}
@@ -476,7 +524,7 @@ export default function IDEPanel({
                 </div>
                 <div style={{ padding: '0 11px 0 0', flexShrink: 0 }}>
                   <HeaderBtn
-                    onClick={() => { setActiveView('code'); setDropdownOpen(false) }}
+                    onClick={() => { switchView('code'); setDropdownOpen(false) }}
                     title="Show code"
                     active={false}
                   >
@@ -488,13 +536,14 @@ export default function IDEPanel({
               /* Code view: history + address bar + code toggle (active) */
               <>
                 <div style={{ padding: '0 0 0 11px', flexShrink: 0 }}>
-                  <HeaderBtn onClick={spawnConfetti} title="Component history">
-                    <img src={ICON.clockHistory} alt="" style={{ width: 18, height: 18 }} />
+                  <HeaderBtn onClick={handleToolboxToggle} title={toolboxOpen ? undefined : 'Add'} active={toolboxOpen}>
+                    <PlusIcon style={{ width: 16, height: 16 }} />
                   </HeaderBtn>
                 </div>
 
                 <div style={{
                   flex: 1,
+                  minWidth: 0,
                   padding: '0 11px',
                   pointerEvents: !files || dropdownOpen ? 'none' : 'auto',
                 }}>
@@ -551,7 +600,7 @@ export default function IDEPanel({
 
                 <div style={{ padding: '0 11px 0 0', flexShrink: 0 }}>
                   <HeaderBtn
-                    onClick={() => { setActiveView('schema'); handleDropdownClose() }}
+                    onClick={() => { switchView('schema'); handleDropdownClose() }}
                     title="Show controls"
                     active={true}
                   >
@@ -672,6 +721,8 @@ export default function IDEPanel({
           </div>
         )}
       </div>
+
+      {/* No CSS width transitions needed — view-switch animation handled by Web Animations API */}
     </div>
   )
 }
@@ -687,6 +738,7 @@ function HandleArea({
   topGrowth,
   hoverZoneProps,
   dragRegionProps,
+  panelState,
 }: {
   isExpanded: boolean
   isDragging: boolean
@@ -696,7 +748,10 @@ function HandleArea({
   topGrowth: number
   hoverZoneProps: { onMouseEnter: () => void; onMouseLeave: () => void; onMouseMove: (e: React.MouseEvent) => void }
   dragRegionProps: { onMouseDown: (e: React.MouseEvent) => void }
+  panelState: PanelState
 }) {
+  const leftDisabled = panelState === 'snapped-left'
+  const rightDisabled = panelState === 'snapped-right'
   const showLeft = snapHint === 'left'
   const showRight = snapHint === 'right'
   const hasSnap = showLeft || showRight
@@ -776,7 +831,7 @@ function HandleArea({
 
           {/* Snap left indicator */}
           <button
-            onClick={(e) => { e.stopPropagation(); onSnapClick('left') }}
+            onClick={(e) => { e.stopPropagation(); if (!leftDisabled) onSnapClick('left') }}
             style={{
               zIndex: 1,
               height: '100%',
@@ -785,9 +840,9 @@ function HandleArea({
               padding: '0 0 0 11px',
               border: 'none',
               background: 'transparent',
-              cursor: 'pointer',
+              cursor: leftDisabled ? 'grab' : 'pointer',
               outline: 'none',
-              pointerEvents: isExpanded ? 'auto' : 'none',
+              pointerEvents: isExpanded && !leftDisabled ? 'auto' : 'none',
             }}
           >
             <div style={{ transform: 'scale(0.9)' }}>
@@ -809,7 +864,7 @@ function HandleArea({
               width: 54,
               height: 4,
               borderRadius: 10,
-              background: isDragging ? '#A0A0A0' : 'var(--rosetta-fg-disabled)',
+              background: isDragging ? '#A0A0A0' : isExpanded ? '#C0C0C0' : 'var(--rosetta-fg-disabled)',
               opacity: hasSnap ? 0 : isDragging ? 1 : 0.5,
               transform: hasSnap
                 ? `translateX(${showLeft ? '-480%' : '480%'}) scaleY(1.8) scaleX(0.4)`
@@ -824,7 +879,7 @@ function HandleArea({
 
           {/* Snap right indicator */}
           <button
-            onClick={(e) => { e.stopPropagation(); onSnapClick('right') }}
+            onClick={(e) => { e.stopPropagation(); if (!rightDisabled) onSnapClick('right') }}
             style={{
               zIndex: 1,
               height: '100%',
@@ -833,9 +888,9 @@ function HandleArea({
               padding: '0 11px 0 0',
               border: 'none',
               background: 'transparent',
-              cursor: 'pointer',
+              cursor: rightDisabled ? 'grab' : 'pointer',
               outline: 'none',
-              pointerEvents: isExpanded ? 'auto' : 'none',
+              pointerEvents: isExpanded && !rightDisabled ? 'auto' : 'none',
             }}
           >
             <div style={{ transform: 'scale(0.9)' }}>
@@ -981,8 +1036,25 @@ function LightCodeEditor({
       })
     }
 
+    // Lighter dark theme — lifts backgrounds for softer contrast
+    const rosettaDarkSoft: typeof rosettaDark = {
+      fg: {
+        ...rosettaDark.fg,
+        default: '#E8E8E8',
+        muted: '#8A8A8A',
+        disabled: '#5A5A5A',
+      },
+      bg: {
+        ...rosettaDark.bg,
+        base: '#1E1E1E',
+        default: '#2A2A2A',
+        inset: '#242424',
+        muted: '#3E3E3E',
+      },
+    }
+
     defineRosettaTheme('rosetta-light', 'vs', rosettaLight)
-    defineRosettaTheme('rosetta-dark', 'vs-dark', rosettaDark)
+    defineRosettaTheme('rosetta-dark', 'vs-dark', rosettaDarkSoft)
 
     // Apply the correct theme based on darkMode prop
     monaco.editor.setTheme(darkMode ? 'rosetta-dark' : 'rosetta-light')
@@ -1037,7 +1109,7 @@ function LightCodeEditor({
         flex: 1,
         display: 'flex',
         overflow: 'hidden',
-        background: darkMode ? '#0E0E0E' : hovered ? 'var(--rosetta-bg-inset)' : 'var(--rosetta-bg-base)',
+        background: darkMode ? '#1E1E1E' : hovered ? 'var(--rosetta-bg-inset)' : 'var(--rosetta-bg-base)',
         borderTop: borderTop ? '1px solid var(--rosetta-border-default)' : undefined,
         transition: darkMode ? 'none' : 'background 0.6s ease',
         position: 'relative',
@@ -1120,12 +1192,12 @@ function HeaderBtn({
         transition: 'background 0.2s ease, color 0.2s ease',
       }}
     >
-      {(hovered && !active) && (
+      {(hovered || active) && (
         <div style={{
           position: 'absolute',
           inset: 0,
           background: 'var(--rosetta-bg-default)',
-          borderRadius: 4,
+          borderRadius: 6,
         }} />
       )}
       <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

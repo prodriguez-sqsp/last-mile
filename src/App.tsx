@@ -79,7 +79,7 @@ function SquarespaceLogo({ fill = 'white' }: { fill?: string }) {
 
 // ── Starter code ─────────────────────────────────────────────────────────────
 
-const STARTER_CODE = `import React, { useRef, useCallback } from 'react'
+const STARTER_CODE = `import React from 'react'
 
 export const schema = {
   image: {
@@ -87,113 +87,32 @@ export const schema = {
     label: 'Image',
     defaultValue: '${ADRIENNE_PHOTO}'
   },
-  size: {
+  imageSize: {
     type: 'number',
-    label: 'Size',
+    label: 'Image Size',
     defaultValue: 300,
     min: 100,
     max: 600,
-    step: 10
-  },
-  cornerTop: {
-    type: 'color',
-    label: 'Corner Top',
-    defaultValue: 'hsl(var(--lightaccent-hsl))'
-  },
-  cornerBottom: {
-    type: 'color',
-    label: 'Corner Bottom',
-    defaultValue: 'hsl(var(--accent-hsl))'
-  },
-  overlay: {
-    type: 'color',
-    label: 'Overlay',
-    defaultValue: 'linear-gradient(135deg, hsla(var(--lightaccent-hsl), 0.4), hsla(var(--accent-hsl), 0.4))'
-  },
-  droplet: {
-    type: 'color',
-    label: 'Droplet',
-    defaultValue: 'radial-gradient(circle, transparent 25%, hsla(var(--lightaccent-hsl), 0.4), hsla(var(--accent-hsl), 0.4), transparent 60%)'
+    step: 10,
+    tab: 'design'
   }
 }
 
 export default function HeroImage({
   image = schema.image.defaultValue,
-  size = schema.size.defaultValue,
-  cornerTop = schema.cornerTop.defaultValue,
-  cornerBottom = schema.cornerBottom.defaultValue,
-  overlay = schema.overlay.defaultValue,
-  droplet = schema.droplet.defaultValue
+  imageSize = schema.imageSize.defaultValue
 }) {
-  const containerRef = useRef(null)
-  const isAnimatingRef = useRef(false)
-
-  const handleClick = useCallback(() => {
-    const container = containerRef.current
-    if (!container || isAnimatingRef.current) return
-    isAnimatingRef.current = true
-    container.classList.add('clicked')
-    const colors = [cornerTop, cornerBottom, '#fff']
-    for (let i = 0; i < 20; i++) {
-      const confetti = document.createElement('div')
-      confetti.className = 'pixel-confetti'
-      confetti.style.cssText = \`
-        position: absolute;
-        width: 8px;
-        height: 8px;
-        pointer-events: none;
-        z-index: 100;
-        background: \${colors[Math.floor(Math.random() * colors.length)]};
-        left: \${50 + (Math.random() - 0.5) * 20}%;
-        top: \${50 + (Math.random() - 0.5) * 20}%;
-      \`
-      const angle = Math.random() * Math.PI * 2
-      const velocity = 100 + Math.random() * 150
-      const vx = Math.cos(angle) * velocity
-      const vy = Math.sin(angle) * velocity
-      confetti.animate([
-        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-        { transform: \`translate(\${vx}px, \${vy}px) scale(0)\`, opacity: 0 }
-      ], {
-        duration: 800 + Math.random() * 400,
-        easing: 'cubic-bezier(0, 0.5, 0.5, 1)'
-      })
-      container.appendChild(confetti)
-      setTimeout(() => confetti.remove(), 1200)
-    }
-    setTimeout(() => {
-      container.classList.remove('clicked')
-      isAnimatingRef.current = false
-    }, 800)
-  }, [cornerTop, cornerBottom])
-
   return (
-    <div style={{ position: 'relative', width: size, height: size }}>
-      <div style={{
-        position: 'absolute', top: -8, right: -8,
-        width: '60%', height: '60%',
-        background: cornerTop,
-        borderRadius: '0 12px 0 0'
-      }} />
+    <div style={{ position: 'relative', width: imageSize, height: imageSize }}>
       <img
-        ref={containerRef}
         src={image}
         alt=""
-        onClick={handleClick}
         style={{
           width: '100%', height: '100%',
           objectFit: 'cover',
-          position: 'relative',
-          zIndex: 1,
           cursor: 'pointer'
         }}
       />
-      <div style={{
-        position: 'absolute', bottom: -8, left: -8,
-        width: '60%', height: '60%',
-        background: cornerBottom,
-        borderRadius: '0 0 0 12px'
-      }} />
     </div>
   )
 }
@@ -411,12 +330,14 @@ import HeroImage from './index'
 // ── App ───────────────────────────────────────────────────────────────────────
 
 export default function App() {
+  const dismissPanelRef = useRef<(() => void) | null>(null)
   const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [breakpoint, setBreakpoint] = useState<'desktop' | 'mobile'>('desktop')
   const [isBlockSelected, setIsBlockSelected] = useState(false)
   const [isPanelExiting, setIsPanelExiting] = useState(false)
   const [isAnnotationExiting, setIsAnnotationExiting] = useState(false)
   const [snappedSide, setSnappedSide] = useState<'left' | 'right' | null>(null)
+  const [editorPanelWidth, setEditorPanelWidth] = useState(575)
   const [blockPositions, setBlockPositions] = useState<Record<string, { left: number; top: number }>>({})
   const [darkMode, setDarkMode] = useState(false)
   const [heroReloadKey, setHeroReloadKey] = useState(0)
@@ -425,9 +346,11 @@ export default function App() {
   const themeState = useSiteThemes()
   const { ideas, isGenerating, error: ideaError, generate: generateIdeas, dismiss: dismissIdeas, activeDividerIndex } = useIdeaGeneration(apiKey)
   const [activePrompt, setActivePrompt] = useState('')
+  const [keepDividerOpen, setKeepDividerOpen] = useState<number | null>(null)
   const [containerStyles, updateContainerStyles] = useContainerStyles()
   const [isTransforming, setIsTransforming] = useState(false)
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null)
+  const [heroSchemaValues, setHeroSchemaValues] = useState<Record<string, unknown>>({})
   const transformAbortRef = useRef<AbortController | null>(null)
 
   // Add Section floating menu state
@@ -442,56 +365,33 @@ export default function App() {
     if (plusIconRef.current) {
       plusIconRef.current.style.transform = 'rotate(0deg)'
     }
-    if (plusBtnRef.current) {
-      plusBtnRef.current.style.opacity = ''
-      plusBtnRef.current.style.transform = ''
-    }
-    if (grayFillRef.current) {
-      grayFillRef.current.style.opacity = ''
-    }
+    // Clear active state
+    document.querySelectorAll('[data-menu-open]').forEach(el => el.removeAttribute('data-menu-open'))
     setTimeout(() => {
       setAddSectionMenu(null)
       setIsAddSectionMenuExiting(false)
-      if (plusIconRef.current) {
-        plusIconRef.current.style.transition = ''
-        plusIconRef.current.style.transform = ''
-        plusIconRef.current = null
-      }
-      plusBtnRef.current = null
-      grayFillRef.current = null
     }, 120)
   }, [])
 
   const handleAddSectionClick = useCallback((e: React.MouseEvent, dividerIndex: number) => {
-    // Toggle — if menu is already open for this divider, close it
-    if (addSectionMenu && addSectionMenu.dividerIndex === dividerIndex) {
-      handleAddSectionMenuClose()
-      return
-    }
-    // Anchor to the button's center, not the raw click position
-    const btn = (e.target as HTMLElement).closest('button') ?? (e.target as HTMLElement).closest('[role="button"]') ?? (e.target as HTMLElement)
-    const btnRect = btn.getBoundingClientRect()
-    setAddSectionMenu({
-      anchorX: btnRect.left + btnRect.width / 2,
-      anchorY: btnRect.top,
-      dividerIndex,
-    })
-    // Keep the button in its hover/selected state
-    plusBtnRef.current = btn as HTMLElement
-    ;(btn as HTMLElement).style.opacity = '1'
-    ;(btn as HTMLElement).style.transform = 'scale(1.048)'
-    // Force the gray fill overlay to stay visible while menu is open
-    const grayFill = btn.firstElementChild as HTMLElement | null
-    if (grayFill) {
-      grayFillRef.current = grayFill
-      grayFill.style.opacity = '1'
-    }
-    // Find the plus icon SVG and rotate it to an X
-    const svg = btn.querySelector('svg') as SVGElement | null
-    if (svg) {
-      plusIconRef.current = svg
-      svg.style.transition = 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)'
-      svg.style.transform = 'rotate(45deg)'
+    // Check if click is from the chat input's plus button (inside .chat-glow-wrap)
+    const isFromChatInput = (e.target as HTMLElement).closest('.chat-glow-wrap')
+    if (isFromChatInput) {
+      // Open "Add to Prompt" dropdown
+      if (addSectionMenu && addSectionMenu.dividerIndex === dividerIndex) {
+        handleAddSectionMenuClose()
+        return
+      }
+      const btn = (e.target as HTMLElement).closest('button') ?? (e.target as HTMLElement)
+      const btnRect = btn.getBoundingClientRect()
+      setAddSectionMenu({ anchorX: btnRect.left + btnRect.width / 2, anchorY: btnRect.top, dividerIndex })
+      // Mark the divider wrapper so CSS can style the active button
+      const wrapper = btn.closest('[data-divider]')
+      if (wrapper) (wrapper as HTMLElement).setAttribute('data-menu-open', 'true')
+    } else {
+      // "ADD SECTION" button — confetti + dismiss editor
+      spawnBlackConfetti(e)
+      dismissPanelRef.current?.()
     }
   }, [addSectionMenu, handleAddSectionMenuClose])
 
@@ -517,7 +417,9 @@ export default function App() {
 
   const handlePromptSubmit = useCallback((prompt: string, dividerIndex: number) => {
     setActivePrompt(prompt)
+    setKeepDividerOpen(null)
     generateIdeas(prompt, dividerIndex)
+    dismissPanelRef.current?.()
   }, [generateIdeas])
 
   const handleApiKeySave = useCallback((key: string) => {
@@ -552,8 +454,12 @@ export default function App() {
         e.preventDefault()
         setBlockPositions({})
       }
-      if (e.key === 'Escape' && activeDividerIndex !== null && !isCarouselExiting) {
-        setIsCarouselExiting(true)
+      if (e.key === 'Escape') {
+        if (keepDividerOpen !== null) {
+          setKeepDividerOpen(null)
+        } else if (activeDividerIndex !== null && !isCarouselExiting) {
+          setIsCarouselExiting(true)
+        }
       }
     }
     window.addEventListener('keydown', handleKey)
@@ -627,6 +533,19 @@ export default function App() {
       setActiveSectionId(null)
     }, 180)
   }, [isPanelOpen])
+  dismissPanelRef.current = handleDismissPanel
+
+  // Dismiss editor when its block/section scrolls below 10% visibility
+  useEffect(() => {
+    if (!isPanelOpen || !blockRef.current || activeSectionId) return
+    const el = blockRef.current
+    const observer = new IntersectionObserver(
+      ([entry]) => { if (!entry.isIntersecting) handleDismissPanel() },
+      { threshold: 0.1 }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [isPanelOpen, activeSectionId, handleDismissPanel])
 
   const handlePanelStateChange = useCallback((state: 'floating' | 'snapped-left' | 'snapped-right') => {
     setSnappedSide(state === 'snapped-left' ? 'left' : state === 'snapped-right' ? 'right' : null)
@@ -695,12 +614,13 @@ export default function App() {
           isAnnotationExiting={isAnnotationExiting}
           isPanelOpen={isPanelOpen}
           onSelectBlock={() => setIsBlockSelected(true)}
-          onDeselectBlock={() => setIsBlockSelected(false)}
+          onDeselectBlock={() => { setIsBlockSelected(false); setKeepDividerOpen(null); if (isPanelOpen && !activeSectionId) handleDismissPanel() }}
           onOpenIDE={handleOpenIDE}
           showGrid={showGrid}
           blockRef={blockRef}
           focusedCanvas={focusedCanvas}
           snappedSide={snappedSide}
+          editorPanelWidth={editorPanelWidth}
           onBlockPicked={handleBlockPicked}
           heroReloadKey={heroReloadKey}
           blockPositions={blockPositions}
@@ -723,6 +643,31 @@ export default function App() {
           onSectionSelect={handleSectionSelect}
           isCarouselExiting={isCarouselExiting}
           onCarouselExitComplete={() => { dismissIdeas(activeDividerIndex!); setIsCarouselExiting(false) }}
+          activePrompt={activePrompt}
+          keepDividerOpen={keepDividerOpen}
+          onChipFollowUp={(dividerIndex: number) => {
+            const prevPrompt = activePrompt
+            setKeepDividerOpen(dividerIndex)
+            setActivePrompt('')
+            // Defer dismiss so keepDividerOpen renders the placeholder first
+            setTimeout(() => {
+              dismissIdeas(dividerIndex)
+            }, 50)
+            // Inject previous prompt into textarea after divider re-renders
+            setTimeout(() => {
+              const textarea = document.querySelector('textarea[placeholder="Make it real"]') as HTMLTextAreaElement | null
+              if (textarea) {
+                // React-compatible value setter
+                const nativeSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+                if (nativeSetter) {
+                  nativeSetter.call(textarea, prevPrompt)
+                  textarea.dispatchEvent(new Event('input', { bubbles: true }))
+                }
+                textarea.focus()
+                textarea.select()
+              }
+            }, 100)
+          }}
           onAddSectionClick={handleAddSectionClick}
           addSectionMenuDivider={addSectionMenu?.dividerIndex ?? null}
           addSectionMenuAnchorX={addSectionMenu?.anchorX}
@@ -738,12 +683,8 @@ export default function App() {
 
         {/* Click-outside overlay — behind panel (z:9), dismisses on tap.
             Stays visible during exit animation to prevent block hover flash. */}
-        {isPanelOpen && (
-          <div
-            style={{ position: 'absolute', inset: 0, zIndex: 9 }}
-            onClick={handleDismissPanel}
-          />
-        )}
+        {/* Dismiss overlay removed — scroll must remain enabled while panel is open.
+            Panel dismisses via click on canvas background (onDeselectBlock). */}
 
         {isPanelOpen && (
           <IDEPanel
@@ -766,16 +707,17 @@ export default function App() {
               ? (val) => updateSectionCode(activeSectionId, val)
               : handleCodeChange}
             onPanelStateChange={handlePanelStateChange}
+            onPanelWidthChange={setEditorPanelWidth}
             onAddFile={activeSectionId ? undefined : addFile}
             onReload={activeSectionId ? undefined : () => setHeroReloadKey(k => k + 1)}
             schema={activeSectionId ? activeSectionSchema : parsedSchema}
-            schemaValues={activeSectionId ? activeSectionSchemaValues : {}}
+            schemaValues={activeSectionId ? activeSectionSchemaValues : heroSchemaValues}
             onSchemaChange={activeSectionId
               ? (key, val) => updateSectionSchemaValues(activeSectionId, key, val)
-              : undefined}
+              : (key, val) => setHeroSchemaValues(prev => ({ ...prev, [key]: val }))}
             containerStyles={containerStyles}
             onContainerStyleChange={updateContainerStyles}
-            componentTitle={activeSectionId ? (activeSection?.title ?? 'Section') : componentName}
+            componentTitle={activeSectionId ? truncateTitle(activeSection?.title ?? 'Section') : componentName}
             defaultView="code"
             themePalette={themeState.userTheme.color.palette}
             isSchemaLoading={activeSectionId ? isTransforming : false}
@@ -789,15 +731,116 @@ export default function App() {
       <SiteThemes isOpen={isSiteStylesOpen} themeState={themeState} onClose={() => setIsSiteStylesOpen(false)} />
 
       <Agentation />
-      <PromptPill prompt={activePrompt} isVisible={isGenerating} />
+      {/* Chat plus button active state when "Add to Prompt" dropdown is open */}
+      <style>{`
+        [data-menu-open] .chat-glow-wrap button:first-of-type {
+          background: rgba(0,0,0,0.06) !important;
+          transform: scale(1.048) !important;
+        }
+        [data-menu-open] .chat-glow-wrap button:first-of-type svg {
+          transform: rotate(45deg);
+          transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+      `}</style>
     </div>
   )
 }
 
 // ── Site Canvas ───────────────────────────────────────────────────────────────
 
+/** Truncate component titles to max 3 words */
+function truncateTitle(title: string, maxWords = 3): string {
+  const words = title.split(/\s+/)
+  return words.length <= maxWords ? title : words.slice(0, maxWords).join(' ')
+}
+
 const BLOCK_W = 566
 const BLOCK_H_BASE = 480
+
+const CLARKSON = 'Clarkson, "Helvetica Neue", Helvetica, Arial, sans-serif'
+
+/** Placeholder that hides the foundation's generation wrapper entirely
+ *  so the chat input underneath is fully interactive. Restores on unmount. */
+function KeepOpenPlaceholder() {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const wrapper = ref.current?.parentElement
+    if (wrapper) wrapper.style.display = 'none'
+    return () => { if (wrapper) wrapper.style.display = '' }
+  }, [])
+  return <div ref={ref} />
+}
+
+function ChipButton({ label, hoverLabel, pulsing, onClick }: {
+  label: string
+  hoverLabel?: string
+  pulsing?: boolean
+  onClick: () => void
+}) {
+  const [hovered, setHovered] = useState(false)
+  const displayLabel = hovered && hoverLabel ? hoverLabel : label
+  const ref = useRef<HTMLDivElement>(null)
+
+  // Entrance: use Web Animations API (guaranteed to fire)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.animate([
+      { opacity: 0, transform: 'scale(1.2) translateY(-10px)' },
+      { opacity: 1, transform: 'scale(1) translateY(0)' },
+    ], {
+      duration: 400,
+      delay: 250,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      fill: 'backwards',
+    })
+  }, [])
+
+  return (
+    <div
+      ref={ref}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); onClick() }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 8,
+        background: hovered ? '#C8C8C8' : '#DBDBDB',
+        color: '#666666',
+        borderRadius: 20,
+        padding: '8px 16px',
+        maxWidth: 400,
+        cursor: 'pointer',
+        transition: 'background 0.2s ease, transform 0.2s ease',
+        transform: hovered ? 'scale(1.03)' : 'scale(1)',
+      }}
+    >
+      {!(hovered && hoverLabel) && (
+        <span style={{
+          width: 5,
+          height: 5,
+          borderRadius: '50%',
+          background: '#999999',
+          flexShrink: 0,
+          animation: pulsing ? 'prompt-pill-pulse 1.2s ease-in-out infinite' : 'none',
+        }} />
+      )}
+      <span style={{
+        fontFamily: CLARKSON,
+        fontSize: 12,
+        fontWeight: 500,
+        lineHeight: '16px',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+      }}>
+        {displayLabel}
+      </span>
+    </div>
+  )
+}
 
 function SiteCanvas({
   isSelected,
@@ -810,6 +853,7 @@ function SiteCanvas({
   blockRef,
   focusedCanvas,
   snappedSide,
+  editorPanelWidth = 575,
   onBlockPicked,
   heroReloadKey,
   blockPositions,
@@ -832,6 +876,9 @@ function SiteCanvas({
   onSectionSelect,
   isCarouselExiting,
   onCarouselExitComplete,
+  activePrompt = '',
+  keepDividerOpen = null,
+  onChipFollowUp,
   onAddSectionClick,
   addSectionMenuDivider,
   addSectionMenuAnchorX,
@@ -850,6 +897,7 @@ function SiteCanvas({
   blockRef: React.RefObject<HTMLDivElement | null>
   focusedCanvas: boolean
   snappedSide: 'left' | 'right' | null
+  editorPanelWidth?: number
   onBlockPicked: (sectionId: string, blockName: string) => void
   heroReloadKey: number
   blockPositions: Record<string, { left: number; top: number }>
@@ -872,6 +920,9 @@ function SiteCanvas({
   onSectionSelect?: (sectionId: string) => void
   isCarouselExiting?: boolean
   onCarouselExitComplete?: () => void
+  activePrompt?: string
+  keepDividerOpen?: number | null
+  onChipFollowUp?: (dividerIndex: number) => void
   onAddSectionClick?: (e: React.MouseEvent, dividerIndex: number) => void
   addSectionMenuDivider?: number | null
   addSectionMenuAnchorX?: number
@@ -1066,7 +1117,7 @@ function SiteCanvas({
       let raf1 = 0
 
       const computeTarget = () => {
-        const PANEL_SIZE = 597
+        const PANEL_SIZE = editorPanelWidth + 22 // panel width + margins
         let availableLeft: number
         let availableWidth: number
 
@@ -1123,13 +1174,46 @@ function SiteCanvas({
     } else {
       setBlockTransform(null)
     }
-  }, [focusedCanvas, snappedSide, blockRef])
+  }, [focusedCanvas, snappedSide, editorPanelWidth, blockRef])
 
   // Dissolve style for elements that should fade out
   const dissolveStyle: CSSProperties = {
     opacity: focusedCanvas ? 0 : 1,
     pointerEvents: focusedCanvas ? 'none' : undefined,
     transition: 'opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+  }
+
+  const buildGenerationContent = (dividerIndex: number, carouselNode: React.ReactNode) => {
+    const ideasReady = !isGenerating && ideas.length > 0
+    const handleChipClick = () => {
+      onChipFollowUp?.(dividerIndex)
+    }
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <div style={{ flex: 1, minHeight: 0 }}>
+          {carouselNode}
+        </div>
+        {/* Inline prompt chip — below thumbnails, Rosetta light theme */}
+        {activePrompt && (
+          <div style={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: '12px 0 16px',
+            flexShrink: 0,
+            background: '#E7E7E7',
+          }}>
+            <ChipButton
+              label={ideasReady ? 'Ask a follow-up' : activePrompt}
+              hoverLabel={isGenerating ? 'Start over' : undefined}
+              pulsing={isGenerating}
+              onClick={handleChipClick}
+            />
+          </div>
+        )}
+      </div>
+    )
   }
 
   return (
@@ -1142,7 +1226,7 @@ function SiteCanvas({
         inset: 0,
         overflow: focusedCanvas ? 'hidden' : 'auto',
         cursor: 'default',
-        background: focusedCanvas ? 'var(--background-color)' : undefined,
+        background: (focusedCanvas || isPanelOpen) ? 'var(--background-color)' : undefined,
         transition: 'background 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
@@ -1217,15 +1301,17 @@ function SiteCanvas({
       </HeaderSectionWrapper>
 
       {/* ── Add Section divider — between header and hero ── */}
-      <div ref={(el) => { dividerWrapperRefs.current[0] = el }} style={{ position: 'relative' }}>
+      <div ref={(el) => { dividerWrapperRefs.current[0] = el }} data-divider="0" style={{ position: 'relative', ...dissolveStyle }}>
         <AddSectionDivider
           onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 0)}
           onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 0)}
           keepExpandedAfterSubmit
-          generationHeight={320}
+          generationHeight={390}
           generationContent={
-            activeDividerIndex === 0 && (isGenerating || ideas.length > 0 || ideaError)
-              ? <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 0} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
+            keepDividerOpen === 0
+              ? <KeepOpenPlaceholder />
+              : activeDividerIndex === 0 && (isGenerating || ideas.length > 0 || ideaError)
+              ? buildGenerationContent(0, <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 0} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
                   console.log('[scroll] onSelectIdea FIRED for divider 0')
                   if (!idea.htmlContent) return
                   const sid = `idea-${Date.now()}`
@@ -1275,7 +1361,7 @@ function SiteCanvas({
                     scroller.scrollTo({ top: Math.max(0, scrollTarget), behavior: 'smooth' })
                   }
                   scrollToCenter()
-                }} />
+                }} />)
               : undefined
           }
         />
@@ -1575,15 +1661,17 @@ function SiteCanvas({
       </SectionWrapper>
 
       {/* ── Add Section divider — between hero and split ── */}
-      <div ref={(el) => { dividerWrapperRefs.current[1] = el }} style={{ position: 'relative' }}>
+      <div ref={(el) => { dividerWrapperRefs.current[1] = el }} data-divider="1" style={{ position: 'relative', ...dissolveStyle }}>
         <AddSectionDivider
           onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 1)}
           onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 1)}
           keepExpandedAfterSubmit
-          generationHeight={320}
+          generationHeight={390}
           generationContent={
-            activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError)
-              ? <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
+            keepDividerOpen === 1
+              ? <KeepOpenPlaceholder />
+              : activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError)
+              ? buildGenerationContent(1, <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
                   if (!idea.htmlContent) return
                   const sid = `idea-${Date.now()}`
                   const title = idea.title || 'Section'
@@ -1623,7 +1711,7 @@ function SiteCanvas({
                     scroller.scrollTo({ top: Math.max(0, scrollTarget), behavior: 'smooth' })
                   }
                   scrollToCenter()
-                }} />
+                }} />)
               : undefined
           }
         />

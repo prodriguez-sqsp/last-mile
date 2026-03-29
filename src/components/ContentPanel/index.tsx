@@ -1,7 +1,11 @@
 import React from 'react'
 import type { TabbedComponentSchema, TabbedSchemaField } from '../../types/schema-extensions'
 import ThemeColorPicker from '../ThemeColorPicker'
-import { RiAiGenerate2 } from 'react-icons/ri'
+const ComponentGlyph = ({ size = 14, color = '#999' }: { size?: number; color?: string }) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" fill="none">
+    <path d="M10 10.5V11.5L7.5 14H6.5L4 11.5V10.5L6.5 8H7.5L10 10.5ZM6 6.5V7.5L3.5 10H2.5L0 7.5V6.5L2.5 4H3.5L6 6.5ZM14 6.5V7.5L11.5 10H10.5L8 7.5V6.5L10.5 4H11.5L14 6.5ZM10 2.5V3.5L7.5 6H6.5L4 3.5V2.5L6.5 0H7.5L10 2.5Z" fill={color} />
+  </svg>
+)
 
 /**
  * Content Panel — schema-driven controls for the Content tab.
@@ -60,8 +64,8 @@ export default function ContentPanel({ schema, values, onChange, componentTitle,
         alignItems: 'center',
         gap: 6,
       }}>
+        <ComponentGlyph size={12} color="#1a1a1a" />
         {componentTitle}
-        <RiAiGenerate2 size={16} color="#999" />
       </div>
 
       {/* Fields */}
@@ -114,12 +118,12 @@ function FieldRow({
         whiteSpace: 'nowrap',
         marginRight: 12,
       }}>
-        {field.label}
+        {field.label.replace(/^(Section|Component|Block)\s+/i, '')}
       </label>
 
       <div style={{
         flexShrink: 0,
-        width: (field.type === 'string' || field.type === 'number') ? 180 : undefined,
+        width: (field.type === 'string' || field.type === 'number') ? 160 : undefined,
         display: 'flex',
         justifyContent: 'flex-end',
       }}>
@@ -159,7 +163,7 @@ function StringInput({ value, onChange }: { value: string; onChange: (v: string)
       value={value}
       onChange={(e) => onChange(e.target.value)}
       style={{
-        width: 180,
+        width: 160,
         height: 36,
         padding: '0 10px',
         border: 'none',
@@ -194,7 +198,7 @@ function NumberInput({
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        width: 180,
+        width: 160,
         height: 36,
         borderRadius: 6,
         background: '#F5F5F5',

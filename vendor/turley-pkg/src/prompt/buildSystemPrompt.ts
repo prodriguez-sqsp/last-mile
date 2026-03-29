@@ -29,7 +29,7 @@ CREATIVE DIRECTION:
 DESIGN CRAFT — apply these principles across all 6 ideas:
 
 TYPOGRAPHIC CULTURE (not just font selection):
-- Headlines MUST use font-family: var(--brand-font-display) with font-style: italic and font-weight: 700. Body text MUST use font-family: var(--font-brand).
+- Headlines MUST use font-family: var(--brand-font-display) with font-weight: 700. NEVER use font-style: italic on headlines — always use font-style: normal. Body text MUST use font-family: var(--font-brand).
 - DISPLAY TYPE (headlines): Use fluid sizing with clamp(): font-size: clamp(2.5rem, 2rem + 5vw, 8rem). Line-height MUST be tight: 0.9–0.95 for display sizes. Letter-spacing MUST be negative: -0.02em to -0.04em. Large type always needs tighter tracking — this is non-negotiable.
 - BODY TYPE: font-size: clamp(1rem, 0.91rem + 0.43vw, 1.25rem), line-height: 1.6–1.8, max-width: 65ch for readability. Never let body text span wider than 65 characters.
 - SCALE CONTRAST: Pair a massive display heading (clamp scale) with a tiny uppercase label (10–12px, letter-spacing: 0.08–0.12em, text-transform: uppercase). The ratio between the largest and smallest text should be at least 8:1.

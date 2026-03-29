@@ -95,7 +95,7 @@ function SkeletonCard({ index = 0 }: { index?: number }) {
 
 // ── Idea Card ────────────────────────────────────────────────────────────────
 
-function IdeaCard({ idea, onSelect, index = 0 }: { idea: IdeaItem; onSelect: (rect: DOMRect) => void; index?: number }) {
+function IdeaCard({ idea, onSelect, index = 0, exiting = false }: { idea: IdeaItem; onSelect: (rect: DOMRect) => void; index?: number; exiting?: boolean }) {
   const [previewReady, setPreviewReady] = useState(false)
   const [entered, setEntered] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
@@ -135,10 +135,12 @@ function IdeaCard({ idea, onSelect, index = 0 }: { idea: IdeaItem; onSelect: (re
         aspectRatio: '16/9',
         padding: 0,
         position: 'relative',
-        opacity: entered ? 1 : 0,
-        transform: entered ? 'scale(1)' : 'scale(0.95)',
+        opacity: exiting ? 0 : entered ? 1 : 0,
+        transform: exiting ? 'scale(0.92) translateY(8px)' : entered ? 'scale(1)' : 'scale(0.95)',
         transformOrigin: 'center',
-        transition: `opacity 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms, transform 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms, box-shadow 0.2s ease`,
+        transition: exiting
+          ? `opacity 250ms ease-out ${(2 - index) * 80}ms, transform 250ms ease-out ${(2 - index) * 80}ms`
+          : `opacity 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms, transform 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms, box-shadow 0.2s ease`,
       }}
       onMouseEnter={e => {
         e.currentTarget.style.boxShadow = '0px 12px 28px 0px rgba(0,0,0,0.1), 0px 4px 10px 0px rgba(0,0,0,0.06)'
@@ -191,8 +193,8 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
   useEffect(() => {
     if (!exitingProp || hasFiredDismiss.current) return
     hasFiredDismiss.current = true
-    // After cards fade out (300ms), fire dismiss so AddSectionDivider collapses
-    setTimeout(() => onDismiss(), 300)
+    // After staggered card exit (last card: 160ms delay + 250ms anim = 410ms)
+    setTimeout(() => onDismiss(), 450)
   }, [exitingProp, onDismiss])
 
   const exiting = exitingProp
@@ -243,16 +245,13 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
           padding: '0 24px',
           height: '100%',
           alignContent: 'center',
-          opacity: exiting ? 0 : 1,
-          transform: exiting ? 'scale(0.95)' : 'scale(1)',
           transformOrigin: 'center',
-          transition: 'opacity 300ms ease-out, transform 300ms ease-out',
         }}>
           {isGenerating && ideas.length === 0
             ? [0, 1, 2].map(i => <SkeletonCard key={i} index={i} />)
             : [0, 2, 4].map((pos, i) => {
                 const idea = ideas.find(item => item.position === pos)
-                if (idea) return <IdeaCard key={pos} idea={idea} onSelect={(rect) => onSelectIdea?.(idea, rect)} index={i} />
+                if (idea) return <IdeaCard key={pos} idea={idea} onSelect={(rect) => onSelectIdea?.(idea, rect)} index={i} exiting={exiting} />
                 if (isGenerating) return <SkeletonCard key={pos} index={i} />
                 return null
               })
@@ -260,17 +259,7 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
         </div>
       )}
 
-      {/* Inner shadow at bottom */}
-      <div style={{
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: 40,
-        background: 'linear-gradient(to top, rgba(0,0,0,0.06) 0%, rgba(0,0,0,0.02) 30%, transparent 100%)',
-        pointerEvents: 'none',
-        zIndex: 1,
-      }} />
+      {/* Bottom inner shadow removed — chip area extends below carousel */}
     </div>
   )
 }
