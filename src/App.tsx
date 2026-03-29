@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect, type CSSProperties } from 'react'
+import React, { useState, useCallback, useRef, useEffect, useMemo, type CSSProperties } from 'react'
 import type { ComponentFile } from 'site-builder-foundation'
 import {
   SiteToolbar,
@@ -442,6 +442,7 @@ export default function App() {
   const componentName = 'maskMorph'
   const fileName = activeFile?.name ?? 'index.tsx'
   const parsedSchema = useSchemaParser(activeFile?.content ?? '')
+
   const [showGrid, setShowGrid] = useState<'off' | 'columns' | 'fluid'>('off')
   const [isCarouselExiting, setIsCarouselExiting] = useState(false)
 
@@ -457,6 +458,8 @@ export default function App() {
       if (e.key === 'Escape') {
         if (keepDividerOpen !== null) {
           setKeepDividerOpen(null)
+        } else if (isPanelOpen) {
+          dismissPanelRef.current?.()
         } else if (activeDividerIndex !== null && !isCarouselExiting) {
           setIsCarouselExiting(true)
         }
@@ -505,9 +508,19 @@ export default function App() {
   }, [apiKey, updateSectionCode, handleOpenIDE])
 
   const handleSectionSelect = useCallback((sectionId: string) => {
-    setActiveSectionId(sectionId)
-    if (!isPanelOpen) handleOpenIDE()
-  }, [isPanelOpen, handleOpenIDE])
+    // If editing a different section or the hero, close first then reopen for new target
+    if (isPanelOpen && activeSectionId !== sectionId) {
+      setIsPanelExiting(true)
+      setTimeout(() => {
+        setIsPanelExiting(false)
+        setActiveSectionId(sectionId)
+        setIsPanelOpen(true)
+      }, 180)
+    } else {
+      setActiveSectionId(sectionId)
+      if (!isPanelOpen) handleOpenIDE()
+    }
+  }, [isPanelOpen, activeSectionId, handleOpenIDE])
 
   const handleSectionVisibility = useCallback((sectionId: string, isVisible: boolean) => {
     if (!isVisible && sectionId === activeSectionId && isPanelOpen) {
@@ -541,7 +554,7 @@ export default function App() {
     const el = blockRef.current
     const observer = new IntersectionObserver(
       ([entry]) => { if (!entry.isIntersecting) handleDismissPanel() },
-      { threshold: 0.1 }
+      { threshold: 0.2 }
     )
     observer.observe(el)
     return () => observer.disconnect()
@@ -553,12 +566,22 @@ export default function App() {
 
   const handleBlockPicked = useCallback((_sectionId: string, blockName: string) => {
     if (blockName === 'Code') {
-      // Selecting "Code" block from the picker opens the IDE
-      setIsBlockSelected(true)
-      setActiveSectionId(null)
-      handleOpenIDE()
+      if (isPanelOpen && activeSectionId) {
+        // Switching from section editor to hero editor
+        setIsPanelExiting(true)
+        setTimeout(() => {
+          setIsPanelExiting(false)
+          setIsBlockSelected(true)
+          setActiveSectionId(null)
+          setIsPanelOpen(true)
+        }, 180)
+      } else {
+        setIsBlockSelected(true)
+        setActiveSectionId(null)
+        handleOpenIDE()
+      }
     }
-  }, [handleOpenIDE])
+  }, [isPanelOpen, activeSectionId, handleOpenIDE])
 
   const GROUT = 16
   const stylesTransition = 'all 0.5s cubic-bezier(0.22, 1, 0.36, 1)'
@@ -608,13 +631,13 @@ export default function App() {
             componentName={focusedCanvas ? componentName : undefined}
           />
 
-          <div ref={containerRef} style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+          <div ref={containerRef} style={{ flex: 1, position: 'relative', overflow: 'hidden', pointerEvents: isSiteStylesOpen ? 'none' : undefined }}>
             <SiteCanvas
           isSelected={isBlockSelected}
           isAnnotationExiting={isAnnotationExiting}
           isPanelOpen={isPanelOpen}
           onSelectBlock={() => setIsBlockSelected(true)}
-          onDeselectBlock={() => { setIsBlockSelected(false); setKeepDividerOpen(null); if (isPanelOpen && !activeSectionId) handleDismissPanel() }}
+          onDeselectBlock={() => { setIsBlockSelected(false); setKeepDividerOpen(null); if (isPanelOpen) handleDismissPanel() }}
           onOpenIDE={handleOpenIDE}
           showGrid={showGrid}
           blockRef={blockRef}
@@ -674,7 +697,7 @@ export default function App() {
           addSectionMenuAnchorY={addSectionMenu?.anchorY}
           isAddSectionMenuExiting={isAddSectionMenuExiting}
           addSectionMenuItems={addSectionMenu ? [
-            { label: 'Asset library', action: () => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }, icon: <FaRegImages size={16} /> },
+            { label: 'Site assets', action: () => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }, icon: <FaRegImages size={16} /> },
             { label: 'Custom collection', action: () => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }, icon: <FiGrid size={16} /> },
             { label: 'Store inventory', action: () => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }, icon: <CgShoppingCart size={16} /> },
           ] : undefined}
@@ -693,13 +716,28 @@ export default function App() {
             fileName={activeSectionId ? 'index.tsx' : fileName}
             activeLanguage="typescript"
             files={activeSectionId
-              ? [{ id: 'section-entry', name: 'index.tsx', language: 'typescript', content: activeSectionCode, isEntry: true }]
+              ? deriveComponentFiles(activeSectionCode, activeSection?.title ?? 'Section')
               : files}
             activeFileId={activeSectionId ? 'section-entry' : activeFileId}
-            onSelectFile={activeSectionId ? () => {} : setActiveFileId}
+            onSelectFile={(fileId: string) => {
+              // If selecting a generated section component, switch to that section's editor
+              const sectionMatch = insertedSections.find(s => `section-${s.id}` === fileId)
+              if (sectionMatch) {
+                setActiveSectionId(sectionMatch.id)
+              } else {
+                setActiveSectionId(null)
+                setActiveFileId(fileId)
+              }
+            }}
             isExiting={isPanelExiting}
             darkMode={darkMode}
             onToggleDarkMode={() => setDarkMode(d => !d)}
+            extraProjects={insertedSections.filter(s => s.code).map(s => ({
+              id: s.id,
+              name: truncateTitle(s.title || 'Section'),
+              fileId: `section-${s.id}`,
+              htmlContent: s.html,
+            }))}
             containerRef={containerRef}
             blockRef={activeSectionId ? { current: sectionRefs.current.get(activeSectionId) ?? null } as React.RefObject<HTMLDivElement | null> : blockRef}
             onDismiss={handleDismissPanel}
@@ -742,11 +780,87 @@ export default function App() {
           transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
         }
       `}</style>
+      {/* Site Themes overrides: cap dialog height, fix disclosure chevron color + card hover */}
+      <style>{`
+        dialog[class*="_container_pfdmi"] [class*="_box_pfdmi"] {
+          max-height: 650px;
+          overflow: auto;
+        }
+        [class*="_disclosure_thqg8"] svg {
+          color: var(--rosetta-fg-muted) !important;
+        }
+        [class*="_disclosure_thqg8"][class*="_buttonBox_thqg8"] {
+          background-color: var(--rosetta-bg-muted) !important;
+        }
+        [class*="_buttonBox_thqg8"]:hover {
+          --card-background-color: #DEDEDE !important;
+        }
+        [class*="_disclosure_thqg8"][class*="_buttonBox_thqg8"]:hover {
+          background-color: #DEDEDE !important;
+        }
+        /* Forms card: remove inner bg shape, let form UI float on card gray */
+        [class*="_buttonBox_thqg8"]:has([class*="_container_8tn8q"]) [class*="_wrap_17wzg"] {
+          box-shadow: none !important;
+          background: transparent !important;
+        }
+        /* Themes card: theme bg covers entire card */
+        [class*="_buttonBox_thqg8"]:has([class*="_container_bx5fz"]) {
+          --card-background-color: transparent !important;
+          padding: 0 !important;
+        }
+        [class*="_buttonBox_thqg8"]:has([class*="_container_bx5fz"]) [class*="_wrap_17wzg"] {
+          box-shadow: none !important;
+          border-radius: 0 !important;
+        }
+        [class*="_buttonBox_thqg8"]:has([class*="_container_bx5fz"]) [class*="_container_bx5fz"] {
+          border-radius: 4px;
+          height: 100%;
+        }
+        dialog[class*="_container_pfdmi"] [class*="_wrapper_pfdmi"] {
+          transition: opacity 0.18s ease-out, transform 0.18s ease-out !important;
+        }
+        dialog[class*="_container_pfdmi"][class*="_hidden_pfdmi"] [class*="_wrapper_pfdmi"] {
+          opacity: 0 !important;
+          transform: translateY(6px) !important;
+        }
+      `}</style>
     </div>
   )
 }
 
 // ── Site Canvas ───────────────────────────────────────────────────────────────
+
+/** Derive a multi-file structure from a single component code string */
+function deriveComponentFiles(code: string, title: string): import('site-builder-foundation').ComponentFile[] {
+  // Extract <style> blocks → styles.css
+  const styleBlocks: string[] = []
+  const codeWithoutStyles = code.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, (_, css) => {
+    styleBlocks.push(css.trim())
+    return ''
+  })
+
+  // Extract schema object → schema.json
+  const schemaMatch = code.match(/export\s+const\s+schema\s*=\s*(\{[\s\S]*?\n\})/m)
+  const schemaJson = schemaMatch ? schemaMatch[1] : null
+
+  const files: import('site-builder-foundation').ComponentFile[] = [
+    { id: 'section-entry', name: 'index.tsx', language: 'typescript', content: code, isEntry: true },
+  ]
+  if (styleBlocks.length > 0) {
+    files.push({ id: 'section-styles', name: 'styles.css', language: 'css', content: styleBlocks.join('\n\n'), isEntry: false })
+  }
+  if (schemaJson) {
+    files.push({ id: 'section-schema', name: 'schema.json', language: 'json', content: schemaJson, isEntry: false })
+  }
+  files.push({
+    id: 'section-readme',
+    name: 'readme.md',
+    language: 'markdown',
+    content: `# ${title}\n\nGenerated component — edit schema values in the Content and Design tabs, or modify the code directly.\n\n## Files\n- \`index.tsx\` — React component with schema and template\n- \`styles.css\` — Extracted CSS animations and custom properties\n- \`schema.json\` — Parameterizable values for the CMS controls\n`,
+    isEntry: false,
+  })
+  return files
+}
 
 /** Truncate component titles to max 3 words */
 function truncateTitle(title: string, maxWords = 3): string {
@@ -973,8 +1087,8 @@ function SiteCanvas({
     }
     lastSectionCount.current = insertedSections.length
 
-    // Get the newest section
-    const newest = insertedSections[0]
+    // Get the newest section (appended last)
+    const newest = insertedSections[insertedSections.length - 1]
     if (!newest) return
 
     const scroller = canvasRef.current
@@ -1315,7 +1429,7 @@ function SiteCanvas({
                   console.log('[scroll] onSelectIdea FIRED for divider 0')
                   if (!idea.htmlContent) return
                   const sid = `idea-${Date.now()}`
-                  const title = idea.title || 'Section'
+                  const title = truncateTitle(idea.title || 'Section')
 
                   // Capture where the carousel center is in ABSOLUTE scroll coordinates
                   const wrapper = dividerWrapperRefs.current[0]
@@ -1330,7 +1444,7 @@ function SiteCanvas({
                   }
 
                   // Instant: insert + dismiss
-                  setInsertedSections(prev => [{ id: sid, html: idea.htmlContent!, dividerIndex: 0, code: '', schemaValues: {}, title }, ...prev])
+                  setInsertedSections(prev => [...prev, { id: sid, html: idea.htmlContent!, dividerIndex: 0, code: '', schemaValues: {}, title }])
                   onDismissIdeas(0)
                   onIdeaTransform?.(idea.htmlContent!, title, sid)
 
@@ -1397,6 +1511,30 @@ function SiteCanvas({
           onSelect={onSectionSelect}
         />
       ))}
+      {insertedSections.some(s => s.dividerIndex === 0) && (
+        <div style={{ position: 'relative' }}>
+          <AddSectionDivider
+            onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 0)}
+            onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 0)}
+            keepExpandedAfterSubmit
+            generationHeight={390}
+            generationContent={
+              activeDividerIndex === 0 && (isGenerating || ideas.length > 0 || ideaError)
+                ? buildGenerationContent(0, <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 0} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
+                    if (!idea.htmlContent) return
+                    const sid = `idea-${Date.now()}`
+                    const title = truncateTitle(idea.title || 'Section')
+                    setInsertedSections(prev => [...prev, { id: sid, html: idea.htmlContent!, dividerIndex: 0, code: '', schemaValues: {}, title }])
+                    onDismissIdeas(0)
+                    onIdeaTransform?.(idea.htmlContent!, title, sid)
+                  }} />)
+                : keepDividerOpen === 0
+                ? <KeepOpenPlaceholder />
+                : undefined
+            }
+          />
+        </div>
+      )}
 
       {/* ── Section 2: Hero ── */}
       <SectionWrapper
@@ -1674,7 +1812,7 @@ function SiteCanvas({
               ? buildGenerationContent(1, <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
                   if (!idea.htmlContent) return
                   const sid = `idea-${Date.now()}`
-                  const title = idea.title || 'Section'
+                  const title = truncateTitle(idea.title || 'Section')
 
                   const wrapper = dividerWrapperRefs.current[1]
                   const scroller = canvasRef.current
@@ -1685,7 +1823,7 @@ function SiteCanvas({
                     carouselViewportCenterY = wr.top + wr.height / 2 - sr.top
                   }
 
-                  setInsertedSections(prev => [{ id: sid, html: idea.htmlContent!, dividerIndex: 1, code: '', schemaValues: {}, title }, ...prev])
+                  setInsertedSections(prev => [...prev, { id: sid, html: idea.htmlContent!, dividerIndex: 1, code: '', schemaValues: {}, title }])
                   onDismissIdeas(1)
                   onIdeaTransform?.(idea.htmlContent!, title, sid)
 
@@ -1747,6 +1885,30 @@ function SiteCanvas({
           onSelect={onSectionSelect}
         />
       ))}
+      {insertedSections.some(s => s.dividerIndex === 1) && (
+        <div style={{ position: 'relative' }}>
+          <AddSectionDivider
+            onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 1)}
+            onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 1)}
+            keepExpandedAfterSubmit
+            generationHeight={390}
+            generationContent={
+              activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError)
+                ? buildGenerationContent(1, <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
+                    if (!idea.htmlContent) return
+                    const sid = `idea-${Date.now()}`
+                    const title = truncateTitle(idea.title || 'Section')
+                    setInsertedSections(prev => [...prev, { id: sid, html: idea.htmlContent!, dividerIndex: 1, code: '', schemaValues: {}, title }])
+                    onDismissIdeas(1)
+                    onIdeaTransform?.(idea.htmlContent!, title, sid)
+                  }} />)
+                : keepDividerOpen === 1
+                ? <KeepOpenPlaceholder />
+                : undefined
+            }
+          />
+        </div>
+      )}
 
       {/* ── Section 3: Vertical Split ── */}
       <SectionWrapper
@@ -1989,7 +2151,7 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
     if (!el) return
     const observer = new IntersectionObserver(
       ([entry]) => onVisibilityChange?.(sectionId, entry.isIntersecting),
-      { threshold: 0.1 }
+      { threshold: 0.2 }
     )
     observer.observe(el)
     return () => observer.disconnect()
@@ -2034,14 +2196,33 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
     if (!iframe) return
 
     // Build a modified HTML with schema values applied
+    // Strategy: use cssProperty for CSS var injection, string replacement only for text fields
     let modifiedHtml = html
+    const cssVarOverrides: string[] = []
+
     for (const [key, field] of Object.entries(schema)) {
       const newValue = schemaValues[key]
       if (newValue === undefined) continue
+      const tField = field as import('./types/schema-extensions').TabbedSchemaField
       const defaultStr = String(field.defaultValue)
       const newStr = String(newValue)
-      if (defaultStr !== newStr && defaultStr.length > 0) {
+      if (defaultStr === newStr) continue
+
+      if (tField.cssProperty) {
+        // Inject via CSS custom property — safe, no string corruption
+        cssVarOverrides.push(`${tField.cssProperty}: ${newStr};`)
+      } else if (field.type === 'string' && defaultStr.length > 2) {
+        // Only replace string (text) content with sufficiently unique defaults
         modifiedHtml = modifiedHtml.split(defaultStr).join(newStr)
+      }
+    }
+
+    // Inject CSS var overrides into the HTML
+    if (cssVarOverrides.length > 0) {
+      const overrideStyle = `<style>:root { ${cssVarOverrides.join(' ')} }</style>`
+      modifiedHtml = modifiedHtml.replace('</head>', overrideStyle + '</head>')
+      if (!modifiedHtml.includes('</head>')) {
+        modifiedHtml = overrideStyle + modifiedHtml
       }
     }
 
@@ -2050,13 +2231,37 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
     if (signature !== appliedSchemaRef.current && Object.keys(schemaValues).length > 0) {
       appliedSchemaRef.current = signature
       iframe.srcdoc = wrapSrcdoc(modifiedHtml)
+      // Reset height so the measurement loop can detect shrinkage
+      // The iframe reloads with new content — briefly collapse so scrollHeight isn't constrained
+      setTimeout(() => {
+        if (iframe) {
+          iframe.style.height = '0px'
+          requestAnimationFrame(() => {
+            try {
+              const doc = iframe.contentDocument
+              if (doc) {
+                const h = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0)
+                if (h > 0) setHeight(h)
+              }
+            } catch {}
+            iframe.style.height = ''
+          })
+        }
+      }, 200)
     }
   }, [isActive, schema, schemaValues, html])
+
+  // Extract section background from HTML for padding area
+  const sectionBg = React.useMemo(() => {
+    const bgMatch = html.match(/background(?:-color)?\s*:\s*([^;"]+)/i)
+    return bgMatch?.[1]?.trim() || '#FFFFFF'
+  }, [html])
 
   // Container style transforms — only for active section
   const wrapperStyle: React.CSSProperties = {
     width: '100%',
     position: 'relative',
+    background: sectionBg,
   }
 
   wrapperStyle.opacity = measured ? 1 : 0

@@ -78,6 +78,7 @@ interface IDEPanelProps {
   defaultView?: ActiveView
   themePalette?: string[]
   isSchemaLoading?: boolean
+  extraProjects?: Array<{ id: string; name: string; fileId: string; color?: string; htmlContent?: string }>
 }
 
 // ── Position helpers ─────────────────────────────────────────────────────────
@@ -160,6 +161,7 @@ export default function IDEPanel({
   defaultView = 'schema',
   themePalette = [],
   isSchemaLoading = false,
+  extraProjects = [],
 }: IDEPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const [panelState, setPanelState] = useState<PanelState>('floating')
@@ -689,6 +691,7 @@ export default function IDEPanel({
             isExiting={isDropdownExiting}
             onSelectFile={onSelectFile}
             onClose={handleDropdownClose}
+            extraProjects={extraProjects}
           />
         )}
 

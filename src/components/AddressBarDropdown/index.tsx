@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import type { ComponentFile } from 'site-builder-foundation'
 import { useDropdownKeyboard } from './useDropdownKeyboard'
+import { wrapSrcdoc } from '../IdeaCarousel'
 
 // ── Icon assets ───────────────────────────────────────────────────────────────
 
@@ -43,6 +44,14 @@ interface DirectoryItem {
   depth?: number  // 0 = top-level, 1 = inside folder
 }
 
+interface ExtraProject {
+  id: string
+  name: string
+  fileId: string
+  color?: string
+  htmlContent?: string
+}
+
 interface AddressBarDropdownProps {
   files: ComponentFile[]
   activeFileId: string
@@ -50,6 +59,7 @@ interface AddressBarDropdownProps {
   isExiting?: boolean
   onSelectFile: (fileId: string) => void
   onClose: () => void
+  extraProjects?: ExtraProject[]
 }
 
 // ── Inline SVG glyphs (currentColor for automatic dark mode) ──────────────────
@@ -268,7 +278,14 @@ export default function AddressBarDropdown({
   isExiting = false,
   onSelectFile,
   onClose,
+  extraProjects = [],
 }: AddressBarDropdownProps) {
+  // Merge hardcoded projects with dynamically generated sections
+  // Set isActive based on which component is currently being edited
+  const allProjects = useMemo(() => [
+    ...SIBLING_PROJECTS.map(p => ({ ...p, isActive: p.name === componentName })),
+    ...extraProjects.map(p => ({ id: p.id, name: p.name, isActive: p.name === componentName, color: p.color || '#A0A0A0', fileId: p.fileId, htmlContent: p.htmlContent })),
+  ], [extraProjects, componentName])
   const [searchQuery, setSearchQuery] = useState('')
   const [view, setView] = useState<View>('files')
   const [slideDir, setSlideDir] = useState<'left' | 'right' | null>(null)
@@ -317,12 +334,16 @@ export default function AddressBarDropdown({
   }, [files, activeFileId])
 
   // Keyboard item count depends on the active view
-  const keyboardItemCount = view === 'files' ? visibleItems.length : SIBLING_PROJECTS.length
+  const keyboardItemCount = view === 'files' ? visibleItems.length : allProjects.length
 
   const handleSelect = useCallback((index: number) => {
     if (view === 'projects') {
-      const proj = SIBLING_PROJECTS[index]
-      if (proj?.isActive) {
+      const proj = allProjects[index] as any
+      if (proj?.fileId) {
+        // Generated section — select it and close
+        onSelectFile(proj.fileId)
+        onClose()
+      } else if (proj?.isActive) {
         navigateToFiles()
       }
       return
@@ -588,14 +609,16 @@ export default function AddressBarDropdown({
         style={{
           borderTop: '1px solid var(--rosetta-border-default)',
           marginTop: SP1,
-          flex: 1,
-          overflow: 'hidden',
+          maxHeight: 420,
+          overflowX: 'hidden',
+          overflowY: 'auto',
           position: 'relative',
         }}
       >
         {/* Slide container — holds both views side by side */}
         <div style={{
           display: 'flex',
+          alignItems: 'flex-start',
           width: '200%',
           transform: view === 'projects'
             ? 'translateX(0%)'
@@ -606,7 +629,7 @@ export default function AddressBarDropdown({
           <div
             data-view-active={view === 'projects' ? '' : undefined}
             onMouseLeave={() => setHighlightedIndex(-1)}
-            style={{ width: '50%', padding: `${SP2}px` }}
+            style={{ width: '50%', padding: `${SP2}px`, ...(view !== 'projects' ? { height: 0, overflow: 'visible' } : {}) }}
           >
             {/* Header label */}
             <div style={{
@@ -628,7 +651,7 @@ export default function AddressBarDropdown({
               gap: SP1,
               padding: `0 ${SP2}px ${SP2}px`,
             }}>
-              {SIBLING_PROJECTS.map((proj, i) => {
+              {allProjects.map((proj, i) => {
                 const isHighlighted = view === 'projects' && i === highlightedIndex
                 return (
                   <div
@@ -657,7 +680,25 @@ export default function AddressBarDropdown({
                       position: 'relative',
                       overflow: 'hidden',
                     }}>
-                      {(proj as any).thumbnail ? (
+                      {(proj as any).htmlContent ? (
+                        <iframe
+                          srcDoc={wrapSrcdoc((proj as any).htmlContent)}
+                          sandbox="allow-same-origin"
+                          scrolling="no"
+                          tabIndex={-1}
+                          style={{
+                            border: 'none',
+                            width: 1200,
+                            height: 800,
+                            transform: 'scale(0.13)',
+                            transformOrigin: 'top left',
+                            pointerEvents: 'none',
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                          }}
+                        />
+                      ) : (proj as any).thumbnail ? (
                         <img
                           src={(proj as any).thumbnail}
                           alt=""
@@ -698,7 +739,7 @@ export default function AddressBarDropdown({
           <div
             data-view-active={view === 'files' ? '' : undefined}
             onMouseLeave={() => setHighlightedIndex(-1)}
-            style={{ width: '50%', padding: `${SP2}px` }}
+            style={{ width: '50%', padding: `${SP2}px`, ...(view !== 'files' ? { height: 0, overflow: 'visible' } : {}) }}
           >
             {/* All items — back nav + folders + files in a single keyboard-navigable list */}
             {visibleItems.map((item, i) => {
@@ -846,7 +887,7 @@ export default function AddressBarDropdown({
       <KeyboardBar
         view={view}
         highlightedItem={view === 'files' ? visibleItems[highlightedIndex] : undefined}
-        highlightedProject={view === 'projects' ? SIBLING_PROJECTS[highlightedIndex] : undefined}
+        highlightedProject={view === 'projects' ? allProjects[highlightedIndex] : undefined}
         expandedFolders={expandedFolders}
       />
     </div>
@@ -863,7 +904,7 @@ function KeyboardBar({
 }: {
   view: View
   highlightedItem?: DirectoryItem
-  highlightedProject?: typeof SIBLING_PROJECTS[number]
+  highlightedProject?: { id: string; name: string; isActive?: boolean; color?: string; thumbnail?: string; fileId?: string }
   expandedFolders: Set<string>
 }) {
   // Determine the ENTER action label based on what's highlighted

@@ -20,16 +20,32 @@ CRITICAL: Each schema field MUST have a unique \`cssProperty\` that maps to a CS
 
 RULES:
 
-1. Identify 4-8 meaningful parameterizable values from the HTML:
-   - Images (src URLs) → type: 'string', tab: 'content'
-   - Text content (headlines, labels) → type: 'string', tab: 'content'
-   - Numeric values (sizes, padding) → type: 'number', tab: 'content'
-   - Colors (hex, hsl, CSS vars, gradients) → type: 'color', tab: 'design'
+1. Identify 6-12 meaningful parameterizable values from the HTML:
+
+   CONTENT TAB (text + images — things users edit most):
+   - EVERY image src URL in the section MUST become a schema field → type: 'string', tab: 'content', label: descriptive name like 'Hero Image', 'Portrait 1', 'Background Photo'
+   - Text content (headlines, labels, descriptions) → type: 'string', tab: 'content'
    - Booleans (show/hide) → type: 'boolean', tab: 'content'
+
+   DESIGN TAB (visual styling):
+   - Colors (hex, hsl, CSS vars, gradients) → type: 'color', tab: 'design'
+   - Sizes, spacing, padding, font sizes → type: 'number', tab: 'design'
+
+   CRITICAL — IMAGES: Extract EVERY <img src="..."> in the section as a separate schema field. If there are 5 images, create 5 string fields. Users must be able to swap any image.
+
+   CRITICAL — USER-FRIENDLY VALUES: Never use raw CSS functions as defaultValue. Convert to simple numbers:
+   - clamp(6rem, 12vh, 14rem) → use the middle/preferred value converted to a plain number (e.g. 12)
+   - calc(100% - 2rem) → use a reasonable pixel approximation
+   - Font sizes in rem → convert to px (1rem = 16px), so 3.5rem → 56
+   - Always use simple integers or decimals that make sense to a non-developer
+
+   CRITICAL — NO PADDING/SPACING IN CONTENT TAB: Padding, margin, gap, and spacing values are ALWAYS tab: 'design', never 'content'. Only text strings, images, and toggles go in 'content'.
+
+   CRITICAL — LABELS: Use short, clear labels (1-3 words). Never prefix with "Section" or "Component". Good: "Label", "Title", "Hero Image". Bad: "Section Label", "Vertical Padding", "Component Title".
 
 2. For each schema field, provide:
    - A camelCase key
-   - type, label, defaultValue, tab (as above)
+   - type, label, defaultValue (user-friendly — see above), tab
    - cssProperty: a unique CSS custom property name, e.g. '--schema-hero-bg', '--schema-headline-color'
    - For numbers: min, max, step as appropriate
 
@@ -58,8 +74,8 @@ RULES:
    - Preserves all <style> blocks
 
 5. Content vs Design tab assignment:
-   - 'content': text, images, headlines, descriptions, sizes, visibility toggles
-   - 'design': colors, gradients, backgrounds, opacity, border colors, shadows
+   - 'content': text strings, image URLs, headlines, descriptions, visibility toggles
+   - 'design': colors, gradients, backgrounds, opacity, border colors, shadows, ALL sizing (padding, margins, font sizes, gaps, widths, heights)
 
 6. Return ONLY the component code. No markdown fences, no explanation.`
 

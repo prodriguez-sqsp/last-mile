@@ -1,6 +1,6 @@
 import React from 'react'
 import type { TabbedComponentSchema, TabbedSchemaField, ContainerStyles, AnchorPosition } from '../../types/schema-extensions'
-import { FieldRow } from '../ContentPanel'
+import { FieldRow, useScrub } from '../ContentPanel'
 const ComponentGlyph = ({ size = 14, color = '#999' }: { size?: number; color?: string }) => (
   <svg width={size} height={size} viewBox="0 0 14 14" fill="none">
     <path d="M10 10.5V11.5L7.5 14H6.5L4 11.5V10.5L6.5 8H7.5L10 10.5ZM6 6.5V7.5L3.5 10H2.5L0 7.5V6.5L2.5 4H3.5L6 6.5ZM14 6.5V7.5L11.5 10H10.5L8 7.5V6.5L10.5 4H11.5L14 6.5ZM10 2.5V3.5L7.5 6H6.5L4 3.5V2.5L6.5 0H7.5L10 2.5Z" fill={color} />
@@ -238,16 +238,22 @@ function CompactInput({
   onChange: (v: number) => void
   width?: number
 }) {
+  const onScrub = useScrub(value, onChange)
+
   return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      width,
-      height: 36,
-      background: '#F5F5F5',
-      borderRadius: 6,
-      overflow: 'hidden',
-    }}>
+    <div
+      onMouseDown={onScrub}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        width,
+        height: 36,
+        background: '#F5F5F5',
+        borderRadius: 6,
+        overflow: 'hidden',
+        cursor: 'ew-resize',
+      }}
+    >
       {icon && (
         <div style={{
           width: 28,
@@ -257,17 +263,18 @@ function CompactInput({
           justifyContent: 'center',
           flexShrink: 0,
           color: '#999',
+          cursor: 'ew-resize',
         }}>
           {icon}
         </div>
       )}
       <input
         type="text"
-        value={`${value}${suffix}`}
+        value={`${Number.isInteger(value) ? value : Number(value.toFixed(2))}${suffix}`}
         onChange={(e) => {
           const stripped = e.target.value.replace(/[^0-9.\-]/g, '')
           const n = Number(stripped)
-          if (!isNaN(n)) onChange(n)
+          if (!isNaN(n)) onChange(Number(n.toFixed(2)))
         }}
         style={{
           flex: 1,

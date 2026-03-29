@@ -247,15 +247,12 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
           alignContent: 'center',
           transformOrigin: 'center',
         }}>
-          {isGenerating && ideas.length === 0
-            ? [0, 1, 2].map(i => <SkeletonCard key={i} index={i} />)
-            : [0, 2, 4].map((pos, i) => {
-                const idea = ideas.find(item => item.position === pos)
-                if (idea) return <IdeaCard key={pos} idea={idea} onSelect={(rect) => onSelectIdea?.(idea, rect)} index={i} exiting={exiting} />
-                if (isGenerating) return <SkeletonCard key={pos} index={i} />
-                return null
-              })
-          }
+          {[0, 2, 4].map((pos, i) => {
+            const idea = ideas.find(item => item.position === pos)
+            if (idea) return <IdeaCard key={`idea-${pos}`} idea={idea} onSelect={(rect) => onSelectIdea?.(idea, rect)} index={i} exiting={exiting} />
+            if (isGenerating) return <SkeletonCard key={`skel-${i}`} index={i} />
+            return null
+          })}
         </div>
       )}
 

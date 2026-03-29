@@ -2901,7 +2901,7 @@ function At({
   );
 }
 function Fr() {
-  return /* @__PURE__ */ r("svg", { viewBox: "0 0 8 14", xmlns: "http://www.w3.org/2000/svg", children: /* @__PURE__ */ r("path", { d: "M1 1l6 6-6 6", fill: "none", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round" }) });
+  return /* @__PURE__ */ r("svg", { viewBox: "0 0 8 14", xmlns: "http://www.w3.org/2000/svg", children: /* @__PURE__ */ r("path", { d: "M0.44 12L5.44 7L0.44 2H2.561L7.561 7L2.561 12H0.44Z", fill: "currentColor" }) });
 }
 function Cr({
   active: e = !1,
@@ -4462,7 +4462,7 @@ function fi({
       const d = t.current, u = a.current;
       if (!d || !u) return;
       const p = d.getBoundingClientRect();
-      u.style.transform = `translate3d(${Math.round(p.right + 8)}px, ${Math.round(p.top)}px, 0)`;
+      u.style.transform = `translate3d(${Math.round(p.left - u.offsetWidth - 8)}px, ${Math.round(p.top)}px, 0)`;
     };
     return s(), window.addEventListener("resize", s), window.addEventListener("scroll", s, !0), () => {
       window.removeEventListener("resize", s), window.removeEventListener("scroll", s, !0);
@@ -4804,29 +4804,47 @@ const Wi = B(zi), Ui = "_fadeup_1my1f_31", ji = "_fadeoutdown_1my1f_36", qt = {
   fadeoutdown: ji
 }, We = !0, Vi = 0.35, Gi = 0.04;
 function qi({ depth: e = 0, isActive: t = !1 }) {
-  const { userTheme: n } = Ne(), [o, i] = v(null), [a, l] = v(null), c = w(), s = w(null), d = C(
+  const { userTheme: n } = Ne(), [o, i] = v(null), [a, l] = v(null), [_hiding, _setHiding] = v(false), c = w(), s = w(null), _exitTimer = w(null),
+  _dismiss = C(() => {
+    if (!a) return;
+    _setHiding(true);
+    clearTimeout(_exitTimer.current);
+    _exitTimer.current = setTimeout(() => { l(null); i(null); _setHiding(false); }, 180);
+  }, [a]),
+  d = C(
     (f, h) => {
       f.preventDefault(), f.stopPropagation();
+      clearTimeout(_exitTimer.current);
       const E = { current: f.currentTarget };
+      if (s.current === h) { _dismiss(); return; }
+      _setHiding(false);
       i(E), l((T) => (clearTimeout(c.current), s.current = T === h ? null : h, s.current)), clearTimeout(c.current);
     },
-    []
+    [_dismiss]
   );
   A(() => {
-    t || (l(null), i(null));
+    t || (clearTimeout(_exitTimer.current), l(null), i(null), _setHiding(false));
   }, [t]);
+  A(() => {
+    if (!a) return;
+    const handler = (ev) => {
+      const target = ev.target;
+      if (target.closest('dialog[class*="_container_pfdmi"]')) return;
+      if (target.closest('[class*="_buttonBox_thqg8"]')) return;
+      _dismiss();
+    };
+    document.addEventListener("mousedown", handler, true);
+    return () => document.removeEventListener("mousedown", handler, true);
+  }, [a, _dismiss]);
   const u = C(
     (f, h) => t ? f * 0.04 : (h - f) * 0.04,
     [t]
-  ), p = C((f) => (c.current = setTimeout(() => {
-    s.current === f && l(null);
-  }, 0), () => {
-    clearTimeout(c.current);
-  }), []), m = k(() => o ? a === "themes" ? /* @__PURE__ */ r(
+  ), p = C((f) => { _dismiss(); }, [_dismiss]), m = k(() => o ? a === "themes" ? /* @__PURE__ */ r(
     Li,
     {
       attachment: o,
       undocked: !0,
+      isHidden: _hiding,
       onClose: () => p("themes")
     },
     "themes"
@@ -4835,6 +4853,7 @@ function qi({ depth: e = 0, isActive: t = !1 }) {
     {
       attachment: o,
       undocked: !0,
+      isHidden: _hiding,
       onClose: () => p("fonts")
     },
     "fonts"
@@ -4843,6 +4862,7 @@ function qi({ depth: e = 0, isActive: t = !1 }) {
     {
       attachment: o,
       undocked: !0,
+      isHidden: _hiding,
       onClose: () => p("colors")
     },
     "colors"
@@ -4851,6 +4871,7 @@ function qi({ depth: e = 0, isActive: t = !1 }) {
     {
       attachment: o,
       undocked: !0,
+      isHidden: _hiding,
       onClose: () => p("buttons")
     },
     "buttons"
@@ -4859,6 +4880,7 @@ function qi({ depth: e = 0, isActive: t = !1 }) {
     {
       attachment: o,
       undocked: !0,
+      isHidden: _hiding,
       onClose: () => p("forms")
     },
     "forms"

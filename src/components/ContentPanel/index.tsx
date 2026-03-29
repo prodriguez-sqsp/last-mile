@@ -179,6 +179,46 @@ function StringInput({ value, onChange }: { value: string; onChange: (v: string)
   )
 }
 
+function useScrub(value: number, onChange: (v: number) => void, step = 1) {
+  const startX = React.useRef(0)
+  const startVal = React.useRef(0)
+
+  const onMouseDown = React.useCallback((e: React.MouseEvent) => {
+    const isInput = (e.target as HTMLElement).tagName === 'INPUT'
+    const inputEl = isInput ? e.target as HTMLInputElement : null
+    startX.current = e.clientX
+    startVal.current = value
+    let scrubbing = false
+
+    const onMove = (ev: MouseEvent) => {
+      if (!scrubbing && Math.abs(ev.clientX - startX.current) > 3) {
+        scrubbing = true
+        if (inputEl) inputEl.blur()
+      }
+      if (scrubbing) {
+        ev.preventDefault()
+        const delta = Math.round((ev.clientX - startX.current) / 4) * step
+        const raw = startVal.current + delta
+        // Clamp to 3 digits before decimal, 2 after (XXX.XX)
+        const clamped = Math.max(-999, Math.min(999, raw))
+        onChange(Number(clamped.toFixed(2)))
+      }
+    }
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove)
+      document.removeEventListener('mouseup', onUp)
+      if (!scrubbing && inputEl) {
+        inputEl.focus()
+        inputEl.select()
+      }
+    }
+    document.addEventListener('mousemove', onMove)
+    document.addEventListener('mouseup', onUp)
+  }, [value, onChange, step])
+
+  return onMouseDown
+}
+
 function NumberInput({
   value,
   onChange,
@@ -193,10 +233,16 @@ function NumberInput({
   step?: number
 }) {
   const [hovered, setHovered] = React.useState(false)
+  const onScrub = useScrub(value, (v) => {
+    const clamped = Math.max(min ?? -Infinity, Math.min(max ?? Infinity, v))
+    onChange(clamped)
+  }, step ?? 1)
+
   return (
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onMouseDown={onScrub}
       style={{
         width: 160,
         height: 36,
@@ -210,10 +256,10 @@ function NumberInput({
     >
       <input
         type="text"
-        value={value}
+        value={Number.isInteger(value) ? value : Number(value.toFixed(2))}
         onChange={(e) => {
           const n = Number(e.target.value)
-          if (!isNaN(n)) onChange(n)
+          if (!isNaN(n)) onChange(Number(n.toFixed(2)))
         }}
         style={{
           width: '100%',
@@ -289,5 +335,5 @@ function ScrubberIcon() {
   )
 }
 
-// Re-export FieldRow for use by DesignPanel
-export { FieldRow }
+// Re-export FieldRow and useScrub for use by DesignPanel
+export { FieldRow, useScrub }
