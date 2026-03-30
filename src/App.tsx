@@ -20,6 +20,7 @@ import {
   HANDLE_POSITIONS,
   SiteThemes,
   useSiteThemes,
+  EditIcon,
 } from 'site-builder-foundation'
 import { useFileManager } from './hooks/useFileManager'
 import IDEPanel from './components/IDEPanel'
@@ -467,7 +468,7 @@ export default function App() {
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [activeDividerIndex, dismissIdeas])
+  }, [activeDividerIndex, dismissIdeas, isPanelOpen, keepDividerOpen, isCarouselExiting])
 
   const handleCodeChange = useCallback((val: string) => {
     updateFileContent(activeFileId, val)
@@ -779,6 +780,12 @@ export default function App() {
           transform: rotate(45deg);
           transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
         }
+        /* Edit Section FAB — appears on section hover, same as ADD BLOCK */
+        .section-hover-zone:hover .edit-section-fab {
+          opacity: 1 !important;
+          transform: translateY(0) !important;
+          pointer-events: auto !important;
+        }
       `}</style>
       {/* Site Themes overrides: cap dialog height, fix disclosure chevron color + card hover */}
       <style>{`
@@ -798,30 +805,40 @@ export default function App() {
         [class*="_disclosure_thqg8"][class*="_buttonBox_thqg8"]:hover {
           background-color: #DEDEDE !important;
         }
+        /* Themes card: Aa centered + button column visible */
+        [class*="_container_bx5fz"] {
+          min-height: 79px;
+          padding: 8px !important;
+          gap: 6px !important;
+          grid-template-columns: min-content 1fr 52px !important;
+          align-items: center !important;
+        }
+        [class*="_heading_bx5fz"] {
+          font-size: 32px !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          aspect-ratio: auto !important;
+        }
+        [class*="_button_bx5fz"] {
+          width: 52px !important;
+          min-width: 52px !important;
+          height: 52px !important;
+          font-size: .55em !important;
+        }
         /* Forms card: remove inner bg shape, let form UI float on card gray */
         [class*="_buttonBox_thqg8"]:has([class*="_container_8tn8q"]) [class*="_wrap_17wzg"] {
           box-shadow: none !important;
           background: transparent !important;
         }
-        /* Themes card: theme bg covers entire card */
-        [class*="_buttonBox_thqg8"]:has([class*="_container_bx5fz"]) {
-          --card-background-color: transparent !important;
-          padding: 0 !important;
+        dialog[class*="_container_pfdmi"] {
+          transition: opacity 0.18s ease-out, margin-top 0.18s ease-out !important;
+          margin-top: 0px;
         }
-        [class*="_buttonBox_thqg8"]:has([class*="_container_bx5fz"]) [class*="_wrap_17wzg"] {
-          box-shadow: none !important;
-          border-radius: 0 !important;
-        }
-        [class*="_buttonBox_thqg8"]:has([class*="_container_bx5fz"]) [class*="_container_bx5fz"] {
-          border-radius: 4px;
-          height: 100%;
-        }
-        dialog[class*="_container_pfdmi"] [class*="_wrapper_pfdmi"] {
-          transition: opacity 0.18s ease-out, transform 0.18s ease-out !important;
-        }
-        dialog[class*="_container_pfdmi"][class*="_hidden_pfdmi"] [class*="_wrapper_pfdmi"] {
+        dialog[class*="_container_pfdmi"][class*="_hidden_pfdmi"] {
           opacity: 0 !important;
-          transform: translateY(6px) !important;
+          margin-top: 8px !important;
+          scale: 1 !important;
         }
       `}</style>
     </div>
@@ -1159,7 +1176,7 @@ function SiteCanvas({
 
   // Section heights based on FE grid rows
   const HERO_ROWS = 15
-  const SPLIT_ROWS = 16
+  const SPLIT_ROWS = 20
   const heroHeight = feRowsHeight(HERO_ROWS, canvasWidth)
   const splitHeight = feRowsHeight(SPLIT_ROWS, canvasWidth)
   const BLOCK_H = feSnapHeight(BLOCK_H_BASE, canvasWidth)
@@ -1509,6 +1526,7 @@ function SiteCanvas({
           wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
           onVisibilityChange={onSectionVisibility}
           onSelect={onSectionSelect}
+          isPanelOpen={isPanelOpen}
         />
       ))}
       {insertedSections.some(s => s.dividerIndex === 0) && (
@@ -1544,13 +1562,15 @@ function SiteCanvas({
         disabled={focusedCanvas || isPanelOpen}
         style={{ zIndex: 2 }}
       >
-        <div style={{
+        <div className="section-hover-zone" style={{
           position: 'relative',
           width: '100%',
           height: heroHeight,
           background: 'var(--background-color)',
           overflow: 'visible',
         }}>
+          {/* Edit Section FAB — hero */}
+          {!isPanelOpen && !focusedCanvas && <EditSectionFab onClick={(e) => spawnBlackConfetti(e)} />}
           {/* FE grid — inside section content, above bg, below blocks */}
           {(showGrid === 'fluid' || anyBlockDragging) && <FluidEngineGrid fadeIn={anyBlockDragging && showGrid !== 'fluid'} />}
           {/* "Adrienne" headline — Text block */}
@@ -1883,6 +1903,7 @@ function SiteCanvas({
           wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
           onVisibilityChange={onSectionVisibility}
           onSelect={onSectionSelect}
+          isPanelOpen={isPanelOpen}
         />
       ))}
       {insertedSections.some(s => s.dividerIndex === 1) && (
@@ -1918,7 +1939,8 @@ function SiteCanvas({
         disabled={focusedCanvas || isPanelOpen}
         style={{ zIndex: 1 }}
       >
-        <div aria-hidden="true" style={{ ...dissolveStyle, position: 'relative', height: splitHeight }}>
+        <div aria-hidden="true" className="section-hover-zone" style={{ ...dissolveStyle, position: 'relative', height: splitHeight }}>
+          {!isPanelOpen && !focusedCanvas && <EditSectionFab onClick={(e) => spawnBlackConfetti(e)} />}
           {(showGrid === 'fluid' || anyBlockDragging) && <FluidEngineGrid fadeIn={anyBlockDragging && showGrid !== 'fluid'} />}
           <VerticalSplitSection disabled={focusedCanvas || isPanelOpen} canvasWidth={canvasWidth} sectionHeight={splitHeight} blockPositions={blockPositions} onBlockDrop={setBlockPos} onDragStateChange={handleDragStateChange} />
         </div>
@@ -1947,11 +1969,11 @@ function VerticalSplitSection({ disabled = false, canvasWidth = 0, sectionHeight
       <BlockHover label="Text" blockId="split-body" draggedPosition={blockPositions['split-body']} onBlockDrop={onBlockDrop} onDragStateChange={onDragStateChange} disabled={disabled} canvasWidth={canvasWidth} sectionHeight={sectionHeight} style={{
         position: 'absolute',
         left: 'calc(33px + 5 * (100% - 33px) / 12)',
-        top: feSnapTop(feRowsHeight(1, canvasWidth) + FE_ROW_GAP, canvasWidth),
+        top: feSnapTop(feRowsHeight(2, canvasWidth) + FE_ROW_GAP, canvasWidth),
         width: 'calc(6 * (100% - 33px) / 12 - 33px)',
         height: feRowsHeight(4, canvasWidth),
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'flex-end',
       }}>
         <p style={{
           fontSize: 32,
@@ -1969,7 +1991,7 @@ function VerticalSplitSection({ disabled = false, canvasWidth = 0, sectionHeight
       <BlockHover label="portfolioCard" blockId="split-image" draggedPosition={blockPositions['split-image']} onBlockDrop={onBlockDrop} onDragStateChange={onDragStateChange} disabled={disabled} canvasWidth={canvasWidth} sectionHeight={sectionHeight} style={{
         position: 'absolute',
         left: 'calc(33px + 1 * (100% - 33px) / 12)',
-        top: feSnapTop(feRowsHeight(5, canvasWidth) + FE_ROW_GAP * 2, canvasWidth),
+        top: feSnapTop(feRowsHeight(7, canvasWidth) + FE_ROW_GAP * 2, canvasWidth),
         width: 'calc(6 * (100% - 33px) / 12 - 33px)',
         height: feRowsHeight(8, canvasWidth),
         display: 'flex',
@@ -1999,7 +2021,7 @@ function VerticalSplitSection({ disabled = false, canvasWidth = 0, sectionHeight
       <BlockHover label="Text" blockId="split-link" draggedPosition={blockPositions['split-link']} onBlockDrop={onBlockDrop} onDragStateChange={onDragStateChange} disabled={disabled} canvasWidth={canvasWidth} sectionHeight={sectionHeight} style={{
         position: 'absolute',
         left: 'calc(33px + 5 * (100% - 33px) / 12)',
-        top: feSnapTop(feRowsHeight(13, canvasWidth) + FE_ROW_GAP * 2, canvasWidth),
+        top: feSnapTop(feRowsHeight(16, canvasWidth) + FE_ROW_GAP * 2, canvasWidth),
         width: 'calc(6 * (100% - 33px) / 12 - 33px)',
         height: feRowsHeight(1, canvasWidth),
         display: 'flex',
@@ -2128,10 +2150,71 @@ void main(){
 
 // ── Component placeholder ─────────────────────────────────────────────────────
 
-function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValues, containerStyles, wrapperRef, onVisibilityChange, onSelect }: {
+function EditSectionFab({ onClick }: { onClick: (e: React.MouseEvent) => void }) {
+  const [hovered, setHovered] = useState(false)
+  return (
+    <div
+      className="edit-section-fab"
+      onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        position: 'absolute',
+        top: 14,
+        right: 14,
+        zIndex: 3,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: 40,
+        padding: '0 20px',
+        background: '#FAFAFA',
+        border: '1px solid #E7E7E7',
+        borderRadius: 11,
+        boxShadow: '0px 0px 1px 0px rgba(0,0,0,0.08), 0px 4px 16px 0px rgba(0,0,0,0.12)',
+        cursor: 'pointer',
+        overflow: 'hidden',
+        opacity: 0,
+        transform: 'translateY(-4px)',
+        transition: 'opacity 0.15s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
+        pointerEvents: 'none',
+      }}
+    >
+      {/* Inset hover fill */}
+      <div style={{
+        position: 'absolute',
+        inset: 3,
+        borderRadius: 8,
+        background: 'rgba(0,0,0,0.05)',
+        opacity: hovered ? 1 : 0,
+        transition: 'opacity 0.15s ease',
+        pointerEvents: 'none',
+      }} />
+      <div style={{ position: 'relative', width: 14, height: 14, marginRight: 10, color: '#0E0E0E' }}>
+        <EditIcon />
+      </div>
+      <span style={{
+        position: 'relative',
+        fontFamily: 'Clarkson, "Helvetica Neue", Helvetica, Arial, sans-serif',
+        fontWeight: 600,
+        fontSize: 12,
+        lineHeight: '22px',
+        letterSpacing: 0.5,
+        textTransform: 'uppercase',
+        color: '#0E0E0E',
+        whiteSpace: 'nowrap',
+      }}>
+        Edit Section
+      </span>
+    </div>
+  )
+}
+
+function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelOpen = false, schema, schemaValues, containerStyles, wrapperRef, onVisibilityChange, onSelect }: {
   sectionId: string
   html: string
   activeSectionId?: string | null
+  isPanelOpen?: boolean
   schema?: import('./types/schema-extensions').TabbedComponentSchema | null
   schemaValues?: Record<string, unknown>
   containerStyles?: import('./types/schema-extensions').ContainerStyles
@@ -2140,6 +2223,7 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
   onSelect?: (sectionId: string) => void
 }) {
   const isActive = sectionId === activeSectionId
+  const isEditorOpen = isActive && panelOpen
   const ref = useRef<HTMLIFrameElement>(null)
   const observerRef = useRef<HTMLDivElement | null>(null)
   const [height, setHeight] = useState(0)
@@ -2157,33 +2241,36 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
     return () => observer.disconnect()
   }, [sectionId, onVisibilityChange])
 
-  // Height measurement polling
+  // Height measurement — measure once on load, then periodically for image/font settling
   useEffect(() => {
     const iframe = ref.current
     if (!iframe) return
-    let raf: number
 
-    const measure = () => {
+    const measureHeight = () => {
       try {
         const doc = iframe.contentDocument
-        if (doc) {
-          const h = Math.max(
-            doc.documentElement.scrollHeight,
-            doc.body?.scrollHeight || 0,
-            doc.documentElement.offsetHeight,
-            doc.body?.offsetHeight || 0,
-          )
-          if (h > 0) setHeight(h)
-        }
-      } catch { /* ignore */ }
-      raf = requestAnimationFrame(measure)
+        if (!doc) return
+        // Read the first <section>'s height if it exists, otherwise use body
+        const section = doc.querySelector('section')
+        const h = section
+          ? section.getBoundingClientRect().height
+          : Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0)
+        if (h > 10) setHeight(Math.ceil(h))
+      } catch { /* cross-origin or not ready */ }
     }
 
-    const timer = setTimeout(() => { raf = requestAnimationFrame(measure) }, 100)
+    // Measure on load
+    const onLoad = () => measureHeight()
+    iframe.addEventListener('load', onLoad)
+
+    // Also measure a few times after load for images/fonts that load async
+    const timers = [500, 1000, 2000, 4000].map(delay =>
+      setTimeout(measureHeight, delay)
+    )
 
     return () => {
-      clearTimeout(timer)
-      cancelAnimationFrame(raf)
+      iframe.removeEventListener('load', onLoad)
+      timers.forEach(clearTimeout)
     }
   }, [])
 
@@ -2209,10 +2296,11 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
       if (defaultStr === newStr) continue
 
       if (tField.cssProperty) {
-        // Inject via CSS custom property — safe, no string corruption
+        // Inject via CSS custom property (works if HTML uses var(--schema-*))
         cssVarOverrides.push(`${tField.cssProperty}: ${newStr};`)
-      } else if (field.type === 'string' && defaultStr.length > 2) {
-        // Only replace string (text) content with sufficiently unique defaults
+      }
+      // Always do string replacement as fallback (original HTML uses hardcoded values)
+      if (defaultStr.length > 1) {
         modifiedHtml = modifiedHtml.split(defaultStr).join(newStr)
       }
     }
@@ -2231,23 +2319,7 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
     if (signature !== appliedSchemaRef.current && Object.keys(schemaValues).length > 0) {
       appliedSchemaRef.current = signature
       iframe.srcdoc = wrapSrcdoc(modifiedHtml)
-      // Reset height so the measurement loop can detect shrinkage
-      // The iframe reloads with new content — briefly collapse so scrollHeight isn't constrained
-      setTimeout(() => {
-        if (iframe) {
-          iframe.style.height = '0px'
-          requestAnimationFrame(() => {
-            try {
-              const doc = iframe.contentDocument
-              if (doc) {
-                const h = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0)
-                if (h > 0) setHeight(h)
-              }
-            } catch {}
-            iframe.style.height = ''
-          })
-        }
-      }, 200)
+      // The continuous rAF measurement loop handles height updates automatically
     }
   }, [isActive, schema, schemaValues, html])
 
@@ -2257,29 +2329,33 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
     return bgMatch?.[1]?.trim() || '#FFFFFF'
   }, [html])
 
-  // Container style transforms — only for active section
+  // Cache container styles so they persist after editor dismissal
+  const cachedStyles = useRef<import('./types/schema-extensions').ContainerStyles | null>(null)
+  if (isActive && containerStyles) {
+    cachedStyles.current = { ...containerStyles }
+  }
+  const appliedStyles = isActive ? containerStyles : cachedStyles.current
+
   const wrapperStyle: React.CSSProperties = {
     width: '100%',
     position: 'relative',
     background: sectionBg,
   }
 
-  wrapperStyle.opacity = measured ? 1 : 0
-  wrapperStyle.transition = 'opacity 0.3s ease'
-  if (isActive && containerStyles) {
-    if (containerStyles.paddingBlock > 0 || containerStyles.paddingInline > 0) {
-      wrapperStyle.padding = `${containerStyles.paddingBlock}px ${containerStyles.paddingInline}px`
+  if (appliedStyles) {
+    if (appliedStyles.paddingBlock > 0 || appliedStyles.paddingInline > 0) {
+      wrapperStyle.padding = `${appliedStyles.paddingBlock}px ${appliedStyles.paddingInline}px`
     }
-    if (containerStyles.opacity < 100) {
-      wrapperStyle.opacity = containerStyles.opacity / 100
-    }
-    const transform = buildContainerTransform(containerStyles)
+    const transform = buildContainerTransform(appliedStyles)
     if (transform !== 'none') wrapperStyle.transform = transform
-    wrapperStyle.transformOrigin = anchorToTransformOrigin(containerStyles.anchor)
+    wrapperStyle.transformOrigin = anchorToTransformOrigin(appliedStyles.anchor)
   }
 
+  // Iframe fades in after height is measured; FAB stays visible immediately
+  const iframeOpacity = measured ? (appliedStyles && appliedStyles.opacity < 100 ? appliedStyles.opacity / 100 : 1) : 0
+
   return (
-    <div ref={(el) => { observerRef.current = el; wrapperRef?.(el) }} style={wrapperStyle}>
+    <div ref={(el) => { observerRef.current = el; wrapperRef?.(el) }} className="inserted-section section-hover-zone" style={wrapperStyle}>
       <iframe
         ref={ref}
         srcDoc={wrapSrcdoc(html)}
@@ -2290,18 +2366,19 @@ function InsertedSection({ sectionId, html, activeSectionId, schema, schemaValue
           height,
           display: 'block',
           overflow: 'hidden',
+          opacity: iframeOpacity,
+          transition: 'opacity 0.3s ease',
         }}
         title="Generated section"
       />
-      {/* Click overlay — iframes swallow pointer events, so this captures double-tap */}
-      <div
-        onDoubleClick={() => onSelect?.(sectionId)}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          cursor: 'default',
-        }}
-      />
+      {/* Dismiss overlay — when editor is open, clicks bubble to canvas onDeselectBlock → dismisses panel */}
+      {isEditorOpen && (
+        <div style={{ position: 'absolute', inset: 0, zIndex: 2, cursor: 'default' }} />
+      )}
+      {/* Edit Section FAB — top-right, hidden when editor is open for this section */}
+      {!isEditorOpen && (
+        <EditSectionFab onClick={() => { onSelect?.(sectionId) }} />
+      )}
     </div>
   )
 }

@@ -3861,6 +3861,8 @@ function De(e, t = 1) {
       o(!0);
       const i = setTimeout(() => o(!1), t * 1e3);
       return () => clearTimeout(i);
+    } else {
+      o(!1);
     }
   }, [e, t]), n;
 }
@@ -3887,8 +3889,10 @@ function Eo(e) {
   } = e, d = k(() => So(t, $e.container), [t]), u = w(null), p = w(null), m = w(null), f = w(null), [h, _] = v(1), [E, T] = v(1), F = C(() => {
     if (!p.current || !f.current || !m.current)
       return;
-    const y = p.current.clientWidth / f.current.clientWidth, N = Number(
-      (m.current.clientHeight / f.current.clientHeight).toFixed(3)
+    const _fw = f.current.clientWidth, _fh = f.current.clientHeight;
+    if (!_fw || !_fh) { T(1); _(1); return; }
+    const y = p.current.clientWidth / _fw, N = Number(
+      (m.current.clientHeight / _fh).toFixed(3)
     ), I = l ? Math.min(y, N) : y;
     _(l ? 1 + Math.max(0, y - I) : y), !a && I >= 1 ? T(1) : T(Math.max(0.1, I));
   }, [l, a]);
@@ -4282,7 +4286,7 @@ const dn = B(Fa), Ca = "_container_1i7v7_3", Ra = "_sizeSmall_1i7v7_20", Sa = "_
   hoverInput: Pa,
   hoverOption: $a,
   label: za
-}, $t = "Field";
+}, $t = "Input field";
 function Wa(e) {
   const { isInteractive: t, inputRate: n = 100 } = e, [o, i] = v(""), [a, l] = v(!1);
   return A(() => {
@@ -4593,7 +4597,7 @@ function Si({
   ] });
 }
 const Ve = B(Si), Wt = 1, Ei = 0.04;
-function Mi({ attachment: e, undocked: t, onClose: n }) {
+function Mi({ attachment: e, undocked: t, onClose: n, isHidden: _h }) {
   const { userTheme: o, themePacks: i, setPack: a } = Ne(), l = k(() => o.name, [o]), c = C(
     (s, d) => {
       const u = s.name, p = Math.floor(d / Wt);
@@ -4619,7 +4623,7 @@ function Mi({ attachment: e, undocked: t, onClose: n }) {
     },
     [l, a]
   );
-  return /* @__PURE__ */ r(U, { attachment: e, undocked: t, children: /* @__PURE__ */ g(U.Panel, { children: [
+  return /* @__PURE__ */ r(U, { attachment: e, undocked: t, isHidden: _h, children: /* @__PURE__ */ g(U.Panel, { children: [
     /* @__PURE__ */ r(U.Header, { children: "Themes" }),
     /* @__PURE__ */ r(U.Body, { padding: !0, children: /* @__PURE__ */ r(
       Ve,
@@ -4633,7 +4637,7 @@ function Mi({ attachment: e, undocked: t, onClose: n }) {
   ] }) });
 }
 const Li = B(Mi), Ut = 2, Ai = 0.04;
-function Ni({ attachment: e, undocked: t, onClose: n }) {
+function Ni({ attachment: e, undocked: t, onClose: n, isHidden: _h }) {
   const { userTheme: o, fontPacks: i, setPack: a } = Ne(), l = k(
     () => `${o.fonts.headingFont.name}_${o.fonts.paragraphFont.name}`,
     [o]
@@ -4657,7 +4661,7 @@ function Ni({ attachment: e, undocked: t, onClose: n }) {
     },
     [l, o, a]
   );
-  return /* @__PURE__ */ r(U, { attachment: e, undocked: t, children: /* @__PURE__ */ g(U.Panel, { children: [
+  return /* @__PURE__ */ r(U, { attachment: e, undocked: t, isHidden: _h, children: /* @__PURE__ */ g(U.Panel, { children: [
     /* @__PURE__ */ r(U.Header, { children: "Recommended Font Packs" }),
     /* @__PURE__ */ r(U.Body, { padding: !0, children: /* @__PURE__ */ r(
       Ve,
@@ -4671,7 +4675,7 @@ function Ni({ attachment: e, undocked: t, onClose: n }) {
   ] }) });
 }
 const Ii = B(Ni), jt = 2, Ti = 0.04;
-function Hi({ attachment: e, undocked: t, onClose: n }) {
+function Hi({ attachment: e, undocked: t, onClose: n, isHidden: _h }) {
   const { userTheme: o, colorPacks: i, setPack: a } = Ne(), l = k(
     () => JSON.stringify(o.color),
     [o]
@@ -4695,7 +4699,7 @@ function Hi({ attachment: e, undocked: t, onClose: n }) {
     },
     [l, o, a]
   );
-  return /* @__PURE__ */ r(U, { attachment: e, undocked: t, children: /* @__PURE__ */ g(U.Panel, { children: [
+  return /* @__PURE__ */ r(U, { attachment: e, undocked: t, isHidden: _h, children: /* @__PURE__ */ g(U.Panel, { children: [
     /* @__PURE__ */ r(U.Header, { children: "Recommended Color Packs" }),
     /* @__PURE__ */ r(U.Body, { padding: !0, children: /* @__PURE__ */ r(
       Ve,
@@ -4709,7 +4713,7 @@ function Hi({ attachment: e, undocked: t, onClose: n }) {
   ] }) });
 }
 const Bi = B(Hi), Vt = 2, Di = 0.04;
-function Oi({ attachment: e, undocked: t, onClose: n }) {
+function Oi({ attachment: e, undocked: t, onClose: n, isHidden: _h }) {
   const { userTheme: o, buttonPacks: i, setPack: a } = Ne(), l = k(
     () => JSON.stringify(o.buttons),
     [o]
@@ -4740,7 +4744,7 @@ function Oi({ attachment: e, undocked: t, onClose: n }) {
     },
     [l, o, a]
   );
-  return /* @__PURE__ */ r(U, { attachment: e, undocked: t, children: /* @__PURE__ */ g(U.Panel, { children: [
+  return /* @__PURE__ */ r(U, { attachment: e, undocked: t, isHidden: _h, children: /* @__PURE__ */ g(U.Panel, { children: [
     /* @__PURE__ */ r(U.Header, { children: "Recommended Button Packs" }),
     /* @__PURE__ */ r(U.Body, { padding: !0, children: /* @__PURE__ */ r(
       Ve,
@@ -4754,7 +4758,7 @@ function Oi({ attachment: e, undocked: t, onClose: n }) {
   ] }) });
 }
 const Pi = B(Oi), Gt = 2, $i = 0.04;
-function zi({ attachment: e, undocked: t, onClose: n }) {
+function zi({ attachment: e, undocked: t, onClose: n, isHidden: _h }) {
   const { userTheme: o, formPacks: i, setPack: a } = Ne(), l = k(
     () => JSON.stringify(o.form),
     [o]
@@ -4786,7 +4790,7 @@ function zi({ attachment: e, undocked: t, onClose: n }) {
     },
     [l, o, a]
   );
-  return /* @__PURE__ */ r(U, { attachment: e, undocked: t, children: /* @__PURE__ */ g(U.Panel, { children: [
+  return /* @__PURE__ */ r(U, { attachment: e, undocked: t, isHidden: _h, children: /* @__PURE__ */ g(U.Panel, { children: [
     /* @__PURE__ */ r(U.Header, { children: "Recommended Form Packs" }),
     /* @__PURE__ */ r(U.Body, { padding: !0, children: /* @__PURE__ */ r(
       Ve,
@@ -4809,7 +4813,7 @@ function qi({ depth: e = 0, isActive: t = !1 }) {
     if (!a) return;
     _setHiding(true);
     clearTimeout(_exitTimer.current);
-    _exitTimer.current = setTimeout(() => { l(null); i(null); _setHiding(false); }, 180);
+    _exitTimer.current = setTimeout(() => { l(null); i(null); _setHiding(false); s.current = null; }, 180);
   }, [a]),
   d = C(
     (f, h) => {
@@ -4884,7 +4888,7 @@ function qi({ depth: e = 0, isActive: t = !1 }) {
       onClose: () => p("forms")
     },
     "forms"
-  ) : null : null, [a, o, p]);
+  ) : null : null, [a, o, p, _hiding]);
   return /* @__PURE__ */ g(mr, { title: "Styles", depth: e, isActive: t, children: [
     /* @__PURE__ */ r(
       Pe,
@@ -7195,7 +7199,9 @@ const b = {
       background: 2,
       headings: 0,
       buttons: [0, 2],
-      buttonsNoFill: [0, 2],
+      buttonsNoFill: [0, 3],
+      buttonsPreview: [2, 0],
+      buttonsNoFillPreview: [0, 3],
       form: [0, 4, 0, 4]
     },
     fonts: {
@@ -7213,14 +7219,14 @@ const b = {
     },
     buttons: {
       packs: ["custom"],
-      primary: { fill: !1, shape: "pill", borderRadius: ["1em", "1em", "1em", "1em"], padding: { x: "1.5em", y: "1em" }, outline: "1px" },
-      secondary: { fill: !1, shape: "pill", borderRadius: ["1em", "1em", "1em", "1em"], padding: { x: "1.5em", y: "1em" }, outline: "1px" },
-      tertiary: { fill: !1, shape: "underline", borderRadius: ["0em", "0em", "0em", "0em"], padding: { x: "1.5em", y: "1em" }, outline: "1px" }
+      primary: { fill: !0, shape: "square", borderRadius: ["0em", "0em", "0em", "0em"], padding: { x: "1.5em", y: "1em" }, outline: "0px", textTransform: "uppercase", fontWeight: 400 },
+      secondary: { fill: !1, shape: "square", borderRadius: ["0em", "0em", "0em", "0em"], padding: { x: "1.5em", y: "1em" }, outline: "1px", textTransform: "uppercase", fontWeight: 400 },
+      tertiary: { fill: !1, shape: "underline", borderRadius: ["0em", "0em", "0em", "0em"], padding: { x: "1.5em", y: "1em" }, outline: "0px", textTransform: "uppercase", fontWeight: 400 }
     },
     form: {
       packs: ["custom"],
       input: { fill: !1, shape: "underline", outline: "1px", borderRadius: ["0em", "0em", "0em", "0em"] },
-      option: { button: !1, fill: !1, shape: "circle", outline: "1px", borderRadius: ["1em", "1em", "1em", "1em"] }
+      option: { button: !1, fill: !1, shape: "square", outline: "1px", borderRadius: ["0em", "0em", "0em", "0em"] }
     }
   },
   {
