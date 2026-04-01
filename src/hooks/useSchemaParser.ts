@@ -13,9 +13,15 @@ import type { TabbedComponentSchema } from '../types/schema-extensions'
 export function useSchemaParser(code: string): TabbedComponentSchema | null {
   return useMemo(() => {
     try {
-      // Find the start of the schema declaration
-      const marker = code.indexOf('export const schema')
-      if (marker < 0) return null
+      // Find the start of the schema declaration — try multiple patterns
+      // Haiku sometimes omits 'export' or uses different declaration styles
+      let marker = code.indexOf('export const schema')
+      if (marker < 0) marker = code.indexOf('const schema =')
+      if (marker < 0) marker = code.indexOf('const schema=')
+      if (marker < 0) {
+        console.warn('[useSchemaParser] No schema declaration found in code. Code preview:', code.slice(0, 300))
+        return null
+      }
 
       // Find the opening brace
       const braceStart = code.indexOf('{', marker)

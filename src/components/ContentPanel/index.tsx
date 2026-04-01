@@ -127,7 +127,7 @@ function FieldRow({
         display: 'flex',
         justifyContent: 'flex-end',
       }}>
-        {field.type === 'string' && (
+        {(field.type === 'string' || (field.type as string) === 'image') && (
           <StringInput value={String(value)} onChange={onChange} />
         )}
         {field.type === 'number' && (
@@ -148,6 +148,25 @@ function FieldRow({
         )}
         {field.type === 'boolean' && (
           <ToggleSwitch value={Boolean(value)} onChange={onChange} />
+        )}
+        {(field.type as string) === 'select' && (
+          <select
+            value={String(value)}
+            onChange={(e) => onChange(e.target.value)}
+            style={{
+              fontSize: 13,
+              padding: '4px 8px',
+              borderRadius: 4,
+              border: '1px solid #ddd',
+              background: '#fff',
+              color: '#1a1a1a',
+              minWidth: 120,
+            }}
+          >
+            {((field as any).options || []).map((opt: string) => (
+              <option key={opt} value={opt}>{opt}</option>
+            ))}
+          </select>
         )}
       </div>
     </div>

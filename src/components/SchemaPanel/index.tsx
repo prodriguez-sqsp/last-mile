@@ -89,13 +89,25 @@ function SchemaFieldControl({
         {field.label || fieldKey}
       </label>
 
-      {field.type === 'string' && (
+      {(field.type === 'string' || (field.type as string) === 'image') && (
         <input
           type="text"
           value={String(value)}
           onChange={(e) => onChange(e.target.value)}
           style={inputStyle}
         />
+      )}
+
+      {(field.type as string) === 'select' && (
+        <select
+          value={String(value)}
+          onChange={(e) => onChange(e.target.value)}
+          style={{ ...inputStyle, padding: '4px 8px' }}
+        >
+          {((field as any).options || []).map((opt: string) => (
+            <option key={opt} value={opt}>{opt}</option>
+          ))}
+        </select>
       )}
 
       {field.type === 'number' && (
