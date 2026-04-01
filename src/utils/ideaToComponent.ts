@@ -1,4 +1,5 @@
 import type { TabbedComponentSchema } from '../types/schema-extensions'
+import { fetchWithRetry } from '../pipeline/fetchWithRetry'
 
 /**
  * Transforms raw HTML section into a React component string with a
@@ -99,22 +100,34 @@ export async function transformIdeaToComponent(
 HTML:
 ${htmlContent}`
 
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-    body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 8000,
-      system: TRANSFORM_SYSTEM_PROMPT,
-      messages: [{ role: 'user', content: userMessage }],
-    }),
-    signal,
-  })
+  // Combine user abort signal with a 90s timeout
+  const timeoutController = new AbortController()
+  const timeout = setTimeout(() => timeoutController.abort(), 90_000)
+  const combinedSignal = signal
+    ? AbortSignal.any([signal, timeoutController.signal])
+    : timeoutController.signal
+
+  let response: Response
+  try {
+    response = await fetchWithRetry('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 8000,
+        system: TRANSFORM_SYSTEM_PROMPT,
+        messages: [{ role: 'user', content: userMessage }],
+      }),
+      signal: combinedSignal,
+    })
+  } finally {
+    clearTimeout(timeout)
+  }
 
   if (!response.ok) {
     const err = await response.text()

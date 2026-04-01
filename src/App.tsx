@@ -501,7 +501,9 @@ export default function App() {
       })
       .catch((err) => {
         if (abort.signal.aborted) return
-        console.warn('[schema] Transform failed for', sectionId, ':', err)
+        const msg = err instanceof Error ? err.message : String(err)
+        console.error('[schema] Transform failed for', sectionId, ':', msg)
+        // TODO: surface transform errors in UI (needs error state in App)
       })
       .finally(() => {
         if (!abort.signal.aborted) setIsTransforming(false)

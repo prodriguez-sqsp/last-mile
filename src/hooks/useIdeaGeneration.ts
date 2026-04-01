@@ -4,6 +4,7 @@ import { buildImageCatalog } from '../pipeline/buildImageCatalog'
 import { buildGenerateIdeaRequests } from '../pipeline/generateIdeas'
 import { extractAndEmitIdeas } from '../pipeline/extractAndEmitIdeas'
 import { generateIntent } from '../pipeline/generateIntent'
+import { fetchWithRetry } from '../pipeline/fetchWithRetry'
 import { DEFAULT_POSITIONS } from '../pipeline/types'
 import context from '../../turley.context.json'
 
@@ -103,7 +104,7 @@ export function useIdeaGeneration(apiKey: string) {
         if (controller.signal.aborted) return
 
         console.log('[pipeline] Fetching position', req.position)
-        const response = await fetch(req.url, req.init)
+        const response = await fetchWithRetry(req.url, req.init)
         console.log('[pipeline] Response status:', response.status)
         if (!response.ok) {
           const text = await response.text()
