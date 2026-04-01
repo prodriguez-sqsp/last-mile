@@ -76,15 +76,16 @@ ${params.imageCatalog}`
   const text = data.content?.[0]?.text?.trim()
   if (!text) throw new Error('Empty response from intent preflight')
 
-  // Parse JSON — handle potential markdown wrapping
+  // Strip markdown fences if present (```json ... ``` or ``` ... ```)
   let jsonStr = text
-  const fenceStart = text.indexOf('```')
-  if (fenceStart >= 0) {
-    const contentStart = text.indexOf('\n', fenceStart)
-    const fenceEnd = text.lastIndexOf('```')
-    if (contentStart >= 0 && fenceEnd > contentStart) {
-      jsonStr = text.slice(contentStart + 1, fenceEnd).trim()
-    }
+    .replace(/^```(?:json)?\s*\n?/m, '')
+    .replace(/\n?```\s*$/m, '')
+    .trim()
+
+  // If it still doesn't start with [, try to find the array
+  if (!jsonStr.startsWith('[')) {
+    const arrStart = jsonStr.indexOf('[')
+    if (arrStart >= 0) jsonStr = jsonStr.slice(arrStart)
   }
 
   const briefs = JSON.parse(jsonStr) as PositionBrief[]
