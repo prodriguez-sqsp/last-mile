@@ -2317,11 +2317,13 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       if (doc && field.binding && field.target) {
         switch (field.binding) {
           case 'cssVar': {
-            // setProperty works instantly (flash-free) when HTML uses var(--schema-*)
             const cssVal = field.unit ? `${value}${field.unit}` : newStr
             doc.documentElement.style.setProperty(field.target, cssVal)
-            // Don't set applied — always also do legacy for CSS vars as safety net
-            // (Haiku sometimes uses hardcoded values instead of var() references)
+            // If HTML uses var(--schema-*), setProperty is sufficient (flash-free)
+            // If HTML uses hardcoded values, fall through to legacy string replacement
+            if (html.includes(`var(${field.target})`)) {
+              applied = true
+            }
             break
           }
           case 'textContent': {
