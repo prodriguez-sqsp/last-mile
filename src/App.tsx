@@ -2268,9 +2268,15 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       setTimeout(measureHeight, delay)
     )
 
+    // Fallback: if no valid height after 5s, use min-height so section is always visible
+    const fallbackTimer = setTimeout(() => {
+      setHeight(prev => prev > 0 ? prev : 600)
+    }, 5000)
+
     return () => {
       iframe.removeEventListener('load', onLoad)
       timers.forEach(clearTimeout)
+      clearTimeout(fallbackTimer)
     }
   }, [])
 

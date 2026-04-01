@@ -113,15 +113,88 @@ Measured, purposeful motion. One entrance animation sequence — elements reveal
 **Ambitious sections:**
 Earned complexity. Spatial experiences with Three.js, interactive Canvas elements, or rich GSAP choreography — because the compositional idea demands depth that flat HTML can't achieve.
 
-Three.js requirements (when the brief calls for it):
-- Renderer: ACESFilmicToneMapping (non-negotiable), exposure 0.9–1.3, PCFSoftShadowMap, pixel ratio capped at 2
-- Materials: MeshStandardMaterial or MeshPhysicalMaterial only. Never MeshBasicMaterial or wireframe.
-- Lighting: minimum 3 sources (key DirectionalLight with shadows + fill HemisphereLight at low intensity + accent SpotLight/PointLight for rim separation). Match color temperature to brand.
-- Camera: FOV 35–50 (never default 75). Lerped mouse response with inertia, not OrbitControls. For auto-rotation: sine-based circular path, not OrbitControls.autoRotate.
-- Photographs: load from catalog onto PlaneGeometry with MeshPhysicalMaterial. Tilt slightly (rotateY ±5–15°), stagger Z-positions. Brand-dependent surface treatment (matte for museum, glossy clearcoat for luxury, emissive edges for tech).
-- Atmosphere: scene.background from brand palette, FogExp2 for depth, ground plane with receiveShadow.
-- Post-processing: UnrealBloomPass at restrained settings (strength 0.2–0.4, threshold 0.7–0.9). If the bloom is visible as "glowing," it's too strong.
-- Typography: ALWAYS overlay brand type on the 3D canvas via absolute-positioned HTML. A canvas alone is a tech demo, not a designed section.
+### Three.js Production Checklist
+
+When the brief calls for Three.js, follow this exactly. The difference between a working scene and a broken one is often a single missing setting.
+
+**Renderer — cinematic defaults (non-negotiable):**
+```js
+renderer.toneMapping = THREE.ACESFilmicToneMapping  // #1 setting that separates editorial from tech demo
+renderer.toneMappingExposure = 1.0                   // 0.9–1.3, slightly under-exposed reads cinematic
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+renderer.outputColorSpace = THREE.SRGBColorSpace
+```
+Without ACESFilmicToneMapping, scenes look flat and overexposed. This is non-negotiable.
+
+**Materials — MeshStandardMaterial or MeshPhysicalMaterial exclusively:**
+- Set roughness (0.1–0.9) and metalness (0–1.0) explicitly
+- Use clearcoat and clearcoatRoughness on MeshPhysicalMaterial for realism
+- For emissive glow: emissive color + emissiveIntensity (1–5), pair with UnrealBloomPass
+- NEVER use MeshBasicMaterial, MeshLambertMaterial, or wireframe:true
+
+**Lighting — three-point cinematic setup (minimum 3 sources):**
+- KEY: DirectionalLight with castShadow=true, shadow.mapSize.set(1024,1024), angled for dramatic shadows
+- FILL: HemisphereLight(skyColor, groundColor, 0.3–0.6) — low intensity so key light dominates
+- ACCENT: SpotLight, PointLight, or RectAreaLight behind/beside subject for rim separation
+- Match color temperature to brand: warm (#ffeedd) for organic, neutral (#f5f5f5) for minimal, cool (#ddeeff) for tech
+- NEVER a single AmbientLight at full intensity — flattens all depth
+
+**Camera — directed, not free:**
+- PerspectiveCamera with FOV 35–50 (never default 75)
+- NEVER OrbitControls as primary interaction. Use lerped camera for mouse response:
+```js
+const mouse = { x: 0, y: 0 };
+document.addEventListener('mousemove', (e) => {
+  mouse.x = (e.clientX / window.innerWidth - 0.5) * 2;
+  mouse.y = (e.clientY / window.innerHeight - 0.5) * 2;
+});
+// In animation loop:
+camera.position.x += (mouse.x * 0.5 - camera.position.x) * 0.08;
+camera.position.y += (mouse.y * 0.3 - camera.position.y) * 0.08;
+camera.lookAt(scene.position);
+```
+- For auto-rotation: animate camera on circular path using elapsed time, not OrbitControls.autoRotate
+
+**Photographs as hero elements (never geometric primitives):**
+- Load catalog images with THREE.TextureLoader onto PlaneGeometry
+- Image planes use MeshPhysicalMaterial with the loaded texture as map
+- Tilt slightly (rotateY ±5–15°), stagger Z-positions from -2 to +4 for parallax
+- Brand-dependent surface treatment:
+  - Museum/Art: matte (roughness 0.6–0.8, metalness 0), soft directional shadows, warm lighting
+  - Luxury: glossy clearcoat (clearcoat 1.0, clearcoatRoughness 0.05, roughness 0.1, metalness 0.3)
+  - Tech: subtle emissive edge glow, bloom highlighting borders, cool rim lighting
+  - Organic: soft texture (roughness 0.5–0.7), warm hemisphere lighting
+- NEVER use standalone geometric primitives (spheres, cubes, toruses) as the hero subject — they look like beginner demos. Primitives are fine as supporting/environmental elements only.
+
+**Scene atmosphere:**
+- scene.background = new THREE.Color from brand palette (never black, never default)
+- scene.fog = new THREE.FogExp2(brandBgColor, 0.015–0.05) for depth
+- Ground plane: large PlaneGeometry with MeshStandardMaterial, receiveShadow=true, brand-derived color
+
+**Post-processing — restrained cinematic grading:**
+- EffectComposer with RenderPass + UnrealBloomPass(resolution, strength=0.2–0.4, radius=0.4, threshold=0.7–0.9)
+- Use composer.render() instead of renderer.render()
+- If the bloom is visible as "glowing," it's too strong. The goal is cinematic atmosphere, not glow.
+
+**HTML typography overlay (required):**
+- Three.js canvas fills the section (position: absolute, inset: 0)
+- Headlines in the site's display font at clamp(2.5rem, 5vw, 6rem) float over the scene
+- For legibility on 3D: mix-blend-mode: difference, or text-shadow: 0 0 40px rgba(0,0,0,0.3), or position text against a known-dark area
+- Small labels (10–11px uppercase, letter-spacing: 0.08em) at edges
+- A canvas alone with no text is NOT acceptable — it's a tech demo, not a designed section
+
+**Animation — time-based, multi-frequency:**
+```js
+const t = clock.getElapsedTime()
+// Combine sine waves for organic motion:
+mesh.position.y = Math.sin(t * 0.5) * 0.3 + Math.sin(t * 1.3) * 0.1
+// Smooth interpolation for damped movement:
+value += (target - value) * 0.02
+```
+- Animate position, rotation, AND scale simultaneously at different rates
+- NEVER use bare `rotation.y += 0.01`
 
 **Brand personality modulates everything:**
 A luxury brand's Ambitious section is still slow and cinematic. A playful brand's Quiet section might have a tiny easter egg animation. A tech brand's Confident section might have crisper, faster transitions. The position sets the complexity budget; the brand sets the tone.
