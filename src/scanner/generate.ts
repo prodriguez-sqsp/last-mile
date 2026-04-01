@@ -1,4 +1,4 @@
-import type { SiteContext } from '../types'
+import type { SiteContext } from '../pipeline/types'
 import type { ScanResult } from './scan'
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages'

@@ -17,8 +17,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-icons": "^5.6.0",
-    "site-builder-foundation": "file:./vendor/site-builder-foundation-pkg",
-    "turley": "file:./vendor/turley-pkg"
+    "site-builder-foundation": "file:./vendor/site-builder-foundation-pkg"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",

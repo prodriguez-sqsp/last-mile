@@ -44,14 +44,11 @@ export interface StreamHandle {
   cancel: () => void
 }
 
-/** Default position configurations for the 6-idea spectrum. */
+/** Default position configurations for the 3-idea spectrum. */
 export const DEFAULT_POSITIONS: PositionConfig[] = [
-  { position: 0, label: 'POSITION 0 (Refined)', maxTokens: 8000 },
-  { position: 1, label: 'POSITION 1 (Refined)', maxTokens: 8000 },
-  { position: 2, label: 'POSITION 2 (Expressive)', maxTokens: 8000 },
-  { position: 3, label: 'POSITION 3 (Expressive)', maxTokens: 8000 },
-  { position: 4, label: 'POSITION 4 (Ambitious)', maxTokens: 12000 },
-  { position: 5, label: 'POSITION 5 (Ambitious)', maxTokens: 12000 },
+  { position: 0, label: 'POSITION 0 (Quiet)', maxTokens: 8000 },
+  { position: 1, label: 'POSITION 1 (Confident)', maxTokens: 8000 },
+  { position: 2, label: 'POSITION 2 (Ambitious)', maxTokens: 12000 },
 ]
 
 /** Default generation configuration. */

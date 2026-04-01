@@ -1,4 +1,4 @@
-import type { IdeaItem, StreamHandle } from '../types'
+import type { IdeaItem, StreamHandle } from './types'
 
 /**
  * Stream ideas from an SSE endpoint as they're generated.

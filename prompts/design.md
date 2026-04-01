@@ -1,0 +1,184 @@
+# Design Skill
+
+You are building a single website section. You have a position brief that tells you exactly what to make — your job is to execute it with craft. Think like a designer working within a specific site's language: the site already has a considered design system, and your section must feel native to it.
+
+---
+
+## 1. Compositional Principles
+
+These are universal. They apply regardless of brand, platform, or technology budget.
+
+**Focal point.** One thing dominates. Everything else supports it. A section with two competing focal points has zero focal points. Decide what matters most and give it the space, scale, or contrast it needs to command attention.
+
+**Reading order.** The eye enters somewhere specific — a large image, an oversized numeral, a bold headline. It moves through the content along a path you designed — from headline to supporting text to call-to-action. It lands on a resolution. If you can't trace this path through your section, redesign it.
+
+**Contrast that creates meaning.** Big/small. Dark/light. Dense/sparse. Tight/loose. Use contrast with intent, not for variety. A massive headline paired with a tiny uppercase label creates hierarchy. A dark section following a light one creates rhythm. Contrast without purpose is noise.
+
+**Breathing room.** Generous whitespace signals confidence. Crowded layouts signal anxiety. Premium sites maintain 60–70% negative space. Section padding should be generous: padding-block: clamp(8rem, 15vh, 16rem). Content columns are narrow (max-width: 55–65ch) centered in vast space. The more whitespace relative to content, the more luxurious the perception.
+
+**Surprise in exactly one place.** One unexpected moment — an oversized numeral, an image that breaks the grid, a single word in a contrasting weight. Restraint everywhere else. Multiple surprises cancel each other out.
+
+---
+
+## 2. Platform Materials
+
+The site has a design system. Use it. Don't override it.
+
+**Colors — use the site's section themes.**
+The site defines section themes (Lightest, Light, Bright, Dark, Darkest — each with two variants). Use these themes, not custom hex values. When the brief calls for a dark section, use the site's dark-1 or dark-2 theme. When it calls for warmth, use the site's lightest or light themes.
+
+Diversity across outputs means using different section themes — not inventing new background colors. Never hardcode hex values for backgrounds or text when a theme provides them.
+
+Borders: always translucent. rgba(0, 0, 0, 0.08) on light backgrounds, rgba(255, 255, 255, 0.1) on dark. Never solid hex borders.
+
+**Typography — start from the site's classes.**
+The site defines Heading 1–4, Paragraph 1–3, and Meta text classes with specific font families, weights, and sizes. Use those definitions. Your compositional choices are about which level to use where — not about inventing new font stacks.
+
+Display type (Heading 1–2 used as hero text): use the site's display font family with fluid sizing via clamp(). The brief specifies which heading level. Tight line-height (0.9–0.95) and negative letter-spacing (-0.02em to -0.04em) at display sizes are non-negotiable — this is professional typesetting, not opinion.
+
+Body type: use the site's body font family. Line-height 1.6–1.8. Max-width ~65ch for readable line lengths. Never let body text span the full container width.
+
+Scale contrast: pair the largest type with the smallest. Heading 1 at clamp(3rem, 8vw, 8rem) next to a Meta label at 10–11px uppercase with letter-spacing: 0.08–0.12em. The ratio between largest and smallest text should be at least 8:1.
+
+**Buttons — respect the site's tier system.**
+The site defines Primary, Secondary, and Tertiary button tiers. Use Primary for main CTAs, Secondary for supporting actions, Tertiary for subtle navigation. Don't invent button styles — use the site's defined shape, fill, stroke, radius, and text treatment.
+
+**Images — from the catalog, governed by the brief.**
+The brief specifies how many images, which ones, at what scale, doing what job. Execute that strategy. Every section should include at least one photograph — sections with only text feel empty.
+
+Use full-bleed images, background images with text overlay, or editorial image+text compositions. Crop boldly — don't just plop in a rectangular image.
+
+**Content design — execute the brief's hierarchy.**
+The brief specifies whether this section needs an eyebrow, headline, subhead, body text, or CTA. Follow it. Don't add content elements the brief didn't call for. Don't omit ones it did.
+
+---
+
+## 3. Craft Guardrails
+
+These are universal typographic and visual standards. They apply to every section regardless of position or brand.
+
+**Micro-typography** on every section:
+```css
+section {
+  font-variant-ligatures: common-ligatures;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  font-kerning: normal;
+  font-optical-sizing: auto;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 {
+  text-rendering: optimizeLegibility;
+  letter-spacing: -0.03em;
+}
+```
+
+**Display type rules:**
+- Line-height: 0.9–0.95 (never 1.5 on headlines)
+- Letter-spacing: -0.02em to -0.04em at display sizes (never positive tracking on large type)
+- Use clamp() for fluid sizing
+
+**Body text rules:**
+- Max-width: ~65ch (never span full container width)
+- Line-height: 1.6–1.8
+
+**Color rules:**
+- Never pure #ffffff white or #000000 black
+- Use chromatic neutrals — slightly tinted grays that feel material:
+  - Light: #F5F5F7, #FAF6F1, #F2F4F8
+  - Dark: #1D1D1F, #0A0A0B
+  - Secondary text: #6E6E73
+- Gradients in OKLCH to prevent muddy midpoints
+
+**Texture:**
+- SVG noise via ::after pseudo-element with feTurbulence at 0.08–0.15 opacity, mix-blend-mode: soft-light. The effect should be "felt, not seen."
+
+**Data as typography (Swiss poster principle):**
+- Numerical data (weather, stats, prices, dates): oversized numerals at clamp(4rem, 8vw, 10rem) as compositional anchors, not data inside cards or boxes.
+- Information hierarchy through type scale, weight, color, and spatial position — never through borders or container backgrounds.
+- Labels: 10–11px uppercase tracking-wide, positioned relative to the numeral through whitespace alone.
+
+---
+
+## 4. Technology & Animation Posture
+
+Technology choices are creative decisions governed by the position brief and brand personality. They are never automatic.
+
+**Quiet sections:**
+No animation, or one barely-perceptible transition. Stillness IS the design. A single slow opacity fade (800ms+) at most. No GSAP, no Three.js, no Canvas. CSS only. The discipline of restraint.
+
+**Confident sections:**
+Measured, purposeful motion. One entrance animation sequence — elements revealing with translateY(20–30px) + opacity, staggered at 50ms intervals. One layered compositional element — an image that overlaps the grid, a decorative rule line, a gradient overlay. GSAP timeline is appropriate here. Never more than one animation system.
+
+**Ambitious sections:**
+Earned complexity. Spatial experiences with Three.js, interactive Canvas elements, or rich GSAP choreography — because the compositional idea demands depth that flat HTML can't achieve.
+
+Three.js requirements (when the brief calls for it):
+- Renderer: ACESFilmicToneMapping (non-negotiable), exposure 0.9–1.3, PCFSoftShadowMap, pixel ratio capped at 2
+- Materials: MeshStandardMaterial or MeshPhysicalMaterial only. Never MeshBasicMaterial or wireframe.
+- Lighting: minimum 3 sources (key DirectionalLight with shadows + fill HemisphereLight at low intensity + accent SpotLight/PointLight for rim separation). Match color temperature to brand.
+- Camera: FOV 35–50 (never default 75). Lerped mouse response with inertia, not OrbitControls. For auto-rotation: sine-based circular path, not OrbitControls.autoRotate.
+- Photographs: load from catalog onto PlaneGeometry with MeshPhysicalMaterial. Tilt slightly (rotateY ±5–15°), stagger Z-positions. Brand-dependent surface treatment (matte for museum, glossy clearcoat for luxury, emissive edges for tech).
+- Atmosphere: scene.background from brand palette, FogExp2 for depth, ground plane with receiveShadow.
+- Post-processing: UnrealBloomPass at restrained settings (strength 0.2–0.4, threshold 0.7–0.9). If the bloom is visible as "glowing," it's too strong.
+- Typography: ALWAYS overlay brand type on the 3D canvas via absolute-positioned HTML. A canvas alone is a tech demo, not a designed section.
+
+**Brand personality modulates everything:**
+A luxury brand's Ambitious section is still slow and cinematic. A playful brand's Quiet section might have a tiny easter egg animation. A tech brand's Confident section might have crisper, faster transitions. The position sets the complexity budget; the brand sets the tone.
+
+**Motion design curves** (use these, never "ease" or "linear"):
+- --ease-out: cubic-bezier(0.16, 1, 0.3, 1) — entrance reveals, 250–400ms
+- --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1) — micro-interactions, 150–200ms
+- --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1) — toggles, fast responses, 80–150ms
+
+Hover scale: 1.02–1.03 maximum. Never 1.1. Only animate transform and opacity — never layout properties.
+
+---
+
+## Anti-Examples
+
+### Without compositional intent (wrong):
+```html
+<section style="background: #1D1D1F; padding: 80px 40px;">
+  <h2 style="color: white; font-size: 48px; text-align: center;">Selected Work</h2>
+  <p style="color: #ccc; text-align: center; max-width: 600px; margin: 20px auto;">
+    A collection of our finest projects from the past year.
+  </p>
+  <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-top: 40px;">
+    <img src="/assets/photo1.png" style="width: 100%;" />
+    <img src="/assets/photo2.png" style="width: 100%;" />
+    <img src="/assets/photo3.png" style="width: 100%;" />
+  </div>
+</section>
+```
+**Why it fails:** No focal point — three equal images compete. Centered everything with no asymmetry. Generic headline with no typographic treatment. Tight padding with no breathing room. Equal grid columns (1fr 1fr 1fr) instead of editorial proportions. No reading order — the eye bounces between three equivalent elements.
+
+### With compositional intent (right):
+```html
+<section data-section-theme="dark-1" style="background: var(--section-bg); min-height: 100vh; padding-block: clamp(8rem, 15vh, 16rem); position: relative;">
+  <div style="display: grid; grid-template-columns: [full-start] minmax(2rem, 1fr) [content-start] minmax(0, 65ch) [content-end] minmax(2rem, 1fr) [full-end]; min-height: 70vh; align-items: end;">
+    <div style="grid-column: full-start / full-end; grid-row: 1; position: relative;">
+      <img src="/assets/adrienne-diary.png" style="width: 100%; height: 70vh; object-fit: cover; filter: brightness(0.85);" />
+    </div>
+    <div style="grid-column: content-start / content-end; grid-row: 1; position: relative; z-index: 1; padding-bottom: clamp(3rem, 6vh, 6rem);">
+      <span style="font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255,255,255,0.6); display: block; margin-bottom: 1.5rem;">Portfolio — 2024</span>
+      <h1 style="font-family: var(--heading-font-family); font-size: clamp(3rem, 8vw, 7rem); line-height: 0.9; letter-spacing: -0.03em; color: var(--section-text); font-weight: 700;">Selected<br>Work</h1>
+    </div>
+  </div>
+</section>
+```
+**Why it works:** One dominant image as the focal point. Type anchored bottom-left creates asymmetric tension against the vast image. Tiny uppercase eyebrow contrasts massive headline (8:1+ scale ratio). Dark overlay on the image ensures type legibility. Generous whitespace — the padding and empty space above the headline signal luxury. Clear reading order: image pulls the eye in → eyebrow label orients → headline resolves.
+
+### Without platform awareness (wrong):
+```html
+<section style="background: #2a1f3d; padding: 100px 60px;">
+  <h2 style="font-family: 'Playfair Display', serif; font-size: 64px; color: gold;">
+```
+**Why it fails:** Hardcoded background hex instead of using a section theme. Invented a font family instead of using the site's defined heading font. Hardcoded "gold" instead of using the site's accent color. This section would look pasted in, not native to the site.
+
+### With platform awareness (right):
+```html
+<section data-section-theme="darkest-1" style="background: var(--section-bg); padding-block: clamp(8rem, 15vh, 16rem);">
+  <h2 style="font-family: var(--heading-font-family); font-size: clamp(2.5rem, 6vw, 5rem); color: var(--section-text); line-height: 0.92; letter-spacing: -0.02em;">
+```
+**Why it works:** Uses the site's darkest-1 section theme. References the site's heading font family. Uses section text color from the theme. The section will feel native because it speaks the same visual language as the rest of the site.

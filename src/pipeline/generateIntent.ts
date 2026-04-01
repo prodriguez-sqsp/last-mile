@@ -1,0 +1,97 @@
+import intentPrompt from '../../prompts/intent.md?raw'
+
+const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages'
+
+/** A single position brief from the intent preflight. */
+export interface PositionBrief {
+  position: number
+  label: string
+  compositionalIdea: string
+  eyePath: string
+  contentHierarchy: Record<string, unknown>
+  imageStrategy: Array<Record<string, unknown>>
+  layoutPosture: string
+  sectionTheme: string
+  technologyBudget: string
+  exclusions: string[]
+}
+
+/**
+ * Run the intent preflight: one fast API call that produces 3 position-specific
+ * creative briefs from the user prompt + site snapshot.
+ *
+ * These briefs become binding constraints for each parallel generation call.
+ */
+export async function generateIntent(params: {
+  prompt: string
+  siteContext: string
+  cssVars: Record<string, string>
+  imageCatalog: string
+  apiKey: string
+  signal?: AbortSignal
+}): Promise<PositionBrief[]> {
+  const varLines = Object.entries(params.cssVars)
+    .map(([k, v]) => `- var(${k}): ${v}`)
+    .join('\n')
+
+  const userMessage = `${params.prompt}
+
+---
+
+SITE CONTEXT:
+${params.siteContext}
+
+CSS CUSTOM PROPERTIES:
+${varLines}
+
+IMAGE CATALOG:
+${params.imageCatalog}`
+
+  const response = await fetch(ANTHROPIC_API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': params.apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: 4096,
+      system: intentPrompt,
+      messages: [{ role: 'user', content: userMessage }],
+    }),
+    signal: params.signal,
+  })
+
+  if (!response.ok) {
+    const text = await response.text()
+    throw new Error(`Intent preflight error ${response.status}: ${text}`)
+  }
+
+  const data = await response.json() as {
+    content: Array<{ type: string; text: string }>
+  }
+
+  const text = data.content?.[0]?.text?.trim()
+  if (!text) throw new Error('Empty response from intent preflight')
+
+  // Parse JSON — handle potential markdown wrapping
+  let jsonStr = text
+  const fenceStart = text.indexOf('```')
+  if (fenceStart >= 0) {
+    const contentStart = text.indexOf('\n', fenceStart)
+    const fenceEnd = text.lastIndexOf('```')
+    if (contentStart >= 0 && fenceEnd > contentStart) {
+      jsonStr = text.slice(contentStart + 1, fenceEnd).trim()
+    }
+  }
+
+  const briefs = JSON.parse(jsonStr) as PositionBrief[]
+
+  if (!Array.isArray(briefs) || briefs.length !== 3) {
+    throw new Error(`Expected 3 briefs, got ${Array.isArray(briefs) ? briefs.length : typeof briefs}`)
+  }
+
+  return briefs
+}

@@ -1,11 +1,10 @@
 import { useState, useCallback, useMemo, useRef } from 'react'
-import {
-  buildSystemPrompt,
-  buildImageCatalog,
-  buildGenerateIdeaRequests,
-  extractAndEmitIdeas,
-  DEFAULT_POSITIONS,
-} from 'turley'
+import { buildSystemPrompt } from '../pipeline/buildSystemPrompt'
+import { buildImageCatalog } from '../pipeline/buildImageCatalog'
+import { buildGenerateIdeaRequests } from '../pipeline/generateIdeas'
+import { extractAndEmitIdeas } from '../pipeline/extractAndEmitIdeas'
+import { generateIntent } from '../pipeline/generateIntent'
+import { DEFAULT_POSITIONS } from '../pipeline/types'
 import context from '../../turley.context.json'
 
 export interface IdeaItem {
@@ -18,9 +17,6 @@ export interface IdeaItem {
   _partial?: boolean
 }
 
-// Use positions 0 (Refined), 2 (Expressive), 4 (Ambitious) for variety
-const THREE_POSITIONS = [DEFAULT_POSITIONS[0], DEFAULT_POSITIONS[2], DEFAULT_POSITIONS[4]]
-
 export function useIdeaGeneration(apiKey: string) {
   const [ideas, setIdeas] = useState<IdeaItem[]>([])
   const [isGenerating, setIsGenerating] = useState(false)
@@ -28,10 +24,8 @@ export function useIdeaGeneration(apiKey: string) {
   const [activeDividerIndex, setActiveDividerIndex] = useState<number | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
-  const systemPrompt = useMemo(() => {
-    const imageCatalog = buildImageCatalog(context.imageDescriptions)
-    return buildSystemPrompt(context.llmContext, context.cssVariables, imageCatalog)
-  }, [])
+  // Pre-compute the image catalog (stable across renders)
+  const imageCatalog = useMemo(() => buildImageCatalog(context.imageDescriptions), [])
 
   const dismiss = useCallback((dividerIndex: number) => {
     if (activeDividerIndex === dividerIndex) {
@@ -62,11 +56,35 @@ export function useIdeaGeneration(apiKey: string) {
     setError(null)
 
     try {
+      // --- Phase 1: Intent preflight ---
+      console.log('[pipeline] Running intent preflight...')
+      const briefs = await generateIntent({
+        prompt,
+        siteContext: context.llmContext,
+        cssVars: context.cssVariables,
+        imageCatalog,
+        apiKey,
+        signal: controller.signal,
+      })
+      console.log('[pipeline] Intent briefs received:', briefs.map(b => b.label))
+
+      if (controller.signal.aborted) return
+
+      // --- Phase 2: Build per-position system prompts with briefs ---
+      const perPositionPrompts = briefs.map(brief =>
+        buildSystemPrompt(
+          context.llmContext,
+          context.cssVariables,
+          imageCatalog,
+          JSON.stringify(brief, null, 2),
+        )
+      )
+
       const requests = buildGenerateIdeaRequests({
         prompt,
-        systemPrompt,
+        systemPrompt: perPositionPrompts,
         apiKey,
-        config: { positions: THREE_POSITIONS },
+        config: { positions: DEFAULT_POSITIONS },
       })
 
       // Add browser-access header and our abort signal to each request
@@ -84,9 +102,9 @@ export function useIdeaGeneration(apiKey: string) {
         }
         if (controller.signal.aborted) return
 
-        console.log('[turley] Fetching position', req.position)
+        console.log('[pipeline] Fetching position', req.position)
         const response = await fetch(req.url, req.init)
-        console.log('[turley] Response status:', response.status)
+        console.log('[pipeline] Response status:', response.status)
         if (!response.ok) {
           const text = await response.text()
           throw new Error(`API error ${response.status}: ${text}`)
@@ -116,6 +134,10 @@ export function useIdeaGeneration(apiKey: string) {
 
             try {
               const event = JSON.parse(data)
+              // Debug: log all event types to diagnose empty responses
+              if (event.type !== 'content_block_delta') {
+                console.log('[pipeline] SSE event:', event.type, event.stop_reason || '', JSON.stringify(event).slice(0, 200))
+              }
               if (event.type === 'error') {
                 throw new Error(event.error?.message || 'Stream error')
               }
@@ -123,8 +145,13 @@ export function useIdeaGeneration(apiKey: string) {
                 contentText += event.delta.text
                 extractAndEmitIdeas(contentText, parsePos, (idea: IdeaItem, newPos: number) => {
                   parsePos = newPos
+                  // Tag partials with the request's known position — each request
+                  // generates exactly 1 idea, so we always know which position it is
+                  if (idea.position === undefined) {
+                    idea.position = req.position
+                  }
                   ideasEmitted++
-                  console.log('[turley] Idea emitted:', idea.title || '(partial)', 'position:', idea.position)
+                  console.log('[pipeline] Idea emitted:', idea.title || '(partial)', 'position:', idea.position)
                   setIdeas(prev => {
                     const idx = prev.findIndex(i => i.position === idea.position)
                     if (idx >= 0) {
@@ -137,7 +164,9 @@ export function useIdeaGeneration(apiKey: string) {
                 })
               }
             } catch (e) {
-              if (e instanceof Error && e.message !== 'Stream error') {
+              // Re-throw real errors (stream errors, overloaded, etc.)
+              // Only swallow JSON parse errors from malformed SSE chunks
+              if (e instanceof SyntaxError) {
                 // Skip malformed SSE JSON
               } else {
                 throw e
@@ -145,7 +174,7 @@ export function useIdeaGeneration(apiKey: string) {
             }
           }
         }
-        console.log('[turley] Position', req.position, 'done. Content length:', contentText.length)
+        console.log('[pipeline] Position', req.position, 'done. Content length:', contentText.length)
       }
 
       const results = await Promise.allSettled(
@@ -158,17 +187,16 @@ export function useIdeaGeneration(apiKey: string) {
       const failures = results.filter(r => r.status === 'rejected') as PromiseRejectedResult[]
       if (failures.length > 0) {
         const msg = failures[0].reason instanceof Error ? failures[0].reason.message : String(failures[0].reason)
-        console.error('[turley] Generation error:', msg)
+        console.error('[pipeline] Generation error:', msg)
         setError(msg)
       } else if (ideasEmitted === 0) {
-        // All requests succeeded but no ideas were parsed — something is wrong
-        console.error('[turley] No ideas parsed from successful responses')
+        console.error('[pipeline] No ideas parsed from successful responses')
         setError('No ideas generated — try a different prompt')
       }
     } catch (err) {
       if (!controller.signal.aborted) {
         const msg = err instanceof Error ? err.message : 'Generation failed'
-        console.error('[turley] Unexpected error:', msg)
+        console.error('[pipeline] Unexpected error:', msg)
         setError(msg)
       }
     } finally {
@@ -176,7 +204,7 @@ export function useIdeaGeneration(apiKey: string) {
         setIsGenerating(false)
       }
     }
-  }, [apiKey, systemPrompt])
+  }, [apiKey, imageCatalog])
 
   return { ideas, isGenerating, error, generate, dismiss, activeDividerIndex }
 }
