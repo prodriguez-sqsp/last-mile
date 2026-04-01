@@ -31,7 +31,7 @@ import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
 import { useIdeaGeneration } from './hooks/useIdeaGeneration'
 import { useSchemaParser } from './hooks/useSchemaParser'
 import { useContainerStyles } from './hooks/useContainerStyles'
-import { transformIdeaToComponent, buildSchemaUpdateMessage } from './utils/ideaToComponent'
+import { transformIdeaToComponent, buildSchemaUpdateMessage, inferBindings } from './utils/ideaToComponent'
 import { buildContainerTransform, anchorToTransformOrigin } from './types/schema-extensions'
 import DitheringShader from './components/DitheringShader'
 import ToolboxDrawer from './components/ToolboxDrawer'
@@ -403,7 +403,11 @@ export default function App() {
   // Active section's data
   const activeSection = insertedSections.find(s => s.id === activeSectionId) ?? null
   const activeSectionCode = activeSection?.code ?? ''
-  const activeSectionSchema = useSchemaParser(activeSectionCode)
+  const activeSectionSchemaRaw = useSchemaParser(activeSectionCode)
+  const activeSectionSchema = useMemo(
+    () => activeSectionSchemaRaw ? inferBindings(activeSectionSchemaRaw) : null,
+    [activeSectionSchemaRaw]
+  )
   const activeSectionSchemaValues = activeSection?.schemaValues ?? {}
 
   const updateSectionCode = useCallback((sectionId: string, code: string) => {
