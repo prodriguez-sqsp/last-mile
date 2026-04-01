@@ -75,33 +75,44 @@ The weak version gives the generator nothing to execute. "Clean and simple" is n
 
 ## Output format
 
-Return a JSON array of exactly 3 objects:
+You MUST produce exactly 3 briefs — one for each position (Quiet, Confident, Ambitious). Each brief must be compositionally distinct. Never duplicate or repeat the same approach across positions.
+
+Return a JSON object with a `briefs` array containing exactly 3 objects:
 
 ```json
-[
-  {
-    "position": 0,
-    "label": "Quiet",
-    "compositionalIdea": "...",
-    "eyePath": "...",
-    "contentHierarchy": {
-      "eyebrow": null,
-      "headline": { "level": "h1", "text": "...", "treatment": "..." },
-      "subhead": null,
-      "body": null,
-      "cta": null
+{
+  "briefs": [
+    {
+      "position": 0,
+      "label": "Quiet",
+      "compositionalIdea": "1-2 sentences",
+      "eyePath": "1-2 sentences",
+      "contentHierarchy": {
+        "eyebrow": "text or null",
+        "headline": "text or null",
+        "subhead": "text or null",
+        "body": "text or null",
+        "cta": "text or null"
+      },
+      "imageStrategy": [
+        { "image": "public/assets/filename.png", "role": "hero", "scale": "full-bleed", "treatment": "1 sentence" }
+      ],
+      "layoutPosture": "1 sentence",
+      "sectionTheme": "dark-1",
+      "technologyBudget": "1 sentence",
+      "exclusions": ["no animation", "no buttons"]
     },
-    "imageStrategy": [
-      { "image": "public/assets/filename.png", "role": "hero", "scale": "full-bleed", "treatment": "..." }
-    ],
-    "layoutPosture": "...",
-    "sectionTheme": "dark-1",
-    "technologyBudget": "CSS only, no animation",
-    "exclusions": ["no animation", "no buttons", "no body text"]
-  },
-  { "position": 1, "label": "Confident", ... },
-  { "position": 2, "label": "Ambitious", ... }
-]
-```
-
-Return ONLY the JSON array. No markdown, no explanation.
+    {
+      "position": 1,
+      "label": "Confident",
+      "compositionalIdea": "MUST differ from position 0",
+      ...
+    },
+    {
+      "position": 2,
+      "label": "Ambitious",
+      "compositionalIdea": "MUST differ from positions 0 and 1",
+      ...
+    }
+  ]
+}

@@ -2,39 +2,27 @@ import designPrompt from '../../prompts/design.md?raw'
 import technicalContract from '../../prompts/technical-contract.md?raw'
 
 /**
- * Assemble the full system prompt for idea generation.
+ * Assemble the system prompt for idea generation.
  *
- * Reads the Design skill and Technical Contract from markdown files (via Vite ?raw imports),
- * then appends runtime data: the position-specific intent brief, site context, CSS variables,
- * and image catalog.
- *
- * All brand personality comes from siteContext + cssVars + imageCatalog — the skill files
- * are brand-agnostic.
+ * The system prompt is IDENTICAL across all 3 parallel generation calls so
+ * that prompt caching works: position 0 warms the cache, positions 1-2 read
+ * it at 0.1x cost. The position-specific intent brief goes in the user
+ * message, not here.
  */
 export function buildSystemPrompt(
   siteContext: string,
   cssVars: Record<string, string>,
   imageCatalog: string,
-  intentBrief?: string,
 ): string {
   const varLines = Object.entries(cssVars)
     .map(([k, v]) => `- var(${k}): ${v}`)
     .join('\n')
 
-  const sections = [
+  return [
     designPrompt,
     technicalContract,
-  ]
-
-  if (intentBrief) {
-    sections.push(`POSITION BRIEF (execute this intent faithfully):\n${intentBrief}`)
-  }
-
-  sections.push(
     `SITE CONTEXT:\n${siteContext}`,
     `CSS CUSTOM PROPERTIES:\n${varLines}`,
     `IMAGE CATALOG (available for <img> tags):\n${imageCatalog}`,
-  )
-
-  return sections.join('\n\n')
+  ].join('\n\n')
 }

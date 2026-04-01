@@ -1,5 +1,6 @@
 import intentPrompt from '../../prompts/intent.md?raw'
 import { fetchWithRetry } from './fetchWithRetry'
+import { DEFAULT_POSITIONS } from './types'
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages'
 
@@ -17,75 +18,64 @@ export interface PositionBrief {
   exclusions: string[]
 }
 
-/** JSON Schema for structured outputs — guarantees valid JSON from the API. */
-const BRIEFS_SCHEMA = {
+/** JSON Schema for a single brief — structured outputs guarantees valid JSON. */
+const SINGLE_BRIEF_SCHEMA = {
   type: 'json_schema' as const,
-  json_schema: {
-    name: 'intent_briefs',
-    strict: true,
-    schema: {
-      type: 'object',
-      required: ['briefs'],
-      additionalProperties: false,
-      properties: {
-        briefs: {
-          type: 'array',
-          items: {
-            type: 'object',
-            required: ['position', 'label', 'compositionalIdea', 'eyePath', 'contentHierarchy', 'imageStrategy', 'layoutPosture', 'sectionTheme', 'technologyBudget', 'exclusions'],
-            additionalProperties: false,
-            properties: {
-              position: { type: 'integer' },
-              label: { type: 'string' },
-              compositionalIdea: { type: 'string' },
-              eyePath: { type: 'string' },
-              contentHierarchy: {
-                type: 'object',
-                additionalProperties: false,
-                required: ['eyebrow', 'headline', 'subhead', 'body', 'cta'],
-                properties: {
-                  eyebrow: { type: ['string', 'null'] },
-                  headline: { type: ['string', 'null'] },
-                  subhead: { type: ['string', 'null'] },
-                  body: { type: ['string', 'null'] },
-                  cta: { type: ['string', 'null'] },
-                },
-              },
-              imageStrategy: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  required: ['image', 'role', 'scale', 'treatment'],
-                  additionalProperties: false,
-                  properties: {
-                    image: { type: 'string' },
-                    role: { type: 'string' },
-                    scale: { type: 'string' },
-                    treatment: { type: 'string' },
-                  },
-                },
-              },
-              layoutPosture: { type: 'string' },
-              sectionTheme: { type: 'string' },
-              technologyBudget: { type: 'string' },
-              exclusions: {
-                type: 'array',
-                items: { type: 'string' },
-              },
-            },
+  schema: {
+    type: 'object',
+    required: ['position', 'label', 'compositionalIdea', 'eyePath', 'contentHierarchy', 'imageStrategy', 'layoutPosture', 'sectionTheme', 'technologyBudget', 'exclusions'],
+    additionalProperties: false,
+    properties: {
+      position: { type: 'integer' },
+      label: { type: 'string' },
+      compositionalIdea: { type: 'string' },
+      eyePath: { type: 'string' },
+      contentHierarchy: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['eyebrow', 'headline', 'subhead', 'body', 'cta'],
+        properties: {
+          eyebrow: { type: ['string', 'null'] },
+          headline: { type: ['string', 'null'] },
+          subhead: { type: ['string', 'null'] },
+          body: { type: ['string', 'null'] },
+          cta: { type: ['string', 'null'] },
+        },
+      },
+      imageStrategy: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['image', 'role', 'scale', 'treatment'],
+          additionalProperties: false,
+          properties: {
+            image: { type: 'string' },
+            role: { type: 'string' },
+            scale: { type: 'string' },
+            treatment: { type: 'string' },
           },
         },
+      },
+      layoutPosture: { type: 'string' },
+      sectionTheme: { type: 'string' },
+      technologyBudget: { type: 'string' },
+      exclusions: {
+        type: 'array',
+        items: { type: 'string' },
       },
     },
   },
 }
 
 /**
- * Run the intent preflight: one fast API call that produces 3 position-specific
- * creative briefs from the user prompt + site snapshot.
+ * Run the intent preflight: 3 parallel Haiku calls, one per position.
  *
- * Uses structured outputs to guarantee valid JSON — no parsing, no sanitization,
- * no fence stripping. The API enforces the schema.
+ * Each position gets its own isolated call so the model can't anchor to
+ * what it wrote for other positions. Diversity comes from isolation —
+ * the same principle that made the old 6-position pipeline produce
+ * genuinely different outputs.
+ *
+ * Each call uses structured outputs to guarantee valid JSON.
  */
 export async function generateIntent(params: {
   prompt: string
@@ -99,61 +89,77 @@ export async function generateIntent(params: {
     .map(([k, v]) => `- var(${k}): ${v}`)
     .join('\n')
 
-  const userMessage = `${params.prompt}
+  const siteSnapshot = `SITE CONTEXT:\n${params.siteContext}\n\nCSS CUSTOM PROPERTIES:\n${varLines}\n\nIMAGE CATALOG:\n${params.imageCatalog}`
+
+  const positions = DEFAULT_POSITIONS
+
+  // Fire 3 parallel calls — one per position, each isolated
+  const briefPromises = positions.map(async (pos) => {
+    const userMessage = `${params.prompt}
 
 ---
 
-SITE CONTEXT:
-${params.siteContext}
+Produce a brief for **${pos.label}** (position ${pos.position}) only.
 
-CSS CUSTOM PROPERTIES:
-${varLines}
+${siteSnapshot}`
 
-IMAGE CATALOG:
-${params.imageCatalog}`
+    const response = await fetchWithRetry(ANTHROPIC_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': params.apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 4096,
+        system: intentPrompt,
+        messages: [{ role: 'user', content: userMessage }],
+        output_config: { format: SINGLE_BRIEF_SCHEMA },
+      }),
+      signal: params.signal,
+    })
 
-  const response = await fetchWithRetry(ANTHROPIC_API_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': params.apiKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-    body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 8192,
-      system: intentPrompt,
-      messages: [{ role: 'user', content: userMessage }],
-      output_config: { format: BRIEFS_SCHEMA },
-    }),
-    signal: params.signal,
+    if (!response.ok) {
+      const text = await response.text()
+      throw new Error(`Intent preflight error for ${pos.label}: ${response.status}: ${text}`)
+    }
+
+    const data = await response.json() as {
+      content: Array<{ type: string; text: string }>
+      stop_reason: string
+    }
+
+    if (data.stop_reason === 'refusal') {
+      throw new Error(`Intent preflight refused for ${pos.label}`)
+    }
+
+    const text = data.content?.[0]?.text
+    if (!text) throw new Error(`Empty intent response for ${pos.label}`)
+
+    const brief = JSON.parse(text) as PositionBrief
+    // Ensure position matches the request
+    brief.position = pos.position
+    brief.label = pos.label.replace(/^POSITION \d+ \(/, '').replace(/\)$/, '')
+    return brief
   })
 
-  if (!response.ok) {
-    const text = await response.text()
-    throw new Error(`Intent preflight error ${response.status}: ${text}`)
+  const results = await Promise.allSettled(briefPromises)
+
+  const briefs: PositionBrief[] = []
+  for (const [i, result] of results.entries()) {
+    if (result.status === 'fulfilled') {
+      briefs.push(result.value)
+    } else {
+      console.warn(`[intent] Failed for position ${i}:`, result.reason)
+      // Don't pad — let the caller handle missing positions
+    }
   }
 
-  const data = await response.json() as {
-    content: Array<{ type: string; text: string }>
-    stop_reason: string
+  if (briefs.length === 0) {
+    throw new Error('All intent preflight calls failed')
   }
 
-  // Check for refusal
-  if (data.stop_reason === 'refusal') {
-    throw new Error('Intent preflight was refused by the model')
-  }
-
-  const text = data.content?.[0]?.text
-  if (!text) throw new Error('Empty response from intent preflight')
-
-  // Structured outputs guarantees valid JSON — parse directly
-  const parsed = JSON.parse(text) as { briefs: PositionBrief[] }
-
-  if (!Array.isArray(parsed.briefs) || parsed.briefs.length === 0) {
-    throw new Error(`Expected briefs array, got ${typeof parsed.briefs}`)
-  }
-
-  return parsed.briefs
+  return briefs
 }

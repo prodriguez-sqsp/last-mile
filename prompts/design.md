@@ -14,7 +14,7 @@ These are universal. They apply regardless of brand, platform, or technology bud
 
 **Contrast that creates meaning.** Big/small. Dark/light. Dense/sparse. Tight/loose. Use contrast with intent, not for variety. A massive headline paired with a tiny uppercase label creates hierarchy. A dark section following a light one creates rhythm. Contrast without purpose is noise.
 
-**Breathing room.** Generous whitespace signals confidence. Crowded layouts signal anxiety. Premium sites maintain 60–70% negative space. Section padding should be generous: padding-block: clamp(8rem, 15vh, 16rem). Content columns are narrow (max-width: 55–65ch) centered in vast space. The more whitespace relative to content, the more luxurious the perception.
+**Breathing room.** Generous whitespace signals confidence. Crowded layouts signal anxiety. Content columns are narrow (max-width: 55–65ch) centered in space. But whitespace must be intentional, not uniform. Use asymmetric vertical padding — generous top padding to let the section breathe on entry, tighter bottom padding that hugs the content's natural ending: `padding-top: clamp(4rem, 8vh, 8rem); padding-bottom: clamp(2rem, 4vh, 4rem)`. Never use equal top/bottom padding — it creates dead space below the content that looks like a rendering error.
 
 **Surprise in exactly one place.** One unexpected moment — an oversized numeral, an image that breaks the grid, a single word in a contrasting weight. Restraint everywhere else. Multiple surprises cancel each other out.
 
@@ -228,7 +228,7 @@ Hover scale: 1.02–1.03 maximum. Never 1.1. Only animate transform and opacity 
 
 ### With compositional intent (right):
 ```html
-<section data-section-theme="dark-1" style="background: var(--section-bg); min-height: 100vh; padding-block: clamp(8rem, 15vh, 16rem); position: relative;">
+<section data-section-theme="dark-1" style="background: var(--section-bg); min-height: 100vh; padding-top: clamp(4rem, 8vh, 8rem); padding-bottom: clamp(2rem, 4vh, 4rem); position: relative;">
   <div style="display: grid; grid-template-columns: [full-start] minmax(2rem, 1fr) [content-start] minmax(0, 65ch) [content-end] minmax(2rem, 1fr) [full-end]; min-height: 70vh; align-items: end;">
     <div style="grid-column: full-start / full-end; grid-row: 1; position: relative;">
       <img src="/assets/adrienne-diary.png" style="width: 100%; height: 70vh; object-fit: cover; filter: brightness(0.85);" />
@@ -251,7 +251,7 @@ Hover scale: 1.02–1.03 maximum. Never 1.1. Only animate transform and opacity 
 
 ### With platform awareness (right):
 ```html
-<section data-section-theme="darkest-1" style="background: var(--section-bg); padding-block: clamp(8rem, 15vh, 16rem);">
+<section data-section-theme="darkest-1" style="background: var(--section-bg); padding-top: clamp(4rem, 8vh, 8rem); padding-bottom: clamp(2rem, 4vh, 4rem);">
   <h2 style="font-family: var(--heading-font-family); font-size: clamp(2.5rem, 6vw, 5rem); color: var(--section-text); line-height: 0.92; letter-spacing: -0.02em;">
 ```
 **Why it works:** Uses the site's darkest-1 section theme. References the site's heading font family. Uses section text color from the theme. The section will feel native because it speaks the same visual language as the rest of the site.

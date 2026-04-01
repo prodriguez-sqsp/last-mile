@@ -86,7 +86,7 @@ function SchemaFieldControl({
         fontWeight: 500,
         color: '#666',
       }}>
-        {field.label}
+        {field.label || fieldKey}
       </label>
 
       {field.type === 'string' && (

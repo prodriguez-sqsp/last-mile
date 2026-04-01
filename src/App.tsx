@@ -2265,15 +2265,15 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
     const onLoad = () => measureHeight()
     iframe.addEventListener('load', onLoad)
 
-    // Also measure a few times after load for images/fonts that load async
-    const timers = [500, 1000, 2000, 4000].map(delay =>
+    // Measure aggressively after load for images/fonts/scripts that load async
+    const timers = [100, 300, 600, 1000, 2000].map(delay =>
       setTimeout(measureHeight, delay)
     )
 
-    // Fallback: if no valid height after 5s, use min-height so section is always visible
+    // Fallback: if no valid height after 2s, use min-height so section is always visible
     const fallbackTimer = setTimeout(() => {
       setHeight(prev => prev > 0 ? prev : 600)
-    }, 5000)
+    }, 2000)
 
     return () => {
       iframe.removeEventListener('load', onLoad)

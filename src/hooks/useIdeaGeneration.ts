@@ -71,21 +71,29 @@ export function useIdeaGeneration(apiKey: string) {
 
       if (controller.signal.aborted) return
 
-      // --- Phase 2: Build per-position system prompts with briefs ---
-      const perPositionPrompts = briefs.map(brief =>
-        buildSystemPrompt(
-          context.llmContext,
-          context.cssVariables,
-          imageCatalog,
-          JSON.stringify(brief, null, 2),
-        )
+      // --- Phase 2: One shared system prompt (cacheable) + briefs in user messages ---
+      const systemPrompt = buildSystemPrompt(
+        context.llmContext,
+        context.cssVariables,
+        imageCatalog,
+      )
+
+      // Map briefs to positions, only generate for positions that have briefs
+      const positionsWithBriefs = briefs.map(brief => {
+        const pos = DEFAULT_POSITIONS.find(p => p.position === brief.position)
+        return pos ? { brief, pos } : null
+      }).filter(Boolean) as Array<{ brief: typeof briefs[0]; pos: typeof DEFAULT_POSITIONS[0] }>
+
+      const intentBriefStrings = positionsWithBriefs.map(({ brief }) =>
+        JSON.stringify(brief, null, 2)
       )
 
       const requests = buildGenerateIdeaRequests({
         prompt,
-        systemPrompt: perPositionPrompts,
+        systemPrompt,
         apiKey,
-        config: { positions: DEFAULT_POSITIONS },
+        intentBriefs: intentBriefStrings,
+        config: { positions: positionsWithBriefs.map(({ pos }) => pos) },
       })
 
       // Add browser-access header and our abort signal to each request

@@ -118,7 +118,7 @@ function FieldRow({
         whiteSpace: 'nowrap',
         marginRight: 12,
       }}>
-        {field.label.replace(/^(Section|Component|Block)\s+/i, '')}
+        {(field.label || fieldKey).replace(/^(Section|Component|Block)\s+/i, '')}
       </label>
 
       <div style={{
