@@ -1443,7 +1443,7 @@ function SiteCanvas({
               ? <KeepOpenPlaceholder />
               : activeDividerIndex === 0 && (isGenerating || ideas.length > 0 || ideaError)
               ? buildGenerationContent(0, <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 0} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
-                  console.log('[scroll] onSelectIdea FIRED for divider 0')
+                  console.log('[scroll] onSelectIdea FIRED for divider 0, idea:', idea.title, 'hasHtml:', !!idea.htmlContent, 'htmlLen:', idea.htmlContent?.length, '_partial:', idea._partial, 'position:', idea.position)
                   if (!idea.htmlContent) return
                   const sid = `idea-${Date.now()}`
                   const title = truncateTitle(idea.title || 'Section')

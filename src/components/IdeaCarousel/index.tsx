@@ -125,8 +125,10 @@ function IdeaCard({ idea, onSelect, index = 0, exiting = false }: { idea: IdeaIt
   return (
     <div
       ref={cardRef}
-      onClick={() => {
+      onClick={(e) => {
+        e.stopPropagation()
         const rect = cardRef.current?.getBoundingClientRect()
+        console.log('[IdeaCard] clicked, rect:', !!rect, 'htmlContent:', !!idea.htmlContent, '_partial:', idea._partial)
         if (rect) onSelect(rect)
       }}
       style={{
@@ -247,7 +249,7 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
           alignContent: 'center',
           transformOrigin: 'center',
         }}>
-          {[0, 2, 4].map((pos, i) => {
+          {[0, 1, 2].map((pos, i) => {
             const idea = ideas.find(item => item.position === pos)
             if (idea) return <IdeaCard key={`idea-${pos}`} idea={idea} onSelect={(rect) => onSelectIdea?.(idea, rect)} index={i} exiting={exiting} />
             if (isGenerating) return <SkeletonCard key={`skel-${i}`} index={i} />
