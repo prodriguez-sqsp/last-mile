@@ -17,6 +17,21 @@ Patches to port (full details in Claude memory `project_vendor_patches.md`):
 - [ ] Move App.tsx CSS overrides (dialog max-height, hover colors, Themes card grid, exit animation) into foundation CSS modules
 - [ ] Port turley "no italic headlines" rule to source
 
+## Iframe Design System Infrastructure (blocks v2 schema vision)
+
+The v2 schema-to-DOM binding spec (ProUIforBots) requires section themes, typography classes, and button tier classes to exist as real CSS in the iframe. Currently `wrapSrcdoc()` only injects brand CSS variables — the class-based design system doesn't exist in the rendering context.
+
+Until this is built, the editor can't surface platform-aware controls (theme dropdown, heading level selector, button tier picker). The v1 schema approach (inline styles + CSS vars) is the correct interim.
+
+- [ ] **Section theme CSS** — inject CSS that maps `data-section-theme="dark-1"` (and all 10 themes) to background, text, link, and button colors derived from the site's 5-color palette
+- [ ] **Typography class CSS** — inject classes `heading-1` through `heading-4`, `paragraph-1` through `paragraph-3`, `meta` with the site's font families, weights, and sizes from `turley.context.json`
+- [ ] **Button tier CSS** — inject classes `button-primary`, `button-secondary`, `button-tertiary` with shape, fill, stroke, radius from the site's button definitions
+- [ ] **Update `wrapSrcdoc()`** to inject all of the above alongside existing brand variables
+- [ ] **Update `inferBindings()`** to detect `data-section-theme`, heading classes, and button classes in the HTML and promote them to `select` fields with the correct options
+- [ ] **Re-enable v2 transform prompt** once the CSS infrastructure exists — Haiku can generate `data-section-theme` and class-based HTML when the iframe can actually render it
+
+This is the bridge between the current v1 pipeline and the ProUIforBots vision. Without it, platform-aware controls are aspirational.
+
 ## Unimplemented Plans
 - [ ] **Fluid Chat-to-Carousel** — chat dissolves in-place, carousel grows into same gap (`docs/superpowers/plans/2026-03-28-fluid-chat-to-carousel.md`)
 - [ ] **Thumbnail FLIP Transition** — selected card scales up and flies into final section position (`docs/superpowers/plans/2026-03-28-thumbnail-flip-transition.md`)
