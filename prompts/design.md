@@ -105,13 +105,13 @@ h1, h2, h3 {
 Technology choices are creative decisions governed by the position brief and brand personality. They are never automatic.
 
 **Quiet sections:**
-No animation, or one barely-perceptible transition. Stillness IS the design. A single slow opacity fade (800ms+) at most. No GSAP, no Three.js, no Canvas. CSS only. The discipline of restraint.
+The most restrained version of what the user asked for — but still fully functional. If the prompt asks for a game, build the game with clean visuals, minimal UI chrome, and precise typography. If it asks for interactivity, deliver interactivity with restraint. Quiet means stripped-down and precise, not static or non-functional. Technology is allowed when the prompt demands it — a Quiet game still needs Canvas or GSAP. What's restrained is the visual treatment, not the functionality.
 
 **Confident sections:**
-Measured, purposeful motion. One entrance animation sequence — elements revealing with translateY(20–30px) + opacity, staggered at 50ms intervals. One layered compositional element — an image that overlaps the grid, a decorative rule line, a gradient overlay. GSAP timeline is appropriate here. Never more than one animation system.
+Polished execution with measured complexity. One entrance animation sequence — elements revealing with translateY(20–30px) + opacity, staggered at 50ms intervals. One layered compositional element beyond the base request — an image that overlaps the grid, a decorative rule line, a gradient overlay. GSAP timeline is appropriate. Never more than one animation system on top of the core functionality.
 
 **Ambitious sections:**
-Earned complexity. Spatial experiences with Three.js, interactive Canvas elements, or rich GSAP choreography — because the compositional idea demands depth that flat HTML can't achieve.
+The most technically rich version. Spatial experiences with Three.js, interactive Canvas elements, or rich GSAP choreography — because the creative idea earns depth that simpler approaches can't achieve. The technology amplifies the user's request, never replaces it.
 
 ### Three.js Production Checklist
 
