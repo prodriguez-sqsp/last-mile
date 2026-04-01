@@ -2295,51 +2295,49 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
     if (!iframe) return
 
     const tSchema = schema as Record<string, import('./types/schema-extensions').TabbedSchemaField>
+    const doc = iframe.contentDocument
 
-    // Check if this schema has binding metadata (v2) or is legacy (v1)
-    const hasBindings = Object.values(tSchema).some(f => f.binding && f.target)
+    // Per-field strategy: try v2 targeted DOM update first, fall back to legacy
+    // string replacement if the selector doesn't match. This handles mixed cases
+    // where some fields have working bindings and others don't.
+    let needsSrcdocRebuild = false
+    let modifiedHtml = html
+    const cssVarOverrides: string[] = []
 
-    if (hasBindings) {
-      // v2 path: targeted DOM updates — no srcdoc rebuild, no flash
-      const doc = iframe.contentDocument
-      if (!doc) return
+    for (const [key, field] of Object.entries(tSchema)) {
+      const value = schemaValues[key]
+      if (value === undefined) continue
+      const defaultStr = String(field.defaultValue)
+      const newStr = String(value)
+      if (defaultStr === newStr) continue
 
-      for (const [key, field] of Object.entries(tSchema)) {
-        const value = schemaValues[key]
-        if (value === undefined) continue
+      let applied = false
 
-        if (field.binding && field.target) {
-          switch (field.binding) {
-            case 'cssVar': {
-              const cssVal = field.unit ? `${value}${field.unit}` : String(value)
-              doc.documentElement.style.setProperty(field.target, cssVal)
-              break
-            }
-            case 'textContent': {
-              const textEl = doc.querySelector(field.target)
-              if (textEl) textEl.textContent = String(value)
-              break
-            }
-            case 'attribute': {
-              const attrEl = doc.querySelector(field.target)
-              if (attrEl && field.attribute) attrEl.setAttribute(field.attribute, String(value))
-              break
-            }
+      // Try v2 targeted DOM update if we have binding metadata and document access
+      if (doc && field.binding && field.target) {
+        switch (field.binding) {
+          case 'cssVar': {
+            const cssVal = field.unit ? `${value}${field.unit}` : newStr
+            doc.documentElement.style.setProperty(field.target, cssVal)
+            applied = true
+            break
+          }
+          case 'textContent': {
+            const textEl = doc.querySelector(field.target)
+            if (textEl) { textEl.textContent = newStr; applied = true }
+            break
+          }
+          case 'attribute': {
+            const attrEl = doc.querySelector(field.target)
+            if (attrEl && field.attribute) { attrEl.setAttribute(field.attribute, newStr); applied = true }
+            break
           }
         }
       }
-    } else {
-      // Legacy fallback: rebuild srcdoc (causes flash but works for pre-v2 sections)
-      let modifiedHtml = html
-      const cssVarOverrides: string[] = []
 
-      for (const [key, field] of Object.entries(tSchema)) {
-        const newValue = schemaValues[key]
-        if (newValue === undefined) continue
-        const defaultStr = String(field.defaultValue)
-        const newStr = String(newValue)
-        if (defaultStr === newStr) continue
-
+      // Fall back to legacy approach if v2 didn't apply
+      if (!applied) {
+        needsSrcdocRebuild = true
         if (field.cssProperty) {
           cssVarOverrides.push(`${field.cssProperty}: ${newStr};`)
         }
@@ -2347,7 +2345,10 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
           modifiedHtml = modifiedHtml.split(defaultStr).join(newStr)
         }
       }
+    }
 
+    // Only rebuild srcdoc if some fields needed the legacy path
+    if (needsSrcdocRebuild) {
       if (cssVarOverrides.length > 0) {
         const overrideStyle = `<style>:root { ${cssVarOverrides.join(' ')} }</style>`
         modifiedHtml = modifiedHtml.replace('</head>', overrideStyle + '</head>')
