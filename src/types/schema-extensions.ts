@@ -1,20 +1,31 @@
 import type { SchemaField } from 'site-builder-foundation'
 
 /**
- * Extended schema field with tab assignment and CSS custom property binding.
+ * Extended schema field with tab assignment and DOM binding metadata.
  *
  * `tab` determines which panel a control appears in:
- * - 'content' (default): Content tab — text, images, sizes, content-oriented props
- * - 'design': Design tab — colors, gradients, style-oriented props
+ * - 'content': Content tab — text, images, toggles
+ * - 'design': Design tab — colors, sizes, section theme, typography level
  *
- * `cssProperty` binds this field to a unique CSS custom property in the iframe.
- * When the user changes the value, we send a postMessage to the iframe to update
- * only that property — no full re-render, no find-and-replace.
- * Example: '--schema-hero-bg' → the iframe HTML uses var(--schema-hero-bg)
+ * `binding` + `target` define how the editor updates the iframe DOM directly
+ * without rebuilding srcdoc (no flash):
+ * - 'cssVar': doc.documentElement.style.setProperty(target, value + unit)
+ * - 'textContent': doc.querySelector(target).textContent = value
+ * - 'attribute': doc.querySelector(target).setAttribute(attribute, value)
+ *
+ * `role` captures design rationale from the AI generation pass.
+ *
+ * `cssProperty` is kept for legacy fallback (pre-binding sections).
  */
 export type TabbedSchemaField = SchemaField & {
   tab?: 'content' | 'design'
-  cssProperty?: string
+  cssProperty?: string           // legacy — kept for fallback
+  binding?: 'cssVar' | 'textContent' | 'attribute'
+  target?: string                // CSS property name or querySelector
+  attribute?: string             // for binding: 'attribute' (e.g. 'src', 'data-section-theme', 'class')
+  unit?: string                  // for numbers (e.g. 'px', 'vw', 'rem')
+  role?: string                  // design rationale from intent brief
+  options?: string[]             // for select-type fields (themes, typography levels, button tiers)
 }
 
 export type TabbedComponentSchema = Record<string, TabbedSchemaField>

@@ -23,41 +23,56 @@ These are mechanical rules for the generated HTML. They rarely change.
 
 ---
 
-## Schema Variable Authoring
+## Schema-Ready HTML Authoring
 
-All tunable values must use CSS custom properties so the editor can update them without rebuilding the iframe.
+Use the site's design system as the primary styling mechanism. Use `--schema-*` CSS custom properties only for values that are genuinely tunable beyond the site's defaults.
 
 ### Rules
 
-1. Every CSS value that should be tunable MUST use `var(--schema-<fieldName>)` instead of a hardcoded value.
-2. A `:root` block at the top of the section declares all `--schema-*` defaults so the section renders correctly standalone.
-3. Editable text nodes get a `data-schema="<fieldName>"` attribute.
-4. Swappable image `src` attributes get `data-schema="<fieldName>"` on the `<img>` tag.
+1. **Section theme** is set via `data-section-theme` attribute, not background color. Add `data-schema="sectionTheme"` on the `<section>` so the editor can swap themes.
+2. **Typography** uses site classes (`heading-1` through `heading-4`, `paragraph-1` through `paragraph-3`, `meta`) as the foundation. Add `data-schema="<fieldName>"` on the element.
+3. **Buttons** use site tier classes (`button-primary`, `button-secondary`, `button-tertiary`). Add `data-schema="<fieldName>"` on the element.
+4. **`--schema-*` CSS vars** are only for values the user might tune BEYOND the site's defaults (e.g. a scale override, custom spacing). Declare defaults in a `:root` block.
+5. **Editable text** nodes get `data-schema="<fieldName>"` attributes.
+6. **Swappable images** get `data-schema="<fieldName>"` on the `<img>` tag.
 
-### Wrong — hardcoded values:
+### Wrong — hardcoded values, ignores site design system:
 ```html
 <section style="background: #c48988; font-size: 32px;">
-  <h2 style="color: #0E0E0E;">Selected Work</h2>
-  <img src="/assets/adrienne-diary.png" />
+  <h2 style="color: #0E0E0E; font-family: 'Clarkson', sans-serif;">Selected Work</h2>
+  <a style="background: #0E0E0E; color: white; padding: 12px 24px;">View Portfolio</a>
 </section>
 ```
 
-### Right — schema variables:
+### Wrong — schema vars for everything, still ignores site system:
+```html
+<style>:root { --schema-bg: #c48988; --schema-headingColor: #0E0E0E; }</style>
+<section style="background: var(--schema-bg);">
+  <h2 style="color: var(--schema-headingColor);" data-schema="headline">Selected Work</h2>
+</section>
+```
+
+### Right — site design system first, schema vars only for genuine overrides:
 ```html
 <style>
   :root {
-    --schema-bg: #c48988;
-    --schema-fontSize: 32px;
-    --schema-headingColor: #0E0E0E;
+    --schema-headlineScale: clamp(2.5rem, 5vw, 6rem);
   }
 </style>
-<section style="background: var(--schema-bg); font-size: var(--schema-fontSize);">
-  <h2 style="color: var(--schema-headingColor);" data-schema="headline">Selected Work</h2>
-  <img src="/assets/adrienne-diary.png" data-schema="heroImage" />
+<section data-section-theme="dark-1" data-schema="sectionTheme">
+  <h2 class="heading-1" data-schema="headline"
+      style="font-size: var(--schema-headlineScale);">
+    Selected Work
+  </h2>
+  <p class="paragraph-1" data-schema="bodyText">
+    A curated collection of recent editorial and commercial work.
+  </p>
+  <a class="button-primary" data-schema="ctaText">View Portfolio</a>
+  <img src="/images/public/assets/hero.png" data-schema="heroImage" />
 </section>
 ```
 
-The `:root` block ensures the section looks correct standalone. The `var()` references let the editor update values via `setProperty()` without reloading. The `data-schema` attributes let the editor find and update text content and image sources.
+The section theme controls background, text, link, and button colors simultaneously. Typography classes carry the site's font family, weight, and size. Button tiers carry the full visual treatment. `--schema-headlineScale` is a genuine override — the user might want to adjust the headline size beyond the site's default for Heading 1.
 
 ---
 

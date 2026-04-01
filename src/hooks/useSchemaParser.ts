@@ -2,21 +2,18 @@ import { useMemo } from 'react'
 import type { TabbedComponentSchema } from '../types/schema-extensions'
 
 /**
- * Parses the `export const schema = { ... }` block from component code.
+ * Parses a component schema from source code.
  *
- * This is the bridge between code and design controls:
- * - Extracts the schema object from the source code string
- * - Returns typed field definitions that the SchemaPanel uses to render controls
- * - Re-parses when code changes (debounced in practice)
- * - Preserves the `tab` field for Content/Design tab assignment
+ * Supports two formats:
+ * 1. v2 schema with binding metadata (binding, target, attribute, role fields)
+ *    — used by sections generated after the pipeline rebuild
+ * 2. v1 schema with cssProperty only
+ *    — used by the hero code block and legacy sections
  *
- * Implementation approach:
- * - Use a simple regex/AST approach to extract the schema block
- * - JSON.parse won't work because values may contain expressions
- * - For the prototype, a pragmatic regex extraction is fine
- * - Production would use a proper AST parser (Babel, SWC)
+ * Both formats are extracted from `export const schema = { ... }` in the code.
+ * The schema panel renders controls based on the field types and bindings.
  *
- * Returns null if no valid schema is found in the code.
+ * Returns null if no valid schema is found.
  */
 export function useSchemaParser(code: string): TabbedComponentSchema | null {
   return useMemo(() => {

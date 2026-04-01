@@ -1,83 +1,86 @@
 import type { TabbedComponentSchema } from '../types/schema-extensions'
 
 /**
- * Transforms turley's raw HTML section into a React component string
- * with an `export const schema = {...}` block.
+ * Transforms raw HTML section into a React component string with a
+ * platform-aware schema that uses the site's design system tokens
+ * (section themes, typography levels, button tiers) as primary controls.
  *
- * Uses a lightweight Claude call (Haiku) to:
- * 1. Identify parameterizable values (images, text, colors, sizes)
- * 2. Assign each to `tab: 'content'` or `tab: 'design'`
- * 3. Wrap in a React functional component with dangerouslySetInnerHTML
- * 4. Export a typed schema object
- *
- * The returned code string goes into the Monaco editor AND is parsed
- * by useSchemaParser to populate Content/Design tabs.
+ * Uses a Claude call to:
+ * 1. Identify the section's design system bindings (theme, heading levels, button tiers)
+ * 2. Identify editable content (text, images)
+ * 3. Identify genuine CSS overrides beyond the site's defaults
+ * 4. Return a React component with `export const schema = {...}` using binding metadata
  */
 
-const TRANSFORM_SYSTEM_PROMPT = `You are a code transformer. Given an HTML section, extract parameterizable values into a React component with a schema that uses CSS custom properties for binding.
+const TRANSFORM_SYSTEM_PROMPT = `You are a code transformer. Given an HTML section, extract a platform-aware schema that maps to the site's design system and wrap it in a React component.
 
-CRITICAL: Each schema field MUST have a unique \`cssProperty\` that maps to a CSS custom property in the HTML. This is how live preview updates work — the parent sends a postMessage to update individual CSS properties without reloading the iframe.
+CRITICAL PRINCIPLE: The site has a design system — section themes, typography classes, button tiers. The schema's PRIMARY controls surface these system tokens. Raw CSS values (hex colors, pixel sizes) are ONLY for genuine overrides beyond the site's defaults.
 
 RULES:
 
-1. Identify 6-12 meaningful parameterizable values from the HTML:
+1. IDENTIFY PLATFORM CONTROLS (always tab: 'design'):
 
-   CONTENT TAB (text + images — things users edit most):
-   - EVERY image src URL in the section MUST become a schema field → type: 'string', tab: 'content', label: descriptive name like 'Hero Image', 'Portrait 1', 'Background Photo'
-   - Text content (headlines, labels, descriptions) → type: 'string', tab: 'content'
-   - Booleans (show/hide) → type: 'boolean', tab: 'content'
+   SECTION THEME — if the section has data-section-theme:
+   - type: 'select', options: ['lightest-1','lightest-2','light-1','light-2','bright-1','bright-2','dark-1','dark-2','darkest-1','darkest-2']
+   - binding: 'attribute', target: "[data-schema='sectionTheme']" (or "section[data-schema='sectionTheme']"), attribute: 'data-section-theme'
+   - Always FIRST in the schema
 
-   DESIGN TAB (visual styling):
-   - Colors (hex, hsl, CSS vars, gradients) → type: 'color', tab: 'design'
-   - Sizes, spacing, padding, font sizes → type: 'number', tab: 'design'
+   TYPOGRAPHY LEVELS — for each text element with a heading/paragraph class:
+   - type: 'select', options: ['heading-1','heading-2','heading-3','heading-4'] or ['paragraph-1','paragraph-2','paragraph-3','meta']
+   - binding: 'attribute', target: "[data-schema='<fieldName>']", attribute: 'class'
 
-   CRITICAL — IMAGES: Extract EVERY <img src="..."> in the section as a separate schema field. If there are 5 images, create 5 string fields. Users must be able to swap any image.
+   BUTTON TIERS — for each button/link with a button class:
+   - type: 'select', options: ['button-primary','button-secondary','button-tertiary']
+   - binding: 'attribute', target: "[data-schema='<fieldName>']", attribute: 'class'
 
-   CRITICAL — USER-FRIENDLY VALUES: Never use raw CSS functions as defaultValue. Convert to simple numbers:
-   - clamp(6rem, 12vh, 14rem) → use the middle/preferred value converted to a plain number (e.g. 12)
-   - calc(100% - 2rem) → use a reasonable pixel approximation
-   - Font sizes in rem → convert to px (1rem = 16px), so 3.5rem → 56
-   - Always use simple integers or decimals that make sense to a non-developer
+2. IDENTIFY CONTENT CONTROLS (always tab: 'content'):
 
-   CRITICAL — NO PADDING/SPACING IN CONTENT TAB: Padding, margin, gap, and spacing values are ALWAYS tab: 'design', never 'content'. Only text strings, images, and toggles go in 'content'.
+   TEXT — every editable text node:
+   - type: 'string', binding: 'textContent', target: "[data-schema='<fieldName>']"
 
-   CRITICAL — LABELS: Use short, clear labels (1-3 words). Never prefix with "Section" or "Component". Good: "Label", "Title", "Hero Image". Bad: "Section Label", "Vertical Padding", "Component Title".
+   IMAGES — every <img> with data-schema:
+   - type: 'string', binding: 'attribute', target: "[data-schema='<fieldName>']", attribute: 'src'
+   - Label should describe the image role: 'Hero Image', 'Portrait', 'Background'
 
-2. For each schema field, provide:
-   - A camelCase key
-   - type, label, defaultValue (user-friendly — see above), tab
-   - cssProperty: a unique CSS custom property name, e.g. '--schema-hero-bg', '--schema-headline-color'
-   - For numbers: min, max, step as appropriate
+3. IDENTIFY CSS OVERRIDES (tab: 'design') — only for values BEYOND the site's defaults:
 
-3. CSS CUSTOM PROPERTY BINDING:
-   - Add a <style> block at the TOP of the HTML that defines ALL --schema-* properties with their defaults:
-     <style>
-       :root {
-         --schema-hero-bg: #1D1D1F;
-         --schema-accent: hsl(var(--accent-hsl));
-         --schema-headline-size: 72px;
-       }
-     </style>
-   - Replace the ORIGINAL hardcoded values in the HTML with var(--schema-*) references
-   - Example: style="background: #1D1D1F" becomes style="background: var(--schema-hero-bg)"
-   - For text content, use CSS content property or data attributes where possible
-   - For image src, keep as a prop (CSS can't set src)
-   - IMPORTANT: If a color already uses a theme variable like hsl(var(--accent-hsl)), the --schema-* property should DEFAULT to that theme reference, preserving the theme connection:
-     --schema-accent: hsl(var(--accent-hsl));
+   - type: 'number', binding: 'cssVar', target: '--schema-<fieldName>'
+   - Include unit ('px', 'vw', 'rem', etc.) and min/max/step
+   - These are progressive precision escapes, NOT the primary controls
+   - Examples: headline scale override, custom spacing, opacity adjustment
 
-4. Create a React component that:
+4. EVERY field MUST include:
+   - binding: 'cssVar' | 'textContent' | 'attribute'
+   - target: CSS property name or querySelector string
+   - role: A design director's margin note explaining WHY this value was chosen (1 sentence)
+   - tab: 'content' or 'design'
+
+5. USER-FRIENDLY VALUES: Never use raw CSS functions as defaultValue.
+   - clamp(6rem, 12vh, 14rem) → use the middle value as a number (e.g. 12)
+   - Font sizes in rem → convert to px (1rem = 16px)
+   - Use simple integers or decimals
+
+6. LABELS: Short, clear (1-3 words). Never prefix with "Section" or "Component".
+   Good: "Theme", "Headline", "Hero Image", "Button Style"
+   Bad: "Section Theme Selector", "Headline Typography Level"
+
+7. SCHEMA ORDERING — follow this sequence:
+   a. Section theme (if present)
+   b. Component groups ordered top→bottom as they appear in the HTML
+   c. Within each group: style/level selector, then text, then overrides
+
+8. SCHEMA COMPLETENESS: Only include fields for elements that actually exist in the HTML.
+   If there's no button, don't include a button field. The schema reflects what was built.
+
+9. Create a React component that:
    - Imports React (and useRef, useEffect if scripts are present)
-   - Exports \`const schema = { ... }\` with all fields including cssProperty
+   - Exports \`const schema = { ... }\` with all fields including binding metadata
    - Default-exports a function component
    - Uses dangerouslySetInnerHTML with the HTML template
    - Moves any <script> content into a useEffect hook
    - Preserves all <style> blocks
 
-5. Content vs Design tab assignment:
-   - 'content': text strings, image URLs, headlines, descriptions, visibility toggles
-   - 'design': colors, gradients, backgrounds, opacity, border colors, shadows, ALL sizing (padding, margins, font sizes, gaps, widths, heights)
-
-6. Return ONLY the component code. No markdown fences, no explanation.`
+10. Return ONLY the component code. No markdown fences, no explanation.`
 
 export async function transformIdeaToComponent(
   htmlContent: string,
@@ -91,7 +94,7 @@ export async function transformIdeaToComponent(
     .replace(/^./, c => c.toUpperCase())
     || 'GeneratedSection'
 
-  const userMessage = `Transform this HTML section into a React component named "${slug}" with a schema.
+  const userMessage = `Transform this HTML section into a React component named "${slug}" with a platform-aware schema.
 
 HTML:
 ${htmlContent}`

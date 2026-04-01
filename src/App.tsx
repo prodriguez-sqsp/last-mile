@@ -2280,52 +2280,81 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
     }
   }, [])
 
-  // Apply schema value changes by rebuilding the iframe srcDoc
-  // This is more reliable than postMessage+CSS vars because it handles text, colors, and images
+  // Apply schema value changes via targeted DOM updates (no flash)
+  // Falls back to srcdoc rebuild for legacy sections without binding metadata
   const appliedSchemaRef = useRef<string>('')
   useEffect(() => {
     if (!isActive || !schema || !schemaValues) return
     const iframe = ref.current
     if (!iframe) return
 
-    // Build a modified HTML with schema values applied
-    // Strategy: use cssProperty for CSS var injection, string replacement only for text fields
-    let modifiedHtml = html
-    const cssVarOverrides: string[] = []
+    const tSchema = schema as Record<string, import('./types/schema-extensions').TabbedSchemaField>
 
-    for (const [key, field] of Object.entries(schema)) {
-      const newValue = schemaValues[key]
-      if (newValue === undefined) continue
-      const tField = field as import('./types/schema-extensions').TabbedSchemaField
-      const defaultStr = String(field.defaultValue)
-      const newStr = String(newValue)
-      if (defaultStr === newStr) continue
+    // Check if this schema has binding metadata (v2) or is legacy (v1)
+    const hasBindings = Object.values(tSchema).some(f => f.binding && f.target)
 
-      if (tField.cssProperty) {
-        // Inject via CSS custom property (works if HTML uses var(--schema-*))
-        cssVarOverrides.push(`${tField.cssProperty}: ${newStr};`)
+    if (hasBindings) {
+      // v2 path: targeted DOM updates — no srcdoc rebuild, no flash
+      const doc = iframe.contentDocument
+      if (!doc) return
+
+      for (const [key, field] of Object.entries(tSchema)) {
+        const value = schemaValues[key]
+        if (value === undefined) continue
+
+        if (field.binding && field.target) {
+          switch (field.binding) {
+            case 'cssVar': {
+              const cssVal = field.unit ? `${value}${field.unit}` : String(value)
+              doc.documentElement.style.setProperty(field.target, cssVal)
+              break
+            }
+            case 'textContent': {
+              const textEl = doc.querySelector(field.target)
+              if (textEl) textEl.textContent = String(value)
+              break
+            }
+            case 'attribute': {
+              const attrEl = doc.querySelector(field.target)
+              if (attrEl && field.attribute) attrEl.setAttribute(field.attribute, String(value))
+              break
+            }
+          }
+        }
       }
-      // Always do string replacement as fallback (original HTML uses hardcoded values)
-      if (defaultStr.length > 1) {
-        modifiedHtml = modifiedHtml.split(defaultStr).join(newStr)
-      }
-    }
+    } else {
+      // Legacy fallback: rebuild srcdoc (causes flash but works for pre-v2 sections)
+      let modifiedHtml = html
+      const cssVarOverrides: string[] = []
 
-    // Inject CSS var overrides into the HTML
-    if (cssVarOverrides.length > 0) {
-      const overrideStyle = `<style>:root { ${cssVarOverrides.join(' ')} }</style>`
-      modifiedHtml = modifiedHtml.replace('</head>', overrideStyle + '</head>')
-      if (!modifiedHtml.includes('</head>')) {
-        modifiedHtml = overrideStyle + modifiedHtml
-      }
-    }
+      for (const [key, field] of Object.entries(tSchema)) {
+        const newValue = schemaValues[key]
+        if (newValue === undefined) continue
+        const defaultStr = String(field.defaultValue)
+        const newStr = String(newValue)
+        if (defaultStr === newStr) continue
 
-    // Only update if something actually changed
-    const signature = JSON.stringify(schemaValues)
-    if (signature !== appliedSchemaRef.current && Object.keys(schemaValues).length > 0) {
-      appliedSchemaRef.current = signature
-      iframe.srcdoc = wrapSrcdoc(modifiedHtml)
-      // The continuous rAF measurement loop handles height updates automatically
+        if (field.cssProperty) {
+          cssVarOverrides.push(`${field.cssProperty}: ${newStr};`)
+        }
+        if (defaultStr.length > 1) {
+          modifiedHtml = modifiedHtml.split(defaultStr).join(newStr)
+        }
+      }
+
+      if (cssVarOverrides.length > 0) {
+        const overrideStyle = `<style>:root { ${cssVarOverrides.join(' ')} }</style>`
+        modifiedHtml = modifiedHtml.replace('</head>', overrideStyle + '</head>')
+        if (!modifiedHtml.includes('</head>')) {
+          modifiedHtml = overrideStyle + modifiedHtml
+        }
+      }
+
+      const signature = JSON.stringify(schemaValues)
+      if (signature !== appliedSchemaRef.current && Object.keys(schemaValues).length > 0) {
+        appliedSchemaRef.current = signature
+        iframe.srcdoc = wrapSrcdoc(modifiedHtml)
+      }
     }
   }, [isActive, schema, schemaValues, html])
 
