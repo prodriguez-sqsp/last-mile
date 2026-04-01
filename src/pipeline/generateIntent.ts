@@ -17,11 +17,75 @@ export interface PositionBrief {
   exclusions: string[]
 }
 
+/** JSON Schema for structured outputs — guarantees valid JSON from the API. */
+const BRIEFS_SCHEMA = {
+  type: 'json_schema' as const,
+  json_schema: {
+    name: 'intent_briefs',
+    strict: true,
+    schema: {
+      type: 'object',
+      required: ['briefs'],
+      additionalProperties: false,
+      properties: {
+        briefs: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['position', 'label', 'compositionalIdea', 'eyePath', 'contentHierarchy', 'imageStrategy', 'layoutPosture', 'sectionTheme', 'technologyBudget', 'exclusions'],
+            additionalProperties: false,
+            properties: {
+              position: { type: 'integer' },
+              label: { type: 'string' },
+              compositionalIdea: { type: 'string' },
+              eyePath: { type: 'string' },
+              contentHierarchy: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['eyebrow', 'headline', 'subhead', 'body', 'cta'],
+                properties: {
+                  eyebrow: { type: ['string', 'null'] },
+                  headline: { type: ['string', 'null'] },
+                  subhead: { type: ['string', 'null'] },
+                  body: { type: ['string', 'null'] },
+                  cta: { type: ['string', 'null'] },
+                },
+              },
+              imageStrategy: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  required: ['image', 'role', 'scale', 'treatment'],
+                  additionalProperties: false,
+                  properties: {
+                    image: { type: 'string' },
+                    role: { type: 'string' },
+                    scale: { type: 'string' },
+                    treatment: { type: 'string' },
+                  },
+                },
+              },
+              layoutPosture: { type: 'string' },
+              sectionTheme: { type: 'string' },
+              technologyBudget: { type: 'string' },
+              exclusions: {
+                type: 'array',
+                items: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+}
+
 /**
  * Run the intent preflight: one fast API call that produces 3 position-specific
  * creative briefs from the user prompt + site snapshot.
  *
- * These briefs become binding constraints for each parallel generation call.
+ * Uses structured outputs to guarantee valid JSON — no parsing, no sanitization,
+ * no fence stripping. The API enforces the schema.
  */
 export async function generateIntent(params: {
   prompt: string
@@ -58,9 +122,10 @@ ${params.imageCatalog}`
     },
     body: JSON.stringify({
       model: 'claude-haiku-4-5-20251001',
-      max_tokens: 4096,
+      max_tokens: 8192,
       system: intentPrompt,
       messages: [{ role: 'user', content: userMessage }],
+      output_config: { format: BRIEFS_SCHEMA },
     }),
     signal: params.signal,
   })
@@ -72,86 +137,23 @@ ${params.imageCatalog}`
 
   const data = await response.json() as {
     content: Array<{ type: string; text: string }>
+    stop_reason: string
   }
 
-  const text = data.content?.[0]?.text?.trim()
+  // Check for refusal
+  if (data.stop_reason === 'refusal') {
+    throw new Error('Intent preflight was refused by the model')
+  }
+
+  const text = data.content?.[0]?.text
   if (!text) throw new Error('Empty response from intent preflight')
 
-  // Strip markdown fences if present (```json ... ``` or ``` ... ```)
-  let jsonStr = text
-    .replace(/^```(?:json)?\s*\n?/m, '')
-    .replace(/\n?```\s*$/m, '')
-    .trim()
+  // Structured outputs guarantees valid JSON — parse directly
+  const parsed = JSON.parse(text) as { briefs: PositionBrief[] }
 
-  // If it still doesn't start with [, try to find the array
-  if (!jsonStr.startsWith('[')) {
-    const arrStart = jsonStr.indexOf('[')
-    if (arrStart >= 0) jsonStr = jsonStr.slice(arrStart)
+  if (!Array.isArray(parsed.briefs) || parsed.briefs.length === 0) {
+    throw new Error(`Expected briefs array, got ${typeof parsed.briefs}`)
   }
 
-  // Sanitize control characters INSIDE JSON string values only.
-  // Structural whitespace (newlines between elements) must be preserved.
-  jsonStr = sanitizeJsonStrings(jsonStr)
-
-  let briefs: PositionBrief[]
-  try {
-    briefs = JSON.parse(jsonStr) as PositionBrief[]
-  } catch (e) {
-    const preview = jsonStr.slice(0, 200)
-    throw new Error(`Intent preflight returned invalid JSON: ${e instanceof Error ? e.message : e}\nPreview: ${preview}`)
-  }
-
-  if (!Array.isArray(briefs) || briefs.length !== 3) {
-    throw new Error(`Expected 3 briefs, got ${Array.isArray(briefs) ? briefs.length : typeof briefs}`)
-  }
-
-  return briefs
-}
-
-/**
- * Escape control characters only inside JSON string literals.
- * Walks the string character-by-character, tracking whether we're inside
- * a quoted value. Structural whitespace outside strings is preserved.
- */
-function sanitizeJsonStrings(raw: string): string {
-  const out: string[] = []
-  let inString = false
-  let escaped = false
-
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i]
-
-    if (escaped) {
-      out.push(ch)
-      escaped = false
-      continue
-    }
-
-    if (ch === '\\' && inString) {
-      out.push(ch)
-      escaped = true
-      continue
-    }
-
-    if (ch === '"') {
-      inString = !inString
-      out.push(ch)
-      continue
-    }
-
-    if (inString) {
-      const code = ch.charCodeAt(0)
-      if (code < 0x20 || code === 0x7f) {
-        // Replace control characters inside strings with escape sequences
-        if (ch === '\n') { out.push('\\n'); continue }
-        if (ch === '\r') { out.push('\\r'); continue }
-        if (ch === '\t') { out.push('\\t'); continue }
-        continue // strip other control chars
-      }
-    }
-
-    out.push(ch)
-  }
-
-  return out.join('')
+  return parsed.briefs
 }
