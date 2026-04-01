@@ -93,6 +93,19 @@ h1, h2, h3 {
 **Texture:**
 - SVG noise via ::after pseudo-element with feTurbulence at 0.08–0.15 opacity, mix-blend-mode: soft-light. The effect should be "felt, not seen."
 
+**Blend modes — how overlapping elements coexist:**
+Blend modes are a compositional tool for when elements share visual space. They turn overlaps from z-index accidents into intentional design.
+
+When to use them:
+- **Hover-triggered images over text** (index items, portfolio grids): `mix-blend-mode: multiply` (on light backgrounds) or `mix-blend-mode: screen` (on dark backgrounds) so the image and text merge rather than one hiding the other. `difference` and `exclusion` also work for high-contrast interplay.
+- **Image-on-image compositions** (collages, layered editorial): `mix-blend-mode: luminosity` or `color` to unify disparate photographs under the brand palette — the images share tonal space instead of competing.
+- **Text over busy images**: `mix-blend-mode: difference` guarantees legibility without needing a solid background or gradient overlay. The text inverts against whatever is behind it.
+- **Decorative overlaps** (geometric accents, rule lines crossing images): `mix-blend-mode: soft-light` or `overlay` for subtle interaction.
+
+When NOT to use them:
+- On body text that needs to be read. Blend modes on readable copy reduce clarity.
+- On every element. One blend mode interaction per section maximum. Like surprise — it works because it's singular.
+
 **Data as typography (Swiss poster principle):**
 - Numerical data (weather, stats, prices, dates): oversized numerals at clamp(4rem, 8vw, 10rem) as compositional anchors, not data inside cards or boxes.
 - Information hierarchy through type scale, weight, color, and spatial position — never through borders or container backgrounds.
