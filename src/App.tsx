@@ -412,10 +412,19 @@ export default function App() {
 
   // Post-transform fixup: ensure all schema cssProperty fields have var() references in the HTML
   // Runs once when schema is first parsed for a section — patches the section's HTML in place
-  // ensureCssVarBindings fixup disabled — it replaced values inside <script> blocks
-  // with var() references, causing JS SyntaxErrors. Sonnet now handles var() generation
-  // in the transform prompt. The fixup remains in ideaToComponent.ts as a utility if
-  // needed in the future with a CSS-context-aware replacement strategy.
+  // Post-transform fixup: ensure CSS schema fields have var() references in the HTML.
+  // Uses CSS-context-aware replacement — only touches <style> blocks and style="" attributes,
+  // never <script> blocks or text content.
+  const fixupAppliedRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!activeSectionSchema || !activeSection || fixupAppliedRef.current === activeSection.id) return
+    const fixed = ensureCssVarBindings(activeSection.html, activeSectionSchema)
+    if (fixed !== activeSection.html) {
+      console.log('[fixup] Patched CSS contexts with var() references for', activeSection.id)
+      setInsertedSections(prev => prev.map(s => s.id === activeSection.id ? { ...s, html: fixed } : s))
+    }
+    fixupAppliedRef.current = activeSection.id
+  }, [activeSectionSchema, activeSection])
   const activeSectionSchemaValues = activeSection?.schemaValues ?? {}
 
   const updateSectionCode = useCallback((sectionId: string, code: string) => {
