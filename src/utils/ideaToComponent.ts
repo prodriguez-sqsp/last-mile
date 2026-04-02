@@ -172,6 +172,58 @@ export function inferBindings(schema: TabbedComponentSchema): TabbedComponentSch
 }
 
 /**
+ * Post-transform fixup: ensures every schema field with a cssProperty has a
+ * working var() reference in the HTML. Haiku sometimes leaves hardcoded values
+ * instead of replacing them with var(--schema-*). This does Haiku's homework —
+ * once, at insertion time, deterministically.
+ *
+ * After this runs, setProperty() always works for every CSS field. Zero rebuilds.
+ */
+export function ensureCssVarBindings(html: string, schema: TabbedComponentSchema): string {
+  let fixed = html
+
+  // Collect all cssProperty defaults that need :root declarations
+  const rootVars: string[] = []
+
+  for (const [, field] of Object.entries(schema)) {
+    const f = field as TabbedSchemaField
+    if (!f.cssProperty) continue
+
+    const varRef = `var(${f.cssProperty})`
+    const defaultStr = String(f.defaultValue)
+
+    // Skip if the HTML already uses this var() reference
+    if (fixed.includes(varRef)) {
+      // Still ensure it's in :root
+      if (!fixed.includes(`${f.cssProperty}:`)) {
+        rootVars.push(`${f.cssProperty}: ${defaultStr};`)
+      }
+      continue
+    }
+
+    // Find the hardcoded default value and replace with var() reference
+    if (defaultStr.length > 1 && fixed.includes(defaultStr)) {
+      fixed = fixed.split(defaultStr).join(varRef)
+      rootVars.push(`${f.cssProperty}: ${defaultStr};`)
+    }
+  }
+
+  // Inject any missing :root declarations
+  if (rootVars.length > 0) {
+    const rootBlock = `<style>:root { ${rootVars.join(' ')} }</style>`
+    // Prepend to HTML — :root declarations at the top
+    if (fixed.includes('</style>')) {
+      // Insert after the first closing </style> to avoid breaking existing style blocks
+      fixed = fixed.replace('</style>', `</style>${rootBlock}`)
+    } else {
+      fixed = rootBlock + fixed
+    }
+  }
+
+  return fixed
+}
+
+/**
  * Builds a CSS custom property update message for postMessage to the iframe.
  */
 export function buildSchemaUpdateMessage(

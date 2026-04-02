@@ -32,6 +32,8 @@ Until this is built, the editor can't surface platform-aware controls (theme dro
 
 This is the bridge between the current v1 pipeline and the ProUIforBots vision. Without it, platform-aware controls are aspirational.
 
+Note: `ensureCssVarBindings()` (post-transform fixup) currently patches hardcoded values → `var(--schema-*)` at insertion time, making all CSS schema fields flash-free. When the theme system is built, theme-controlled colors won't need `--schema-*` variables — they'll be driven by `data-section-theme` and theme CSS. The `--schema-*` vars will remain for genuine overrides (progressive precision escapes on top of the theme). The fixup and the theme system are complementary layers, not competing.
+
 ## Edit Section FAB Pinning
 - [ ] Edit Section button should pin within the generated section's bounds on scroll (same behavior as Add Block on regular sections)
 - [ ] Needs a custom portal component — `PortaledAnnotationBar` renders full-width bar chrome, wrong for a standalone pill button

@@ -32,7 +32,7 @@ import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
 import { useIdeaGeneration } from './hooks/useIdeaGeneration'
 import { useSchemaParser } from './hooks/useSchemaParser'
 import { useContainerStyles } from './hooks/useContainerStyles'
-import { transformIdeaToComponent, buildSchemaUpdateMessage, inferBindings } from './utils/ideaToComponent'
+import { transformIdeaToComponent, buildSchemaUpdateMessage, inferBindings, ensureCssVarBindings } from './utils/ideaToComponent'
 import { buildContainerTransform, anchorToTransformOrigin } from './types/schema-extensions'
 import DitheringShader from './components/DitheringShader'
 import ToolboxDrawer from './components/ToolboxDrawer'
@@ -409,6 +409,19 @@ export default function App() {
     () => activeSectionSchemaRaw ? inferBindings(activeSectionSchemaRaw) : null,
     [activeSectionSchemaRaw]
   )
+
+  // Post-transform fixup: ensure all schema cssProperty fields have var() references in the HTML
+  // Runs once when schema is first parsed for a section — patches the section's HTML in place
+  const fixupAppliedRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!activeSectionSchema || !activeSection || fixupAppliedRef.current === activeSection.id) return
+    const fixed = ensureCssVarBindings(activeSection.html, activeSectionSchema)
+    if (fixed !== activeSection.html) {
+      console.log('[fixup] Patched HTML with var() references for', activeSection.id)
+      setInsertedSections(prev => prev.map(s => s.id === activeSection.id ? { ...s, html: fixed } : s))
+    }
+    fixupAppliedRef.current = activeSection.id
+  }, [activeSectionSchema, activeSection])
   const activeSectionSchemaValues = activeSection?.schemaValues ?? {}
 
   const updateSectionCode = useCallback((sectionId: string, code: string) => {
