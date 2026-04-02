@@ -2313,7 +2313,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
         const h = section
           ? section.getBoundingClientRect().height
           : Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0)
-        if (h > 10) setHeight(Math.ceil(h))
+        if (h > 10 && h < 5000) setHeight(Math.ceil(h))
       } catch { /* cross-origin or not ready */ }
     }
 
