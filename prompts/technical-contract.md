@@ -10,6 +10,7 @@ These are mechanical rules for the generated HTML. They rarely change.
 - The `<section>` MUST be width:100% with no max-width — it is the full-bleed container.
 - The `<section>` MUST declare its theme: `<section data-section-theme="dark-1" ...>`
 - Minimum height: `min-height: 600px` (use min-height, NOT height — content must not be clipped).
+- **NEVER use `vh` units for height or min-height.** Sections render inside srcdoc iframes where `100vh` resolves to 0 before measurement, causing content to clip. Use `px` or `rem` only for section dimensions. `vh` inside `clamp()` for padding is fine (degrades gracefully to the rem bounds).
 - Section padding: asymmetric — `padding-top: clamp(4rem, 8vh, 8rem); padding-bottom: clamp(2rem, 4vh, 4rem)`. Top breathes, bottom hugs content. Never equal top/bottom.
 - Inner content containers: use a named editorial grid or max-width 900–1000px centered:
   ```css
