@@ -34,6 +34,18 @@ This is the bridge between the current v1 pipeline and the ProUIforBots vision. 
 
 Note: `ensureCssVarBindings()` (post-transform fixup) currently patches hardcoded values → `var(--schema-*)` at insertion time, making all CSS schema fields flash-free. When the theme system is built, theme-controlled colors won't need `--schema-*` variables — they'll be driven by `data-section-theme` and theme CSS. The `--schema-*` vars will remain for genuine overrides (progressive precision escapes on top of the theme). The fixup and the theme system are complementary layers, not competing.
 
+## Schema Transform Prompt Upgrade (Sonnet-capable)
+
+Now that the schema transform uses Sonnet (lazy, on-demand), the prompt can be upgraded to request things Haiku couldn't deliver reliably:
+
+- [ ] **Reliable `var(--schema-*)` replacement** — if Sonnet consistently does this, `ensureCssVarBindings()` fixup becomes a safety net that rarely fires
+- [ ] **Reliable `data-schema` attributes** — enables flash-free text and image editing via textContent/attribute bindings
+- [ ] **`role` field** — design rationale on each schema entry (ProUIforBots spec: "here's WHY this value was chosen")
+- [ ] **Better field coverage** — more complete extraction of editable values, especially in complex sections
+- [ ] **Evaluate removing compensating infrastructure** — if Sonnet quality is consistently high, simplify inferBindings/ensureCssVarBindings/label fallbacks
+
+Test quality first with the current v1 prompt on Sonnet before upgrading the prompt. The model swap alone may resolve most issues.
+
 ## Edit Section FAB Pinning
 - [ ] Edit Section button should pin within the generated section's bounds on scroll (same behavior as Add Block on regular sections)
 - [ ] Needs a custom portal component — `PortaledAnnotationBar` renders full-width bar chrome, wrong for a standalone pill button

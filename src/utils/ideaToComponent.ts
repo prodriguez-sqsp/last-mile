@@ -96,7 +96,7 @@ ${htmlContent}`
         'anthropic-dangerous-direct-browser-access': 'true',
       },
       body: JSON.stringify({
-        model: 'claude-haiku-4-5-20251001',
+        model: 'claude-sonnet-4-5-20250929',
         max_tokens: 8000,
         system: TRANSFORM_SYSTEM_PROMPT,
         messages: [{ role: 'user', content: userMessage }],
