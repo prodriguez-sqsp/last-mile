@@ -91,10 +91,11 @@ function getFloatingPosition(
   blockRect?: { left: number; top: number; height: number } | null,
   panelW = PANEL_W_CODE,
 ): { x: number; y: number } {
-  // Vertical: center modal on the block, clamped to container
+  // Vertical: position below the Edit Section FAB (top: 14px + height: 40px + gap: 8px = 62px)
+  // For blocks without a blockRect, fallback to center-ish
   const y = blockRect
     ? Math.max(0, Math.min(
-        blockRect.top + blockRect.height / 2 - PANEL_FLOATING_H / 2,
+        blockRect.top + 62,
         ch - PANEL_FLOATING_H
       ))
     : Math.max(0, (ch * 0.55 + 10) - PANEL_FLOATING_H / 2)
