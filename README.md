@@ -57,14 +57,15 @@ This repo includes a `.npmrc` that pins the registry to `https://registry.npmjs.
 
 ### Vendor packages (required)
 
-This project depends on two local packages committed in `vendor/`. Deleting or failing to include these directories will break the project — there is no fallback.
+This project depends on one local package committed in `vendor/`. Deleting or failing to include this directory will break the project — there is no fallback.
 
 | Directory | Package name | Purpose |
 |-----------|-------------|---------|
 | `vendor/site-builder-foundation-pkg/` | `site-builder-foundation` | UI components, theme system, block icons |
-| `vendor/turley-pkg/` | `turley` | LLM context builder and system prompt generation |
 
-They are referenced as `"file:./vendor/..."` in `package.json` and installed via symlink by `npm install`. Do not delete `vendor/`, do not add it to `.gitignore`.
+The LLM pipeline code (formerly `vendor/turley-pkg/`) now lives in `src/pipeline/` and `src/scanner/`.
+
+The vendor package is referenced as `"file:./vendor/..."` in `package.json` and installed via symlink by `npm install`. Do not delete `vendor/`, do not add it to `.gitignore`.
 
 ### Recovery
 
