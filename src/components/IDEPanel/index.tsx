@@ -76,6 +76,7 @@ interface IDEPanelProps {
   onContainerStyleChange?: (partial: Partial<ContainerStyles>) => void
   componentTitle?: string
   defaultView?: ActiveView
+  onRequestSchema?: () => void
   themePalette?: string[]
   isSchemaLoading?: boolean
   extraProjects?: Array<{ id: string; name: string; fileId: string; color?: string; htmlContent?: string }>
@@ -161,6 +162,7 @@ export default function IDEPanel({
   onContainerStyleChange,
   componentTitle = 'Code Canvas',
   defaultView = 'schema',
+  onRequestSchema,
   themePalette = [],
   isSchemaLoading = false,
   extraProjects = [],
@@ -604,7 +606,7 @@ export default function IDEPanel({
 
                 <div style={{ padding: '0 11px 0 0', flexShrink: 0 }}>
                   <HeaderBtn
-                    onClick={() => { switchView('schema'); handleDropdownClose() }}
+                    onClick={() => { switchView('schema'); handleDropdownClose(); onRequestSchema?.() }}
                     title="Show controls"
                     active={true}
                   >
@@ -1217,7 +1219,12 @@ function HeaderBtn({
 
 function CodeToggleIcon({ muted = false }: { muted?: boolean }) {
   return (
-    <img src="/assets/code-icon.svg" alt="" style={{ width: 18, height: 14, display: 'block', opacity: muted ? 0.45 : 1 }} />
+    <svg width={22} height={21} viewBox="0 0 22 21" fill="none" style={{ display: 'block', opacity: muted ? 0.45 : 1 }}>
+      <path d="M13.1 0L8.1 16H6L11 0H13.1Z" fill="currentColor"/>
+      <path d="M5 3.168V5.572L2 8L5 10.428V12.832L0 8.5V7.5L5 3.168Z" fill="currentColor"/>
+      <path d="M14 5.572V3.168L19 7.5V8.5L14 12.832V10.428L17 8L14 5.572Z" fill="currentColor"/>
+      <path fillRule="evenodd" clipRule="evenodd" d="M14 17.25V16.75L17.75 13H18.25L22 16.75V17.25L18.25 21H17.75L14 17.25ZM18 18.422L19.422 17L18 15.578L16.578 17L18 18.422Z" fill="currentColor"/>
+    </svg>
   )
 }
 

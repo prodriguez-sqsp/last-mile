@@ -500,28 +500,33 @@ export default function App() {
     }, 120)
   }, [])
 
-  const handleIdeaTransform = useCallback((htmlContent: string, title: string, sectionId: string) => {
-    if (!apiKey) return
+  const handleIdeaTransform = useCallback((_htmlContent: string, _title: string, sectionId: string) => {
+    // Schema extraction is now lazy — only runs when user switches to Content/Design view.
+    // This callback just sets the active section for the code editor.
+    setActiveSectionId(sectionId)
+  }, [])
 
-    // Abort any in-flight transform
+  // Lazy schema extraction — fires when user switches to Content/Design view
+  const handleRequestSchema = useCallback(() => {
+    const section = insertedSections.find(s => s.id === activeSectionId)
+    if (!section || section.code || !apiKey) return // Already has code, or no section/key
+
     if (transformAbortRef.current) transformAbortRef.current.abort()
     const abort = new AbortController()
     transformAbortRef.current = abort
 
     setIsTransforming(true)
-    setActiveSectionId(sectionId)
 
-    transformIdeaToComponent(htmlContent, title, apiKey, abort.signal)
+    transformIdeaToComponent(section.html, section.title, apiKey, abort.signal)
       .then(componentCode => {
         if (abort.signal.aborted) return
-        console.log('[schema] Transform complete for', sectionId, '- code length:', componentCode.length)
-        updateSectionCode(sectionId, componentCode)
+        console.log('[schema] Transform complete for', section.id, '- code length:', componentCode.length)
+        updateSectionCode(section.id, componentCode)
       })
       .catch((err) => {
         if (abort.signal.aborted) return
         const msg = err instanceof Error ? err.message : String(err)
-        console.error('[schema] Transform failed for', sectionId, ':', msg)
-        // TODO: surface transform errors in UI (needs error state in App)
+        console.error('[schema] Transform failed for', section.id, ':', msg)
       })
       .finally(() => {
         if (!abort.signal.aborted) setIsTransforming(false)
@@ -778,6 +783,7 @@ export default function App() {
             onContainerStyleChange={updateContainerStyles}
             componentTitle={activeSectionId ? truncateTitle(activeSection?.title ?? 'Section') : componentName}
             defaultView="code"
+            onRequestSchema={activeSectionId ? handleRequestSchema : undefined}
             themePalette={themeState.userTheme.color.palette}
             isSchemaLoading={activeSectionId ? isTransforming : false}
           />
