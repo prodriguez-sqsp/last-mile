@@ -77,6 +77,7 @@ interface IDEPanelProps {
   componentTitle?: string
   defaultView?: ActiveView
   onRequestSchema?: () => void
+  isGeneratedSection?: boolean
   themePalette?: string[]
   isSchemaLoading?: boolean
   extraProjects?: Array<{ id: string; name: string; fileId: string; color?: string; htmlContent?: string }>
@@ -91,14 +92,15 @@ function getFloatingPosition(
   ch: number,
   blockRect?: { left: number; top: number; height: number } | null,
   panelW = PANEL_W_CODE,
+  isGeneratedSection = false,
 ): { x: number; y: number } {
-  // Vertical: position below the Edit Section FAB (top: 14px + height: 40px + gap: 8px = 62px)
-  // For blocks without a blockRect, fallback to center-ish
+  // Vertical positioning depends on context:
+  // - Generated sections: below the Edit Section FAB (top: 14 + height: 40 + gap: 8 = 62px)
+  // - Hero/code blocks: centered vertically on the block
   const y = blockRect
-    ? Math.max(0, Math.min(
-        blockRect.top + 62,
-        ch - PANEL_FLOATING_H
-      ))
+    ? isGeneratedSection
+      ? Math.max(0, Math.min(blockRect.top + 62, ch - PANEL_FLOATING_H))
+      : Math.max(0, Math.min(blockRect.top + blockRect.height / 2 - PANEL_FLOATING_H / 2, ch - PANEL_FLOATING_H))
     : Math.max(0, (ch * 0.55 + 10) - PANEL_FLOATING_H / 2)
 
   if (!blockRect) {
@@ -163,6 +165,7 @@ export default function IDEPanel({
   componentTitle = 'Code Canvas',
   defaultView = 'schema',
   onRequestSchema,
+  isGeneratedSection = false,
   themePalette = [],
   isSchemaLoading = false,
   extraProjects = [],
@@ -298,7 +301,7 @@ export default function IDEPanel({
     const el = containerRef.current
     if (el) {
       const rect = el.getBoundingClientRect()
-      return getFloatingPosition(rect.width, rect.height, getBlockRect(), panelW)
+      return getFloatingPosition(rect.width, rect.height, getBlockRect(), panelW, isGeneratedSection)
     }
     return { x: 0, y: 0 }
   })()
@@ -309,7 +312,7 @@ export default function IDEPanel({
   useEffect(() => {
     if (containerSize.w > 0 && containerSize.h > 0 && !hasInitialized.current) {
       hasInitialized.current = true
-      const pos = getFloatingPosition(containerSize.w, containerSize.h, getBlockRect(), panelW)
+      const pos = getFloatingPosition(containerSize.w, containerSize.h, getBlockRect(), panelW, isGeneratedSection)
       basePosition.current = pos
     }
   }, [containerSize.w, containerSize.h, getBlockRect, panelW])

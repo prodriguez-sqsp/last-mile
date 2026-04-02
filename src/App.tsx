@@ -785,6 +785,7 @@ export default function App() {
             componentTitle={activeSectionId ? truncateTitle(activeSection?.title ?? 'Section') : componentName}
             defaultView="code"
             onRequestSchema={activeSectionId ? handleRequestSchema : undefined}
+            isGeneratedSection={!!activeSectionId}
             themePalette={themeState.userTheme.color.palette}
             isSchemaLoading={activeSectionId ? isTransforming : false}
           />

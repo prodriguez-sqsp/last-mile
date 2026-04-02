@@ -137,6 +137,7 @@ function FieldRow({
             min={(field as any).min}
             max={(field as any).max}
             step={(field as any).step}
+            unit={(field as any).unit}
           />
         )}
         {field.type === 'color' && (
@@ -244,12 +245,14 @@ function NumberInput({
   min,
   max,
   step,
+  unit,
 }: {
   value: number
   onChange: (v: number) => void
   min?: number
   max?: number
   step?: number
+  unit?: string
 }) {
   const [hovered, setHovered] = React.useState(false)
   const onScrub = useScrub(value, (v) => {
@@ -294,6 +297,19 @@ function NumberInput({
           cursor: 'ew-resize',
         }}
       />
+      {/* Unit suffix — always visible when present */}
+      {unit && (
+        <span style={{
+          position: 'absolute',
+          right: hovered ? 24 : 10,
+          top: '50%',
+          transform: 'translateY(-50%)',
+          fontSize: 11,
+          color: '#999',
+          pointerEvents: 'none',
+          transition: 'right 0.15s ease',
+        }}>{unit}</span>
+      )}
       {/* Scrubber icon — visible on hover */}
       <div style={{
         position: 'absolute',
