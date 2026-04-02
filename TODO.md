@@ -46,6 +46,23 @@ Now that the schema transform uses Sonnet (lazy, on-demand), the prompt can be u
 
 Test quality first with the current v1 prompt on Sonnet before upgrading the prompt. The model swap alone may resolve most issues.
 
+## Type-Aware Minimum Heights
+
+Replace the universal `min-height: 600px` with type-aware minimums driven by `section_type` from the intent preflight:
+
+- **Singleton** (single focal element, hero) → `min-height: 700px`
+- **Paired** (left/right split content) → `min-height: 540px`
+- **Hybrid** (mixed list + feature content) → `min-height: 580px`
+- **Index** (variable-length repeated list) → `min-height: 400px` — content drives height, collapse floor only
+- **Narrative** (text-heavy, long-form editorial) → `min-height: 360px` — same rationale
+
+`section_type` is already available at generation time. Update `technical-contract.md` so the generation step selects `min-height` from this map. Fallback `540px` if type is missing or unrecognized. Keep `vh` ban intact — smarter floor, not reintroducing `vh`.
+
+- [ ] Add `section_type` to intent brief schema (structured outputs)
+- [ ] Update `technical-contract.md` with the type → min-height map
+- [ ] Update `intent.md` position definitions to include section_type selection
+- [ ] Update height measurement fallback in InsertedSection to use type-aware default instead of hardcoded 600px
+
 ## Edit Section FAB Pinning
 - [ ] Edit Section button should pin within the generated section's bounds on scroll (same behavior as Add Block on regular sections)
 - [ ] Needs a custom portal component — `PortaledAnnotationBar` renders full-width bar chrome, wrong for a standalone pill button
