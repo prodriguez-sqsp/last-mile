@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo, type CSSProperties } from 'react'
+import ReactDOM from 'react-dom'
 import type { ComponentFile } from 'site-builder-foundation'
 import {
   SiteToolbar,
@@ -2156,6 +2157,35 @@ void main(){
 
 // ── Component placeholder ─────────────────────────────────────────────────────
 
+/** Lightweight portal that positions children at a section's top-right, tracking scroll. */
+function PortaledFab({ sectionRef, children }: { sectionRef: React.RefObject<HTMLElement | null>; children: React.ReactNode }) {
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
+
+  useEffect(() => {
+    const el = sectionRef.current
+    if (!el) return
+    const update = () => {
+      const r = el.getBoundingClientRect()
+      setPos({ top: r.top + 14, right: window.innerWidth - r.right + 14 })
+    }
+    update()
+    window.addEventListener('scroll', update, true)
+    window.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('scroll', update, true)
+      window.removeEventListener('resize', update)
+    }
+  }, [sectionRef])
+
+  if (!pos) return null
+  return ReactDOM.createPortal(
+    <div style={{ position: 'fixed', top: pos.top, right: pos.right, zIndex: 10000, pointerEvents: 'auto' }}>
+      {children}
+    </div>,
+    document.body,
+  )
+}
+
 function EditSectionFab({ onClick }: { onClick: (e: React.MouseEvent) => void }) {
   const [hovered, setHovered] = useState(false)
   return (
@@ -2234,6 +2264,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
   const observerRef = useRef<HTMLDivElement | null>(null)
   const sectionRef = useRef<HTMLDivElement>(null) as React.RefObject<HTMLDivElement>
   const [height, setHeight] = useState(0)
+  const [hovered, setHovered] = useState(false)
   const measured = height > 0
 
   // IntersectionObserver — dismiss editor when section is < 10% visible
@@ -2402,7 +2433,13 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
   const iframeOpacity = measured ? (appliedStyles && appliedStyles.opacity < 100 ? appliedStyles.opacity / 100 : 1) : 0
 
   return (
-    <div ref={(el) => { observerRef.current = el; wrapperRef?.(el); (sectionRef as React.MutableRefObject<HTMLDivElement | null>).current = el }} className="inserted-section section-hover-zone" style={wrapperStyle}>
+    <div
+      ref={(el) => { observerRef.current = el; wrapperRef?.(el); (sectionRef as React.MutableRefObject<HTMLDivElement | null>).current = el }}
+      className="inserted-section section-hover-zone"
+      style={wrapperStyle}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
       <iframe
         ref={ref}
         srcDoc={wrapSrcdoc(html)}
@@ -2422,7 +2459,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       {isEditorOpen && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 2, cursor: 'default' }} />
       )}
-      {/* Edit Section FAB — top-right, hidden when editor is open */}
+      {/* Edit Section FAB — absolute top-right, shown on hover */}
       {!isEditorOpen && (
         <EditSectionFab onClick={() => { onSelect?.(sectionId) }} />
       )}
