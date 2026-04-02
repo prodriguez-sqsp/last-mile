@@ -786,7 +786,7 @@ export default function App() {
           transform: rotate(45deg);
           transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
         }
-        /* Edit Section FAB — appears on section hover, same as ADD BLOCK */
+        /* Edit Section FAB — appears on section hover, pins within section bounds */
         .section-hover-zone:hover .edit-section-fab {
           opacity: 1 !important;
           transform: translateY(0) !important;
@@ -2232,6 +2232,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
   const isEditorOpen = isActive && panelOpen
   const ref = useRef<HTMLIFrameElement>(null)
   const observerRef = useRef<HTMLDivElement | null>(null)
+  const sectionRef = useRef<HTMLDivElement>(null) as React.RefObject<HTMLDivElement>
   const [height, setHeight] = useState(0)
   const measured = height > 0
 
@@ -2401,7 +2402,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
   const iframeOpacity = measured ? (appliedStyles && appliedStyles.opacity < 100 ? appliedStyles.opacity / 100 : 1) : 0
 
   return (
-    <div ref={(el) => { observerRef.current = el; wrapperRef?.(el) }} className="inserted-section section-hover-zone" style={wrapperStyle}>
+    <div ref={(el) => { observerRef.current = el; wrapperRef?.(el); (sectionRef as React.MutableRefObject<HTMLDivElement | null>).current = el }} className="inserted-section section-hover-zone" style={wrapperStyle}>
       <iframe
         ref={ref}
         srcDoc={wrapSrcdoc(html)}
@@ -2421,7 +2422,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       {isEditorOpen && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 2, cursor: 'default' }} />
       )}
-      {/* Edit Section FAB — top-right, hidden when editor is open for this section */}
+      {/* Edit Section FAB — top-right, hidden when editor is open */}
       {!isEditorOpen && (
         <EditSectionFab onClick={() => { onSelect?.(sectionId) }} />
       )}
