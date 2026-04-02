@@ -2424,7 +2424,17 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
   // Extract section background from HTML for padding area
   const sectionBg = React.useMemo(() => {
     const bgMatch = html.match(/background(?:-color)?\s*:\s*([^;"]+)/i)
-    return bgMatch?.[1]?.trim() || '#FFFFFF'
+    const raw = bgMatch?.[1]?.trim() || '#FFFFFF'
+    // If the fixup replaced the bg with var(--schema-*), resolve from :root defaults
+    if (raw.startsWith('var(')) {
+      const varName = raw.match(/var\(([^)]+)\)/)?.[1]
+      if (varName) {
+        const rootMatch = html.match(new RegExp(`${varName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:\\s*([^;]+)`))
+        if (rootMatch) return rootMatch[1].trim()
+      }
+      return '#FFFFFF'
+    }
+    return raw
   }, [html])
 
   // Cache container styles so they persist after editor dismissal
