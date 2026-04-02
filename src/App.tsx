@@ -403,7 +403,7 @@ export default function App() {
 
   // Active section's data
   const activeSection = insertedSections.find(s => s.id === activeSectionId) ?? null
-  const activeSectionCode = activeSection?.code ?? ''
+  const activeSectionCode = activeSection?.code || activeSection?.html || ''
   const activeSectionSchemaRaw = useSchemaParser(activeSectionCode)
   const activeSectionSchema = useMemo(
     () => activeSectionSchemaRaw ? inferBindings(activeSectionSchemaRaw) : null,
