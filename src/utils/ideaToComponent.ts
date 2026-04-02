@@ -12,41 +12,60 @@ import { fetchWithRetry } from '../pipeline/fetchWithRetry'
 
 const TRANSFORM_SYSTEM_PROMPT = `You are a code transformer. Given an HTML section, extract parameterizable values into a React component with a schema that uses CSS custom properties for binding.
 
-CRITICAL: Each schema field MUST have a unique \`cssProperty\` that maps to a CSS custom property in the HTML. This is how live preview updates work.
+CRITICAL: The editor updates the section via direct DOM manipulation — NOT by rebuilding the page. Every editable value must be wired to the DOM through one of two mechanisms:
+- CSS values → \`var(--schema-fieldName)\` custom properties (updated via setProperty)
+- Text/image content → \`data-schema="fieldName"\` attributes (updated via querySelector)
+
+If you skip these bindings, the editor cannot update the section and the user's edits do nothing — or worse, break the page.
 
 RULES:
 
 1. Identify 6-12 meaningful parameterizable values from the HTML:
 
    CONTENT TAB (text + images — things users edit most):
-   - EVERY image src URL in the section MUST become a schema field → type: 'string', tab: 'content', label: descriptive name like 'Hero Image', 'Portrait 1', 'Background Photo'
-   - Text content (headlines, labels, descriptions) → type: 'string', tab: 'content'
+   - EVERY image src URL → type: 'string', tab: 'content', label: 'Hero Image', 'Portrait 1', etc.
+   - Text content (headlines, labels, descriptions, button text) → type: 'string', tab: 'content'
    - Booleans (show/hide) → type: 'boolean', tab: 'content'
 
    DESIGN TAB (visual styling):
-   - Colors (hex, hsl, CSS vars, gradients) → type: 'color', tab: 'design'
-   - Sizes, spacing, padding, font sizes → type: 'number', tab: 'design'
+   - Colors → type: 'color', tab: 'design'
+   - Sizes, spacing, font sizes → type: 'number', tab: 'design'
 
-   CRITICAL — IMAGES: Extract EVERY <img src="..."> in the section as a separate schema field. If there are 5 images, create 5 string fields. Users must be able to swap any image.
+   CRITICAL — IMAGES: Extract EVERY <img src="..."> as a separate field. 5 images = 5 fields.
 
-   CRITICAL — USER-FRIENDLY VALUES: Never use raw CSS functions as defaultValue. Convert to simple numbers:
-   - clamp(6rem, 12vh, 14rem) → use the middle/preferred value converted to a plain number (e.g. 12)
-   - Font sizes in rem → convert to px (1rem = 16px), so 3.5rem → 56
-   - Always use simple integers or decimals
+   CRITICAL — USER-FRIENDLY VALUES: Convert raw CSS to simple numbers:
+   - clamp(6rem, 12vh, 14rem) → 12
+   - Font sizes in rem → px (1rem = 16px), so 3.5rem → 56
 
-   CRITICAL — LABELS: Use short, clear labels (1-3 words). Never prefix with "Section" or "Component". Good: "Label", "Title", "Hero Image". Bad: "Section Label", "Vertical Padding".
+   CRITICAL — LABELS: Short, 1-3 words. Good: "Title", "Hero Image". Bad: "Section Label".
 
 2. For each schema field, provide:
    - A camelCase key
    - type, label, defaultValue (user-friendly), tab
-   - cssProperty: a unique CSS custom property name, e.g. '--schema-hero-bg', '--schema-headline-color'
+   - cssProperty: a unique CSS custom property name, e.g. '--schema-hero-bg'
    - For numbers: min, max, step as appropriate
 
-3. CSS CUSTOM PROPERTY BINDING:
-   - Add a <style> block at the TOP of the HTML that defines ALL --schema-* properties with their defaults
-   - Replace the ORIGINAL hardcoded values in the HTML with var(--schema-*) references
-   - For text content, add data-schema="fieldName" attributes on the element
-   - For image src, add data-schema="fieldName" on the <img> tag
+3. DOM BINDING — THIS IS MANDATORY, DO NOT SKIP:
+
+   FOR CSS VALUES (colors, sizes, spacing, opacity):
+   - Add a <style> block at the TOP with :root { --schema-fieldName: defaultValue; }
+   - Replace EVERY hardcoded CSS value with var(--schema-fieldName)
+   - Example: style="background: #1D1D1F" becomes style="background: var(--schema-bg)"
+
+   FOR TEXT CONTENT (headlines, labels, descriptions, button text):
+   - Add data-schema="fieldName" on the element containing the text
+   - The text stays as-is in the HTML (not replaced with a var)
+   - Example: <h2>Selected Work</h2> becomes <h2 data-schema="headline">Selected Work</h2>
+   - EVERY text field in the schema MUST have a matching data-schema attribute in the HTML
+
+   FOR IMAGES:
+   - Add data-schema="fieldName" on the <img> tag
+   - Example: <img src="/photo.jpg"> becomes <img data-schema="heroImage" src="/photo.jpg">
+   - EVERY image field in the schema MUST have a matching data-schema attribute in the HTML
+
+   VERIFICATION: Before returning, check that every schema field has a corresponding
+   var(--schema-*) OR data-schema="*" in the HTML. If a field has no binding, remove it
+   from the schema — an unbound field is worse than no field.
 
 4. Create a React component that:
    - Imports React (and useRef, useEffect if scripts are present)
@@ -57,7 +76,7 @@ RULES:
 
 5. Content vs Design tab assignment:
    - 'content': text strings, image URLs, headlines, descriptions, visibility toggles
-   - 'design': colors, gradients, backgrounds, opacity, ALL sizing (padding, font sizes, gaps)
+   - 'design': colors, gradients, backgrounds, opacity, ALL sizing
 
 6. Return ONLY the component code. No markdown fences, no explanation.`
 
