@@ -509,6 +509,7 @@ export default function App() {
   // Lazy schema extraction — fires when user switches to Content/Design view
   const handleRequestSchema = useCallback(() => {
     const section = insertedSections.find(s => s.id === activeSectionId)
+    console.log('[schema] Request schema for', activeSectionId, 'hasCode:', !!section?.code, 'hasSection:', !!section)
     if (!section || section.code || !apiKey) return // Already has code, or no section/key
 
     if (transformAbortRef.current) transformAbortRef.current.abort()
@@ -531,7 +532,7 @@ export default function App() {
       .finally(() => {
         if (!abort.signal.aborted) setIsTransforming(false)
       })
-  }, [apiKey, updateSectionCode, handleOpenIDE])
+  }, [insertedSections, activeSectionId, apiKey, updateSectionCode])
 
   const handleSectionSelect = useCallback((sectionId: string) => {
     // If editing a different section or the hero, close first then reopen for new target
