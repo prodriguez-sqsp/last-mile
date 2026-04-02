@@ -189,6 +189,11 @@ export function ensureCssVarBindings(html: string, schema: TabbedComponentSchema
     const f = field as TabbedSchemaField
     if (!f.cssProperty) continue
 
+    // Only process CSS-bound fields (colors, numbers, etc.)
+    // Never replace text content or image src — var() only works in CSS
+    if (f.binding && f.binding !== 'cssVar') continue
+    if (f.type === 'string' && f.tab === 'content') continue
+
     const varRef = `var(${f.cssProperty})`
     const defaultStr = String(f.defaultValue)
 
