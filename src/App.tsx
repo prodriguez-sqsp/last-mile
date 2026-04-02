@@ -2367,7 +2367,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       let applied = false
 
       // Try v2 targeted DOM update if we have binding metadata and document access
-      if (doc && field.binding && field.target) {
+      if (doc?.documentElement && field.binding && field.target) {
         switch (field.binding) {
           case 'cssVar': {
             const cssVal = field.unit ? `${value}${field.unit}` : newStr
