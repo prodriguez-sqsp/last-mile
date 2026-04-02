@@ -108,21 +108,22 @@ function getFloatingPosition(
 
   // Horizontal: try to place modal MODAL_GAP px to the left of the block
   const idealX = blockRect.left - MODAL_GAP - panelW
-  const leftEdgeSpace = idealX             // space between viewport left edge and modal left edge
+  const leftEdgeSpace = idealX
 
   if (leftEdgeSpace >= MODAL_GAP) {
-    // Enough room: 22px from viewport edge and 22px from block
+    // Enough room to the left: 22px from viewport edge and 22px from block
     return { x: idealX, y }
   }
 
-  // Not enough room for 22px on both sides — center in available space
-  const availableSpace = blockRect.left
-  if (availableSpace < panelW) {
-    // Modal wider than available space — pin 11px from left edge, will overlap block
-    return { x: PANEL_MARGIN, y }
+  // Not enough room to the left — try right-aligned (inside the block, inset from right edge)
+  // This handles full-width generated sections where blockRect.left ≈ 0
+  const rightAlignedX = cw - panelW - MODAL_GAP
+  if (rightAlignedX >= 0) {
+    return { x: rightAlignedX, y }
   }
-  const x = (availableSpace - panelW) / 2
-  return { x: Math.max(0, x), y }
+
+  // Last resort — pin to left edge
+  return { x: PANEL_MARGIN, y }
 }
 
 function getSnappedPosition(side: 'left' | 'right', cw: number, panelW = PANEL_W_CODE): { x: number; y: number } {
