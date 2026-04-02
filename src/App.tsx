@@ -412,16 +412,10 @@ export default function App() {
 
   // Post-transform fixup: ensure all schema cssProperty fields have var() references in the HTML
   // Runs once when schema is first parsed for a section — patches the section's HTML in place
-  const fixupAppliedRef = useRef<string | null>(null)
-  useEffect(() => {
-    if (!activeSectionSchema || !activeSection || fixupAppliedRef.current === activeSection.id) return
-    const fixed = ensureCssVarBindings(activeSection.html, activeSectionSchema)
-    if (fixed !== activeSection.html) {
-      console.log('[fixup] Patched HTML with var() references for', activeSection.id)
-      setInsertedSections(prev => prev.map(s => s.id === activeSection.id ? { ...s, html: fixed } : s))
-    }
-    fixupAppliedRef.current = activeSection.id
-  }, [activeSectionSchema, activeSection])
+  // ensureCssVarBindings fixup disabled — it replaced values inside <script> blocks
+  // with var() references, causing JS SyntaxErrors. Sonnet now handles var() generation
+  // in the transform prompt. The fixup remains in ideaToComponent.ts as a utility if
+  // needed in the future with a CSS-context-aware replacement strategy.
   const activeSectionSchemaValues = activeSection?.schemaValues ?? {}
 
   const updateSectionCode = useCallback((sectionId: string, code: string) => {
@@ -2394,6 +2388,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
 
       // Legacy approach for CSS vars (always) and other fields that v2 didn't apply
       if (!applied) {
+        console.warn(`[schema-apply] Legacy fallback for "${key}" | binding: ${field.binding || 'none'} | target: ${field.target || 'none'} | hasVar: ${field.target ? html.includes('var(' + field.target + ')') : 'n/a'} | docReady: ${!!doc?.documentElement}`)
         needsSrcdocRebuild = true
         if (field.cssProperty) {
           cssVarOverrides.push(`${field.cssProperty}: ${newStr};`)
