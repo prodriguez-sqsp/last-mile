@@ -32,7 +32,7 @@ import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
 import { useIdeaGeneration } from './hooks/useIdeaGeneration'
 import { useSchemaParser } from './hooks/useSchemaParser'
 import { useContainerStyles } from './hooks/useContainerStyles'
-import { transformIdeaToComponent, buildSchemaUpdateMessage, inferBindings, ensureCssVarBindings } from './utils/ideaToComponent'
+import { transformIdeaToComponent, buildSchemaUpdateMessage, inferBindings, ensureCssVarBindings, expandListDefaults } from './utils/ideaToComponent'
 import { buildContainerTransform, anchorToTransformOrigin, isListField } from './types/schema-extensions'
 import type { TabbedSchemaField, AnySchemaField, TabbedListSchemaField } from './types/schema-extensions'
 import DitheringShader from './components/DitheringShader'
@@ -425,6 +425,16 @@ export default function App() {
       setInsertedSections(prev => prev.map(s => s.id === activeSection.id ? { ...s, html: fixed } : s))
     }
     fixupAppliedRef.current = activeSection.id
+
+    // Initialize list field defaults if schemaValues is empty
+    if (Object.keys(activeSection.schemaValues).length === 0) {
+      const defaults = expandListDefaults(activeSectionSchema)
+      if (Object.keys(defaults).length > 0) {
+        setInsertedSections(prev => prev.map(s =>
+          s.id === activeSection.id ? { ...s, schemaValues: { ...s.schemaValues, ...defaults } } : s
+        ))
+      }
+    }
   }, [activeSectionSchema, activeSection])
   const activeSectionSchemaValues = activeSection?.schemaValues ?? {}
 
@@ -2361,6 +2371,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
   // Apply schema value changes via targeted DOM updates (no flash)
   // Falls back to srcdoc rebuild for legacy sections without binding metadata
   const appliedSchemaRef = useRef<string>('')
+  const processedSignalsRef = useRef<Set<string>>(new Set())
   useEffect(() => {
     if (!isActive || !schema || !schemaValues) return
     const iframe = ref.current
@@ -2401,18 +2412,23 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
     const listItemPattern = /^(.+)_item_(\d+)_(.+)$/
 
     for (const [key, rawValue] of Object.entries(schemaValues)) {
+      // Deduplicate: skip signals we've already processed
+      const signalKey = `${key}:${rawValue}`
+      if ((key.endsWith('__add') || key.endsWith('__remove')) && processedSignalsRef.current.has(signalKey)) continue
+
       if (key.endsWith('__add') && doc) {
-        const listKey = key.replace('__add', '')
         const container = doc.querySelector('[data-list-item]')?.parentElement
         const lastItem = container?.querySelector('[data-list-item]:last-child')
         if (lastItem && container) {
           const clone = lastItem.cloneNode(true) as HTMLElement
           container.appendChild(clone)
         }
+        processedSignalsRef.current.add(signalKey)
       }
       if (key.endsWith('__remove') && doc) {
         const lastItem = doc.querySelector('[data-list-item]:last-child')
         lastItem?.remove()
+        processedSignalsRef.current.add(signalKey)
       }
     }
 
