@@ -1,4 +1,5 @@
-import type { TabbedComponentSchema, TabbedSchemaField } from '../types/schema-extensions'
+import type { TabbedComponentSchema, TabbedSchemaField, TabbedListSchemaField, ListItemField, AnySchemaField } from '../types/schema-extensions'
+import { isListField } from '../types/schema-extensions'
 import { fetchWithRetry } from '../pipeline/fetchWithRetry'
 
 /**
@@ -20,18 +21,28 @@ If you skip these bindings, the editor cannot update the section and the user's 
 
 RULES:
 
-1. Extract parameterizable values from the HTML. Behavior depends on section type:
+1. Extract ALL meaningful parameterizable values from the HTML — no field cap.
+   Every image, every text node, every tunable CSS value. Add a \`role\` field to each
+   extracted field: 'heading', 'body', 'background', 'cta-label', 'asset', 'eyebrow',
+   'accent', 'spacing', etc.
 
-   **NON-INDEX sections** (Singleton, Paired, Hybrid, Narrative):
-   Extract ALL meaningful parameterizable values — no field cap. Every image, every text node,
-   every tunable CSS value. Add a \`role\` field to each extracted field:
-   'heading', 'body', 'background', 'cta-label', 'asset', 'eyebrow', 'accent', 'spacing', etc.
-
-   **INDEX sections** (repeated-item layouts like grids, portfolios, team lists):
-   Extract an item template instead of individual fields. Output:
-   \`{ type: 'list', itemSchema: [...fields], count: N }\`
-   where \`itemSchema\` is the field schema of one representative item and \`count\` is the
-   number of items in the generated HTML. Each field in itemSchema also gets a \`role\`.
+   For INDEX sections (repeated-item grids, portfolios, team lists):
+   - Wrap each repeated item in a container with data-list-item attribute: <article data-list-item>
+   - Each data-list-item element must have identical inner structure and data-schema attributes
+   - Export the schema with a single field of type 'list':
+     items: {
+       type: 'list',
+       label: 'Items',
+       tab: 'content',
+       defaultCount: N,  // number of items in the generated HTML
+       itemSchema: {
+         title: { type: 'string', label: 'Title', defaultValue: '...', tab: 'content', role: 'heading' },
+         image: { type: 'string', label: 'Image', defaultValue: '...', tab: 'content', role: 'asset' },
+         // ... all per-item fields
+       }
+     }
+   - Design-tab fields that apply per-item go in itemSchema with tab: 'design'
+   - Design-tab fields that apply to the whole grid (gap, columns) are top-level flat fields
 
    CONTENT TAB (text + images — things users edit most):
    - EVERY image src URL → type: 'string', tab: 'content', label: 'Hero Image', 'Portrait 1', etc.
@@ -159,46 +170,77 @@ ${htmlContent}`
  * Haiku reliably generates v1 schemas (type, label, defaultValue, cssProperty, tab).
  * This function enriches them with binding/target/attribute for flash-free DOM updates.
  */
+/** Infer binding metadata for a single scalar field. */
+function inferSingleFieldBinding(key: string, f: TabbedSchemaField): TabbedSchemaField {
+  const enriched: TabbedSchemaField = { ...f }
+
+  const isImage = f.type === 'string' && f.tab === 'content' &&
+    /image|photo|portrait|hero|background|thumbnail|avatar/i.test(f.label || key)
+
+  if (isImage) {
+    enriched.binding = 'attribute'
+    enriched.target = `[data-schema='${key}']`
+    enriched.attribute = 'src'
+  } else if (f.type === 'string' && f.tab === 'content') {
+    enriched.binding = 'textContent'
+    enriched.target = `[data-schema='${key}']`
+  } else if (f.cssProperty) {
+    enriched.binding = 'cssVar'
+    enriched.target = f.cssProperty
+    if (f.type === 'number' && !enriched.unit) {
+      const defaultStr = String(f.defaultValue)
+      if (defaultStr.includes('px') || /size|padding|margin|gap|radius|width|height/i.test(key)) {
+        enriched.unit = 'px'
+      } else if (defaultStr.includes('rem')) {
+        enriched.unit = 'rem'
+      } else if (defaultStr.includes('vw') || /scale/i.test(key)) {
+        enriched.unit = 'vw'
+      }
+    }
+  }
+
+  return enriched
+}
+
 export function inferBindings(schema: TabbedComponentSchema): TabbedComponentSchema {
   const enriched: TabbedComponentSchema = {}
 
   for (const [key, field] of Object.entries(schema)) {
-    const f = field as TabbedSchemaField
-    const enrichedField: TabbedSchemaField = { ...f }
-
-    // Image fields: string type with image-related label
-    const isImage = f.type === 'string' && f.tab === 'content' &&
-      /image|photo|portrait|hero|background|thumbnail|avatar/i.test(f.label || key)
-
-    if (isImage) {
-      enrichedField.binding = 'attribute'
-      enrichedField.target = `[data-schema='${key}']`
-      enrichedField.attribute = 'src'
-    } else if (f.type === 'string' && f.tab === 'content') {
-      // Text content fields
-      enrichedField.binding = 'textContent'
-      enrichedField.target = `[data-schema='${key}']`
-    } else if (f.cssProperty) {
-      // CSS-bound fields (colors, numbers, etc.)
-      enrichedField.binding = 'cssVar'
-      enrichedField.target = f.cssProperty
-      // Infer unit from the default value or cssProperty name
-      if (f.type === 'number' && !enrichedField.unit) {
-        const defaultStr = String(f.defaultValue)
-        if (defaultStr.includes('px') || /size|padding|margin|gap|radius|width|height/i.test(key)) {
-          enrichedField.unit = 'px'
-        } else if (defaultStr.includes('rem')) {
-          enrichedField.unit = 'rem'
-        } else if (defaultStr.includes('vw') || /scale/i.test(key)) {
-          enrichedField.unit = 'vw'
-        }
+    if (isListField(field)) {
+      const enrichedItemSchema: Record<string, ListItemField> = {}
+      for (const [itemKey, itemField] of Object.entries(field.itemSchema)) {
+        enrichedItemSchema[itemKey] = inferSingleFieldBinding(itemKey, itemField)
       }
+      enriched[key] = { ...field, itemSchema: enrichedItemSchema }
+      continue
     }
 
-    enriched[key] = enrichedField
+    enriched[key] = inferSingleFieldBinding(key, field as TabbedSchemaField)
   }
 
   return enriched
+}
+
+/**
+ * Expand list field defaults into flat keyed values.
+ * For a list field 'items' with defaultCount=3 and itemSchema {title, image},
+ * produces: items_count=3, items_item_0_title=..., items_item_0_image=..., etc.
+ */
+export function expandListDefaults(schema: TabbedComponentSchema): Record<string, unknown> {
+  const values: Record<string, unknown> = {}
+  for (const [key, field] of Object.entries(schema)) {
+    if (isListField(field)) {
+      values[`${key}_count`] = field.defaultCount
+      for (let i = 0; i < field.defaultCount; i++) {
+        for (const [itemKey, itemField] of Object.entries(field.itemSchema)) {
+          values[`${key}_item_${i}_${itemKey}`] = itemField.defaultValue
+        }
+      }
+    } else {
+      values[key] = (field as TabbedSchemaField).defaultValue
+    }
+  }
+  return values
 }
 
 /**
@@ -213,11 +255,10 @@ export function ensureCssVarBindings(html: string, schema: TabbedComponentSchema
   // Build the replacement map: defaultValue → var(--schema-*)
   const replacements: Array<{ defaultStr: string; varRef: string; cssProperty: string }> = []
 
-  for (const [, field] of Object.entries(schema)) {
-    const f = field as TabbedSchemaField
-    if (!f.cssProperty) continue
-    if (f.binding && f.binding !== 'cssVar') continue
-    if (f.type === 'string' && f.tab === 'content') continue
+  const collectField = (f: TabbedSchemaField) => {
+    if (!f.cssProperty) return
+    if (f.binding && f.binding !== 'cssVar') return
+    if (f.type === 'string' && f.tab === 'content') return
 
     const varRef = `var(${f.cssProperty})`
     const defaultStr = String(f.defaultValue)
@@ -225,6 +266,16 @@ export function ensureCssVarBindings(html: string, schema: TabbedComponentSchema
     if (defaultStr.length > 1 && !html.includes(varRef)) {
       replacements.push({ defaultStr, varRef, cssProperty: f.cssProperty })
     }
+  }
+
+  for (const [, field] of Object.entries(schema)) {
+    if (isListField(field)) {
+      for (const [, itemField] of Object.entries(field.itemSchema)) {
+        collectField(itemField)
+      }
+      continue
+    }
+    collectField(field as TabbedSchemaField)
   }
 
   if (replacements.length === 0) return html
@@ -334,8 +385,10 @@ export function buildSchemaUpdateMessage(
 ): Record<string, string> {
   const properties: Record<string, string> = {}
   for (const [key, field] of Object.entries(schema)) {
-    if ((field as TabbedSchemaField).cssProperty) {
-      properties[(field as TabbedSchemaField).cssProperty!] = String(values[key] ?? field.defaultValue)
+    if (field.type === 'list') continue
+    const f = field as TabbedSchemaField
+    if (f.cssProperty) {
+      properties[f.cssProperty] = String(values[key] ?? f.defaultValue)
     }
   }
   return properties

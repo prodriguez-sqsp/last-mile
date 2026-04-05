@@ -64,9 +64,8 @@ Replace the universal `min-height: 600px` with type-aware minimums driven by `se
 - [ ] Update height measurement fallback in InsertedSection to use type-aware default instead of hardcoded 600px
 
 ## Edit Section FAB Pinning
-- [ ] Edit Section button should pin within the generated section's bounds on scroll (same behavior as Add Block on regular sections)
-- [ ] Needs a custom portal component — `PortaledAnnotationBar` renders full-width bar chrome, wrong for a standalone pill button
-- [ ] The portal must: track section bounds on scroll/resize, position at top-right, clamp to section extent, escape stacking context
+- [x] Edit Section button pins within section bounds on scroll via `position: sticky` in a zero-height wrapper — same pattern as Add Block
+- [x] No custom portal needed — sticky + flex-end keeps it right-aligned within the section-hover-zone
 
 ## Unimplemented Plans
 - [ ] **Fluid Chat-to-Carousel** — chat dissolves in-place, carousel grows into same gap (`docs/superpowers/plans/2026-03-28-fluid-chat-to-carousel.md`)

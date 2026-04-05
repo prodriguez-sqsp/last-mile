@@ -28,7 +28,27 @@ export type TabbedSchemaField = SchemaField & {
   options?: string[]             // for select-type fields (themes, typography levels, button tiers)
 }
 
-export type TabbedComponentSchema = Record<string, TabbedSchemaField>
+/** A field definition within a list item template. Same shape as TabbedSchemaField. */
+export type ListItemField = TabbedSchemaField
+
+/** A list field that models repeated items (portfolio grids, team lists, galleries). */
+export interface TabbedListSchemaField {
+  type: 'list'
+  label: string
+  tab?: 'content' | 'design'
+  itemSchema: Record<string, ListItemField>
+  defaultCount: number
+}
+
+/** Union of scalar fields and list fields. */
+export type AnySchemaField = TabbedSchemaField | TabbedListSchemaField
+
+/** Type guard for list fields. */
+export function isListField(field: AnySchemaField): field is TabbedListSchemaField {
+  return field.type === 'list'
+}
+
+export type TabbedComponentSchema = Record<string, AnySchemaField>
 
 /**
  * Evergreen container styles applied to ALL code blocks.

@@ -1,5 +1,6 @@
-import React from 'react'
-import type { TabbedComponentSchema, TabbedSchemaField } from '../../types/schema-extensions'
+import React, { useState } from 'react'
+import type { TabbedComponentSchema, TabbedSchemaField, TabbedListSchemaField, AnySchemaField } from '../../types/schema-extensions'
+import { isListField } from '../../types/schema-extensions'
 import ThemeColorPicker from '../ThemeColorPicker'
 const ComponentGlyph = ({ size = 14, color = '#999' }: { size?: number; color?: string }) => (
   <svg width={size} height={size} viewBox="0 0 14 14" fill="none">
@@ -40,9 +41,12 @@ export default function ContentPanel({ schema, values, onChange, componentTitle,
     )
   }
 
-  const contentFields = Object.entries(schema).filter(
-    ([, field]) => (field as TabbedSchemaField).tab !== 'design'
-  ) as [string, TabbedSchemaField][]
+  const contentFields = Object.entries(schema).filter(([, field]) => {
+    if (isListField(field)) {
+      return field.tab !== 'design' || Object.values(field.itemSchema).some(f => f.tab !== 'design')
+    }
+    return (field as TabbedSchemaField).tab !== 'design'
+  }) as [string, AnySchemaField][]
 
   if (contentFields.length === 0) {
     return (
@@ -70,16 +74,32 @@ export default function ContentPanel({ schema, values, onChange, componentTitle,
 
       {/* Fields */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {contentFields.map(([key, field]) => (
-          <FieldRow
-            key={key}
-            fieldKey={key}
-            field={field}
-            value={values[key] ?? field.defaultValue}
-            onChange={(val) => onChange(key, val)}
-            themePalette={themePalette}
-          />
-        ))}
+        {contentFields.map(([key, field]) => {
+          if (isListField(field)) {
+            return (
+              <ListFieldSection
+                key={key}
+                listKey={key}
+                field={field}
+                values={values}
+                onChange={onChange}
+                themePalette={themePalette}
+                tabFilter="content"
+              />
+            )
+          }
+          const f = field as TabbedSchemaField
+          return (
+            <FieldRow
+              key={key}
+              fieldKey={key}
+              field={f}
+              value={values[key] ?? f.defaultValue}
+              onChange={(val) => onChange(key, val)}
+              themePalette={themePalette}
+            />
+          )
+        })}
       </div>
     </div>
   )
@@ -370,5 +390,165 @@ function ScrubberIcon() {
   )
 }
 
-// Re-export FieldRow and useScrub for use by DesignPanel
-export { FieldRow, useScrub }
+// ── List Field Section ─────────────────────────────────────────────────────
+
+function ListFieldSection({
+  listKey,
+  field,
+  values,
+  onChange,
+  themePalette,
+  tabFilter = 'content',
+}: {
+  listKey: string
+  field: TabbedListSchemaField
+  values: Record<string, unknown>
+  onChange: (key: string, value: unknown) => void
+  themePalette: string[]
+  tabFilter?: 'content' | 'design'
+}) {
+  const count = (values[`${listKey}_count`] as number) ?? field.defaultCount
+  const [expandedItem, setExpandedItem] = useState<number | null>(null)
+
+  const visibleItemFields = Object.entries(field.itemSchema).filter(([, f]) =>
+    tabFilter === 'content' ? f.tab !== 'design' : f.tab === 'design'
+  )
+
+  if (visibleItemFields.length === 0) return null
+
+  const handleAdd = () => {
+    const newIndex = count
+    for (const [itemKey, itemField] of Object.entries(field.itemSchema)) {
+      const lastVal = values[`${listKey}_item_${count - 1}_${itemKey}`]
+      onChange(`${listKey}_item_${newIndex}_${itemKey}`, lastVal ?? itemField.defaultValue)
+    }
+    onChange(`${listKey}_count`, count + 1)
+    onChange(`${listKey}__add`, newIndex)
+  }
+
+  const handleRemove = () => {
+    if (count <= 1) return
+    onChange(`${listKey}__remove`, count - 1)
+    onChange(`${listKey}_count`, count - 1)
+  }
+
+  return (
+    <div style={{ marginBottom: 4 }}>
+      {/* Item count row */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        minHeight: 36,
+        marginBottom: 8,
+      }}>
+        <span style={{ fontSize: 14, fontWeight: 600, color: '#1a1a1a' }}>
+          {field.label}
+        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <CountButton label="−" onClick={handleRemove} disabled={count <= 1} />
+          <span style={{
+            fontSize: 13,
+            fontWeight: 500,
+            color: '#1a1a1a',
+            minWidth: 24,
+            textAlign: 'center',
+          }}>
+            {count}
+          </span>
+          <CountButton label="+" onClick={handleAdd} disabled={false} />
+        </div>
+      </div>
+
+      {/* Collapsible items */}
+      {Array.from({ length: count }, (_, i) => {
+        const isExpanded = expandedItem === i
+        return (
+          <div key={i} style={{ marginBottom: 2 }}>
+            <button
+              onClick={() => setExpandedItem(isExpanded ? null : i)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                width: '100%',
+                padding: '8px 0',
+                border: 'none',
+                background: 'none',
+                cursor: 'pointer',
+                fontSize: 13,
+                fontWeight: 500,
+                color: '#666',
+                textAlign: 'left',
+              }}
+            >
+              <span style={{
+                display: 'inline-block',
+                width: 12,
+                textAlign: 'center',
+                fontSize: 10,
+                color: '#999',
+                transition: 'transform 0.15s ease',
+                transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
+              }}>
+                ▶
+              </span>
+              Item {i + 1}
+            </button>
+            {isExpanded && (
+              <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+                padding: '4px 0 12px 18px',
+              }}>
+                {visibleItemFields.map(([itemKey, itemField]) => (
+                  <FieldRow
+                    key={itemKey}
+                    fieldKey={itemKey}
+                    field={itemField}
+                    value={values[`${listKey}_item_${i}_${itemKey}`] ?? itemField.defaultValue}
+                    onChange={(val) => onChange(`${listKey}_item_${i}_${itemKey}`, val)}
+                    themePalette={themePalette}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function CountButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled: boolean }) {
+  const [hovered, setHovered] = React.useState(false)
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        width: 28,
+        height: 28,
+        borderRadius: 6,
+        border: 'none',
+        background: hovered && !disabled ? '#E8E8E8' : '#F5F5F5',
+        color: disabled ? '#ccc' : '#1a1a1a',
+        fontSize: 16,
+        fontWeight: 500,
+        cursor: disabled ? 'default' : 'pointer',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        transition: 'background 0.1s ease',
+      }}
+    >
+      {label}
+    </button>
+  )
+}
+
+// Re-export FieldRow, useScrub, ListFieldSection for use by DesignPanel
+export { FieldRow, useScrub, ListFieldSection }

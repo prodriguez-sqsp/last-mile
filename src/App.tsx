@@ -33,7 +33,8 @@ import { useIdeaGeneration } from './hooks/useIdeaGeneration'
 import { useSchemaParser } from './hooks/useSchemaParser'
 import { useContainerStyles } from './hooks/useContainerStyles'
 import { transformIdeaToComponent, buildSchemaUpdateMessage, inferBindings, ensureCssVarBindings } from './utils/ideaToComponent'
-import { buildContainerTransform, anchorToTransformOrigin } from './types/schema-extensions'
+import { buildContainerTransform, anchorToTransformOrigin, isListField } from './types/schema-extensions'
+import type { TabbedSchemaField, AnySchemaField, TabbedListSchemaField } from './types/schema-extensions'
 import DitheringShader from './components/DitheringShader'
 import ToolboxDrawer from './components/ToolboxDrawer'
 import { FaRegImages } from 'react-icons/fa'
@@ -815,6 +816,9 @@ export default function App() {
         .section-hover-zone:hover .edit-section-fab {
           opacity: 1 !important;
           transform: translateY(0) !important;
+          pointer-events: auto !important;
+        }
+        .section-hover-zone:hover .edit-section-fab-sticky {
           pointer-events: auto !important;
         }
       `}</style>
@@ -2214,14 +2218,25 @@ function EditSectionFab({ onClick }: { onClick: (e: React.MouseEvent) => void })
   const [hovered, setHovered] = useState(false)
   return (
     <div
+      className="edit-section-fab-sticky"
+      style={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 3,
+        height: 0,
+        display: 'flex',
+        justifyContent: 'flex-end',
+        pointerEvents: 'none',
+      }}
+    >
+    <div
       className="edit-section-fab"
       onClick={onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        position: 'absolute',
-        top: 14,
-        right: 14,
+        marginTop: 14,
+        marginRight: 14,
         zIndex: 3,
         display: 'flex',
         alignItems: 'center',
@@ -2266,6 +2281,7 @@ function EditSectionFab({ onClick }: { onClick: (e: React.MouseEvent) => void })
       }}>
         Edit Section
       </span>
+    </div>
     </div>
   )
 }
@@ -2350,57 +2366,102 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
     const iframe = ref.current
     if (!iframe) return
 
-    const tSchema = schema as Record<string, import('./types/schema-extensions').TabbedSchemaField>
+    const tSchema = schema as Record<string, AnySchemaField>
     const doc = iframe.contentDocument
 
-    // Per-field strategy: try v2 targeted DOM update first, fall back to legacy
-    // string replacement if the selector doesn't match. This handles mixed cases
-    // where some fields have working bindings and others don't.
+    // ── Helper: apply a single binding to the iframe DOM ──
+    const applyBinding = (
+      field: TabbedSchemaField,
+      target: string,
+      value: unknown,
+    ): boolean => {
+      if (!doc?.documentElement || !field.binding) return false
+      const newStr = String(value)
+      switch (field.binding) {
+        case 'cssVar': {
+          const cssVal = field.unit ? `${value}${field.unit}` : newStr
+          doc.documentElement.style.setProperty(target, cssVal)
+          return html.includes(`var(${target})`)
+        }
+        case 'textContent': {
+          const el = doc.querySelector(target)
+          if (el) { el.textContent = newStr; return true }
+          return false
+        }
+        case 'attribute': {
+          const el = doc.querySelector(target)
+          if (el && field.attribute) { el.setAttribute(field.attribute, newStr); return true }
+          return false
+        }
+      }
+      return false
+    }
+
+    // ── List item add/remove (DOM mutation, no srcdoc rebuild) ──
+    const listItemPattern = /^(.+)_item_(\d+)_(.+)$/
+
+    for (const [key, rawValue] of Object.entries(schemaValues)) {
+      if (key.endsWith('__add') && doc) {
+        const listKey = key.replace('__add', '')
+        const container = doc.querySelector('[data-list-item]')?.parentElement
+        const lastItem = container?.querySelector('[data-list-item]:last-child')
+        if (lastItem && container) {
+          const clone = lastItem.cloneNode(true) as HTMLElement
+          container.appendChild(clone)
+        }
+      }
+      if (key.endsWith('__remove') && doc) {
+        const lastItem = doc.querySelector('[data-list-item]:last-child')
+        lastItem?.remove()
+      }
+    }
+
+    // ── Per-field updates ──
     let needsSrcdocRebuild = false
     let modifiedHtml = html
     const cssVarOverrides: string[] = []
 
-    for (const [key, field] of Object.entries(tSchema)) {
-      const value = schemaValues[key]
-      if (value === undefined) continue
-      const defaultStr = String(field.defaultValue)
+    for (const [key, rawValue] of Object.entries(schemaValues)) {
+      // Skip meta/signal keys
+      if (key.endsWith('_count') || key.endsWith('__add') || key.endsWith('__remove')) continue
+      if (rawValue === undefined) continue
+
+      // ── List item field? ──
+      const listMatch = key.match(listItemPattern)
+      if (listMatch) {
+        const [, listKey, indexStr, fieldKey] = listMatch
+        const index = parseInt(indexStr, 10)
+        const listField = tSchema[listKey]
+        if (!listField || !isListField(listField)) continue
+        const itemField = listField.itemSchema[fieldKey]
+        if (!itemField?.binding || !itemField.target) continue
+
+        // Scope the selector to the nth list item
+        const scopedTarget = `[data-list-item]:nth-child(${index + 1}) ${itemField.target}`
+        applyBinding(itemField, scopedTarget, rawValue)
+        continue
+      }
+
+      // ── Flat field ──
+      const field = tSchema[key]
+      if (!field || isListField(field)) continue
+      const f = field as TabbedSchemaField
+
+      const value = rawValue
+      const defaultStr = String(f.defaultValue)
       const newStr = String(value)
       if (defaultStr === newStr) continue
 
       let applied = false
-
-      // Try v2 targeted DOM update if we have binding metadata and document access
-      if (doc?.documentElement && field.binding && field.target) {
-        switch (field.binding) {
-          case 'cssVar': {
-            const cssVal = field.unit ? `${value}${field.unit}` : newStr
-            doc.documentElement.style.setProperty(field.target, cssVal)
-            // If HTML uses var(--schema-*), setProperty is sufficient (flash-free)
-            // If HTML uses hardcoded values, fall through to legacy string replacement
-            if (html.includes(`var(${field.target})`)) {
-              applied = true
-            }
-            break
-          }
-          case 'textContent': {
-            const textEl = doc.querySelector(field.target)
-            if (textEl) { textEl.textContent = newStr; applied = true }
-            break
-          }
-          case 'attribute': {
-            const attrEl = doc.querySelector(field.target)
-            if (attrEl && field.attribute) { attrEl.setAttribute(field.attribute, newStr); applied = true }
-            break
-          }
-        }
+      if (f.binding && f.target) {
+        applied = applyBinding(f, f.target, value)
       }
 
-      // Legacy approach for CSS vars (always) and other fields that v2 didn't apply
       if (!applied) {
-        console.warn(`[schema-apply] Legacy fallback for "${key}" | binding: ${field.binding || 'none'} | target: ${field.target || 'none'} | hasVar: ${field.target ? html.includes('var(' + field.target + ')') : 'n/a'} | docReady: ${!!doc?.documentElement}`)
+        console.warn(`[schema-apply] Legacy fallback for "${key}" | binding: ${f.binding || 'none'} | target: ${f.target || 'none'} | hasVar: ${f.target ? html.includes('var(' + f.target + ')') : 'n/a'} | docReady: ${!!doc?.documentElement}`)
         needsSrcdocRebuild = true
-        if (field.cssProperty) {
-          cssVarOverrides.push(`${field.cssProperty}: ${newStr};`)
+        if (f.cssProperty) {
+          cssVarOverrides.push(`${f.cssProperty}: ${newStr};`)
         }
         if (defaultStr.length > 1) {
           modifiedHtml = modifiedHtml.split(defaultStr).join(newStr)
@@ -2475,6 +2536,10 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
+      {/* Edit Section FAB — sticky top-right, pins within section bounds on scroll */}
+      {!isEditorOpen && (
+        <EditSectionFab onClick={() => { onSelect?.(sectionId) }} />
+      )}
       <iframe
         ref={ref}
         srcDoc={wrapSrcdoc(html)}
@@ -2493,10 +2558,6 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       {/* Dismiss overlay — when editor is open, clicks bubble to canvas onDeselectBlock → dismisses panel */}
       {isEditorOpen && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 2, cursor: 'default' }} />
-      )}
-      {/* Edit Section FAB — absolute top-right, shown on hover */}
-      {!isEditorOpen && (
-        <EditSectionFab onClick={() => { onSelect?.(sectionId) }} />
       )}
     </div>
   )
