@@ -9,7 +9,7 @@ These are mechanical rules for the generated HTML. They rarely change.
 - Each section is a self-contained HTML fragment starting with a `<section>` element.
 - The `<section>` MUST be width:100% with no max-width — it is the full-bleed container.
 - The `<section>` MUST declare its theme: `<section data-section-theme="dark-1" ...>`
-- Minimum height: `min-height: 600px` (use min-height, NOT height — content must not be clipped).
+- Sections must declare `min-height` explicitly. Use `suggested_min_height` from the intent brief as the starting point. Overrides are allowed — if you override, add an inline CSS comment explaining why (e.g. `min-height: 500px; /* override: dense content grid needs less vertical space */`). Hard floor is `300px`. Never use `vh` for height or min-height.
 - **NEVER use `vh` units for height or min-height.** Sections render inside srcdoc iframes where `100vh` resolves to 0 before measurement, causing content to clip. Use `px` or `rem` only for section dimensions. `vh` inside `clamp()` for padding is fine (degrades gracefully to the rem bounds).
 - Section padding: asymmetric — `padding-top: clamp(4rem, 8vh, 8rem); padding-bottom: clamp(2rem, 4vh, 4rem)`. Top breathes, bottom hugs content. Never equal top/bottom.
 - Inner content containers: use a named editorial grid or max-width 900–1000px centered:
@@ -21,6 +21,18 @@ These are mechanical rules for the generated HTML. They rarely change.
 - Use inline styles for layout. Use `<style>` tags for @keyframes and typographic foundation.
 - Renders at 1200px wide, scaled to ~400px thumbnail in the carousel.
 - Each section must be fully self-contained — no dependencies between sections.
+
+---
+
+## Asset Editability
+
+Every asset in a generated section is an editable field regardless of section type. All image slots must carry `data-schema="image_1"`, `data-schema="image_2"`, etc. and a corresponding `var(--schema-image_1)` reference. Structure may be locked in a Singleton — assets are never locked.
+
+---
+
+## Index Section Structure
+
+Index sections must wrap each repeated item in an element with a `data-list-item` attribute (e.g. `<article data-list-item>`). The wrapper must use flexbox or grid internally so items reflow when count changes.
 
 ---
 

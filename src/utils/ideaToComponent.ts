@@ -20,7 +20,18 @@ If you skip these bindings, the editor cannot update the section and the user's 
 
 RULES:
 
-1. Identify 6-12 meaningful parameterizable values from the HTML:
+1. Extract parameterizable values from the HTML. Behavior depends on section type:
+
+   **NON-INDEX sections** (Singleton, Paired, Hybrid, Narrative):
+   Extract ALL meaningful parameterizable values — no field cap. Every image, every text node,
+   every tunable CSS value. Add a \`role\` field to each extracted field:
+   'heading', 'body', 'background', 'cta-label', 'asset', 'eyebrow', 'accent', 'spacing', etc.
+
+   **INDEX sections** (repeated-item layouts like grids, portfolios, team lists):
+   Extract an item template instead of individual fields. Output:
+   \`{ type: 'list', itemSchema: [...fields], count: N }\`
+   where \`itemSchema\` is the field schema of one representative item and \`count\` is the
+   number of items in the generated HTML. Each field in itemSchema also gets a \`role\`.
 
    CONTENT TAB (text + images — things users edit most):
    - EVERY image src URL → type: 'string', tab: 'content', label: 'Hero Image', 'Portrait 1', etc.

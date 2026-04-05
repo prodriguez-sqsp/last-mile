@@ -18,6 +18,32 @@ These are universal. They apply regardless of brand, platform, or technology bud
 
 **Surprise in exactly one place.** One unexpected moment — an oversized numeral, an image that breaks the grid, a single word in a contrasting weight. Restraint everywhere else. Multiple surprises cancel each other out.
 
+### Named Compositional Strategies
+
+Every section uses a spatial strategy — name it explicitly in the intent brief so the generator isn't guessing.
+
+- **Rule of Thirds** — dominant element at a grid intersection, not center. Anti-pattern: everything centered and stacked (centering is valid only when symmetry IS the idea).
+- **Z-Pattern** — top-left → top-right → diagonal → bottom-left → bottom-right. Use for 3–4 element sections needing natural reading flow.
+- **F-Pattern** — horizontal sweep, drop, shorter sweep, drop. Use for text-heavy or list sections. Critical content in the first two sweeps.
+- **Leading Lines** — image edges, type alignment, gradient direction physically pull the eye. This is what moves the eye, distinct from reading order which is where it goes.
+- **3-Element Rule** — no more than three elements compete for attention simultaneously. One dominates, one supports, one accents. Applied on top of whichever spatial strategy is chosen.
+
+**Strong intent naming a strategy:**
+> "Rule of Thirds — full-bleed photograph anchored at the left intersection, headline cluster at the right intersection. The diagonal tension between image subject and type IS the composition."
+
+> "F-Pattern — exhibition title and date in the first horizontal sweep, curator statement in the second, three thumbnail images trail off below. Critical info front-loaded."
+
+**Weak intent these would have sharpened:**
+> "A balanced layout with the image on one side and text on the other." (Which side? What creates tension? Where does the eye land?)
+
+> "A grid of images with text below each one." (Is this an F-Pattern reading list or a centered gallery? What dominates? What's the reading order?)
+
+### Fluid Engine Column Logic
+
+For Paired, Hybrid, and multi-column Index sections, intent briefs should name column splits using FE's 12-column grid: `6+6`, `7+5`, `8+4`, `4+4+4`, `9+3`. Generated HTML should use CSS grid templates that respect these proportions.
+
+Singleton sections are explicitly exempt. Expression lockups may use whatever spatial logic their intent brief names — the intent brief is the spatial contract for Singletons, not the column grid.
+
 ---
 
 ## 2. Platform Materials
@@ -88,7 +114,7 @@ h1, h2, h3 {
   - Light: #F5F5F7, #FAF6F1, #F2F4F8
   - Dark: #1D1D1F, #0A0A0B
   - Secondary text: #6E6E73
-- Gradients in OKLCH to prevent muddy midpoints
+- Gradients in OKLCH to prevent muddy midpoints (see OKLCH Gradients below)
 
 **Texture:**
 - SVG noise via ::after pseudo-element with feTurbulence at 0.08–0.15 opacity, mix-blend-mode: soft-light. The effect should be "felt, not seen."
@@ -105,6 +131,11 @@ When to use them:
 When NOT to use them:
 - On body text that needs to be read. Blend modes on readable copy reduce clarity.
 - On every element. One blend mode interaction per section maximum. Like surprise — it works because it's singular.
+
+**OKLCH Gradients:**
+Gradients must use OKLCH color space with the site's five palette roles as anchors. Derive lighter/darker variants by shifting L ±15–25 units while holding C and H constant. Interpolate between roles in OKLCH space.
+
+Never: use HSL for gradients, pull arbitrary hex values outside palette roles, or treat "Dark to Light" as a direction unless those roles are adjacent in the site's OKLCH spectrum.
 
 **Data as typography (Swiss poster principle):**
 - Numerical data (weather, stats, prices, dates): oversized numerals at clamp(4rem, 8vw, 10rem) as compositional anchors, not data inside cards or boxes.

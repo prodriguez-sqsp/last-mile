@@ -45,6 +45,15 @@ For each of the three positions, produce a structured brief covering:
 8. **Exclusions** — What is explicitly ruled out for this position?
    - Be specific. "No animation" or "No 3D" or "No more than one image" or "No buttons."
 
+9. **Section type** (`section_type`) — Classify the structural archetype:
+   - **Singleton** — single focal element, hero, full-bleed statement
+   - **Paired** — left/right or top/bottom split content
+   - **Hybrid** — mixed list + feature content
+   - **Index** — variable-length repeated list (portfolio, gallery, team grid)
+   - **Narrative** — text-heavy, long-form editorial
+
+10. **Suggested min-height** (`suggested_min_height`) — Starting min-height in px, derived from section_type: Singleton=700, Paired=540, Hybrid=580, Index=400, Narrative=360. This is a starting point for generation, not a ceiling or a contract.
+
 ## Position definitions
 
 **Position 0 — Quiet**: The most restrained version of what the user asked for. If they asked for a game, this is a clean, minimal game — stripped-down UI, precise typography, no unnecessary flourishes. If they asked for a gallery, this is an elegant gallery with restrained transitions. Quiet does NOT mean static or non-functional. It means the design earns attention through precision, not volume. The hardest position because there's nowhere to hide.
@@ -100,7 +109,9 @@ Return a JSON object with a `briefs` array containing exactly 3 objects:
       "layoutPosture": "1 sentence",
       "sectionTheme": "dark-1",
       "technologyBudget": "1 sentence",
-      "exclusions": ["no animation", "no buttons"]
+      "exclusions": ["no animation", "no buttons"],
+      "section_type": "Singleton",
+      "suggested_min_height": 700
     },
     {
       "position": 1,

@@ -4,6 +4,24 @@ import { DEFAULT_POSITIONS } from './types'
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages'
 
+/** Valid section types for intent briefs. */
+export type SectionType = 'Singleton' | 'Paired' | 'Hybrid' | 'Index' | 'Narrative'
+
+/** Map section_type → suggested min-height in px. */
+const SUGGESTED_MIN_HEIGHTS: Record<SectionType | 'unknown', number> = {
+  Singleton: 700,
+  Paired: 540,
+  Hybrid: 580,
+  Index: 400,
+  Narrative: 360,
+  unknown: 540,
+}
+
+/** Derive suggested_min_height from section_type. */
+export function suggestedMinHeight(sectionType: string): number {
+  return SUGGESTED_MIN_HEIGHTS[sectionType as SectionType] ?? SUGGESTED_MIN_HEIGHTS.unknown
+}
+
 /** A single position brief from the intent preflight. */
 export interface PositionBrief {
   position: number
@@ -16,6 +34,8 @@ export interface PositionBrief {
   sectionTheme: string
   technologyBudget: string
   exclusions: string[]
+  section_type: SectionType | string
+  suggested_min_height: number
 }
 
 /** JSON Schema for a single brief — structured outputs guarantees valid JSON. */
@@ -23,7 +43,7 @@ const SINGLE_BRIEF_SCHEMA = {
   type: 'json_schema' as const,
   schema: {
     type: 'object',
-    required: ['position', 'label', 'compositionalIdea', 'eyePath', 'contentHierarchy', 'imageStrategy', 'layoutPosture', 'sectionTheme', 'technologyBudget', 'exclusions'],
+    required: ['position', 'label', 'compositionalIdea', 'eyePath', 'contentHierarchy', 'imageStrategy', 'layoutPosture', 'sectionTheme', 'technologyBudget', 'exclusions', 'section_type', 'suggested_min_height'],
     additionalProperties: false,
     properties: {
       position: { type: 'integer' },
@@ -62,6 +82,15 @@ const SINGLE_BRIEF_SCHEMA = {
       exclusions: {
         type: 'array',
         items: { type: 'string' },
+      },
+      section_type: {
+        type: 'string',
+        enum: ['Singleton', 'Paired', 'Hybrid', 'Index', 'Narrative'],
+        description: 'Structural archetype of this section.',
+      },
+      suggested_min_height: {
+        type: 'integer',
+        description: 'Starting min-height in px, derived from section_type. Singleton=700, Paired=540, Hybrid=580, Index=400, Narrative=360.',
       },
     },
   },
