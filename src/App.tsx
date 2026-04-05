@@ -2460,7 +2460,18 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
 
         // Scope the selector to the nth list item
         const scopedTarget = `[data-list-item]:nth-child(${index + 1}) ${itemField.target}`
-        applyBinding(itemField, scopedTarget, rawValue)
+        const applied = applyBinding(itemField, scopedTarget, rawValue)
+        if (!applied && doc) {
+          const hasListItems = doc.querySelectorAll('[data-list-item]').length
+          const hasTarget = itemField.target ? doc.querySelector(itemField.target) : null
+          console.warn(
+            `[schema-apply] List item field "${key}" not applied | selector: ${scopedTarget}` +
+            ` | binding: ${itemField.binding} | [data-list-item] count: ${hasListItems}` +
+            ` | unscopedTarget found: ${!!hasTarget}` +
+            ` | available data-list-item attrs: ${hasListItems > 0 ? 'yes' : 'MISSING — model did not add data-list-item'}` +
+            ` | available data-schema in item: ${hasListItems > 0 ? Array.from(doc.querySelector('[data-list-item]')?.querySelectorAll('[data-schema]') ?? []).map(el => el.getAttribute('data-schema')).join(', ') || 'NONE' : 'n/a'}`
+          )
+        }
         continue
       }
 

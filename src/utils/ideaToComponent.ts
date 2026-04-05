@@ -244,28 +244,29 @@ export function expandListDefaults(schema: TabbedComponentSchema): Record<string
 }
 
 /**
- * Post-transform fixup: ensures every CSS schema field has a working var()
- * reference in the HTML. Replaces hardcoded values ONLY within CSS contexts
- * (style="" attributes and <style> blocks). Never touches <script> blocks,
- * text content, or HTML attributes.
+ * Post-transform fixup: ensures :root declarations exist for CSS schema fields
+ * so that setProperty() can override them at runtime.
  *
- * After this runs, setProperty() works for every CSS field. Zero rebuilds.
+ * This is OPT-IN: it only adds :root declarations for --schema-* properties
+ * that the model already wired via var() references in the HTML. It does NOT
+ * replace hardcoded values with var() — that's the model's responsibility.
+ * Coincidence-based replacement (matching field defaults against arbitrary CSS
+ * values) caused layout corruption when values like "56" or "400" appeared in
+ * unrelated properties.
+ *
+ * If the model didn't use var(--schema-*), the field falls through to legacy
+ * string replacement — which is correct behavior for a model that didn't
+ * follow the prompt.
  */
 export function ensureCssVarBindings(html: string, schema: TabbedComponentSchema): string {
-  // Build the replacement map: defaultValue → var(--schema-*)
-  const replacements: Array<{ defaultStr: string; varRef: string; cssProperty: string }> = []
+  // Collect all --schema-* CSS properties and their defaults
+  const schemaVars: Array<{ cssProperty: string; defaultStr: string }> = []
 
   const collectField = (f: TabbedSchemaField) => {
     if (!f.cssProperty) return
     if (f.binding && f.binding !== 'cssVar') return
     if (f.type === 'string' && f.tab === 'content') return
-
-    const varRef = `var(${f.cssProperty})`
-    const defaultStr = String(f.defaultValue)
-
-    if (defaultStr.length > 1 && !html.includes(varRef)) {
-      replacements.push({ defaultStr, varRef, cssProperty: f.cssProperty })
-    }
+    schemaVars.push({ cssProperty: f.cssProperty, defaultStr: String(f.defaultValue) })
   }
 
   for (const [, field] of Object.entries(schema)) {
@@ -278,102 +279,30 @@ export function ensureCssVarBindings(html: string, schema: TabbedComponentSchema
     collectField(field as TabbedSchemaField)
   }
 
-  if (replacements.length === 0) return html
+  if (schemaVars.length === 0) return html
 
-  // Split HTML into CSS-safe and CSS-unsafe segments
-  // CSS-safe: <style>...</style> blocks and style="..." attributes
-  // CSS-unsafe: <script>...</script> blocks, text content, everything else
-  const segments = splitIntoCssSegments(html)
+  // Check which --schema-* vars are actually referenced in the HTML via var()
+  // Only add :root declarations for those — don't inject vars the model didn't use
+  const missingRootVars: string[] = []
+  for (const { cssProperty, defaultStr } of schemaVars) {
+    const varRef = `var(${cssProperty})`
+    if (!html.includes(varRef)) continue // Model didn't wire this field — skip
 
-  // Only replace within CSS-safe segments
-  const rootVars: string[] = []
-  const fixed = segments.map(seg => {
-    if (!seg.isCss) return seg.text
-    let text = seg.text
-    for (const { defaultStr, varRef, cssProperty } of replacements) {
-      if (text.includes(defaultStr)) {
-        text = text.split(defaultStr).join(varRef)
-        if (!rootVars.some(v => v.startsWith(cssProperty))) {
-          rootVars.push(`${cssProperty}: ${defaultStr};`)
-        }
-      }
-    }
-    return text
-  }).join('')
-
-  // Inject :root declarations for any new var() references
-  if (rootVars.length === 0) return fixed
-  const rootBlock = `<style>:root { ${rootVars.join(' ')} }</style>`
-  if (fixed.includes('</style>')) {
-    return fixed.replace('</style>', `</style>${rootBlock}`)
-  }
-  return rootBlock + fixed
-}
-
-/**
- * Split HTML into segments tagged as CSS-safe or not.
- *
- * CSS-safe segments: <style>...</style> blocks and style="..." attribute values
- * CSS-unsafe segments: <script>...</script>, text content, other attributes
- */
-function splitIntoCssSegments(html: string): Array<{ text: string; isCss: boolean }> {
-  const segments: Array<{ text: string; isCss: boolean }> = []
-  let pos = 0
-
-  while (pos < html.length) {
-    // Check for <style> block
-    const styleOpen = html.indexOf('<style', pos)
-    const scriptOpen = html.indexOf('<script', pos)
-    const inlineStyle = html.indexOf('style="', pos)
-
-    // Find the nearest CSS-relevant or CSS-unsafe marker
-    const nextStyle = styleOpen >= 0 ? styleOpen : Infinity
-    const nextScript = scriptOpen >= 0 ? scriptOpen : Infinity
-    const nextInline = inlineStyle >= 0 ? inlineStyle : Infinity
-    const nearest = Math.min(nextStyle, nextScript, nextInline)
-
-    if (nearest === Infinity) {
-      // No more markers — rest is unsafe
-      segments.push({ text: html.slice(pos), isCss: false })
-      break
-    }
-
-    // Push everything before the marker as unsafe
-    if (nearest > pos) {
-      segments.push({ text: html.slice(pos, nearest), isCss: false })
-    }
-
-    if (nearest === nextScript) {
-      // <script>...</script> — find closing tag, mark entire block as unsafe
-      const closeTag = html.indexOf('</script>', nearest)
-      const end = closeTag >= 0 ? closeTag + 9 : html.length
-      segments.push({ text: html.slice(nearest, end), isCss: false })
-      pos = end
-    } else if (nearest === nextStyle) {
-      // <style>...</style> — find closing tag, mark content as CSS-safe
-      const closeTag = html.indexOf('</style>', nearest)
-      const end = closeTag >= 0 ? closeTag + 8 : html.length
-      segments.push({ text: html.slice(nearest, end), isCss: true })
-      pos = end
-    } else {
-      // style="..." — find closing quote, mark value as CSS-safe
-      const valueStart = nearest + 7 // after style="
-      const valueEnd = html.indexOf('"', valueStart)
-      if (valueEnd >= 0) {
-        // Push the style=" prefix as unsafe, the value as CSS-safe, closing " as unsafe
-        segments.push({ text: html.slice(nearest, valueStart), isCss: false })
-        segments.push({ text: html.slice(valueStart, valueEnd), isCss: true })
-        segments.push({ text: '"', isCss: false })
-        pos = valueEnd + 1
-      } else {
-        // Malformed — treat rest as unsafe
-        segments.push({ text: html.slice(nearest), isCss: false })
-        break
-      }
+    // Check if :root already declares this property
+    const rootDeclPattern = new RegExp(`${cssProperty.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:`)
+    if (!rootDeclPattern.test(html)) {
+      missingRootVars.push(`${cssProperty}: ${defaultStr};`)
     }
   }
 
-  return segments
+  if (missingRootVars.length === 0) return html
+
+  // Inject missing :root declarations
+  const rootBlock = `<style>:root { ${missingRootVars.join(' ')} }</style>`
+  if (html.includes('</style>')) {
+    return html.replace('</style>', `</style>${rootBlock}`)
+  }
+  return rootBlock + html
 }
 
 /**
