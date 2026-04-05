@@ -2480,7 +2480,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       }
 
       if (!applied) {
-        console.warn(`[schema-apply] Legacy fallback for "${key}" | binding: ${f.binding || 'none'} | target: ${f.target || 'none'} | hasVar: ${f.target ? html.includes('var(' + f.target + ')') : 'n/a'} | docReady: ${!!doc?.documentElement}`)
+        console.warn(`[schema-apply] Legacy fallback for "${key}" | binding: ${f.binding || 'none'} | target: ${f.target || 'none'} | hasVar: ${f.target ? (html.includes('var(' + f.target + ')') || liveHtml.includes('var(' + f.target + ')')) : 'n/a'} | docReady: ${!!doc?.documentElement}`)
         needsSrcdocRebuild = true
         if (f.cssProperty) {
           cssVarOverrides.push(`${f.cssProperty}: ${newStr};`)
