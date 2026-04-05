@@ -2379,6 +2379,9 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
 
     const tSchema = schema as Record<string, AnySchemaField>
     const doc = iframe.contentDocument
+    // Cache the live iframe HTML once per effect — used for var() reference checks
+    // when the html prop is stale (fixup ran but hasn't re-rendered yet)
+    const liveHtml = doc?.documentElement?.outerHTML ?? ''
 
     // ── Helper: apply a single binding to the iframe DOM ──
     const applyBinding = (
@@ -2392,7 +2395,10 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
         case 'cssVar': {
           const cssVal = field.unit ? `${value}${field.unit}` : newStr
           doc.documentElement.style.setProperty(target, cssVal)
-          return html.includes(`var(${target})`)
+          // Check both the html prop and the live iframe DOM for var() references.
+          // The fixup may have patched the html but the prop hasn't re-rendered yet.
+          const varRef = `var(${target})`
+          return html.includes(varRef) || liveHtml.includes(varRef)
         }
         case 'textContent': {
           const el = doc.querySelector(target)
