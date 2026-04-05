@@ -2456,20 +2456,49 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
         const listField = tSchema[listKey]
         if (!listField || !isListField(listField)) continue
         const itemField = listField.itemSchema[fieldKey]
-        if (!itemField?.binding || !itemField.target) continue
+        if (!itemField?.binding) continue
 
-        // Scope the selector to the nth list item
-        const scopedTarget = `[data-list-item]:nth-child(${index + 1}) ${itemField.target}`
-        const applied = applyBinding(itemField, scopedTarget, rawValue)
-        if (!applied && doc) {
-          const hasListItems = doc.querySelectorAll('[data-list-item]').length
-          const hasTarget = itemField.target ? doc.querySelector(itemField.target) : null
+        // Find the nth list item element
+        const listItems = doc?.querySelectorAll('[data-list-item]')
+        const itemEl = listItems?.[index] as HTMLElement | undefined
+        if (!itemEl) continue
+
+        // Find the target element within this item. The model may use exact key
+        // (data-schema="clientName") or suffixed (data-schema="clientName1").
+        // Try exact match first, then prefix match.
+        let targetEl = itemEl.querySelector(`[data-schema='${fieldKey}']`)
+        if (!targetEl) {
+          // Prefix match: find data-schema starting with fieldKey
+          targetEl = itemEl.querySelector(`[data-schema^='${fieldKey}']`)
+        }
+        if (!targetEl) {
+          // Case-insensitive search through all data-schema elements
+          const allSchemaEls = itemEl.querySelectorAll('[data-schema]')
+          for (const el of allSchemaEls) {
+            const attr = el.getAttribute('data-schema') || ''
+            if (attr.toLowerCase().includes(fieldKey.toLowerCase())) {
+              targetEl = el
+              break
+            }
+          }
+        }
+
+        if (targetEl) {
+          const newStr = String(rawValue)
+          if (itemField.binding === 'textContent') {
+            targetEl.textContent = newStr
+          } else if (itemField.binding === 'attribute' && itemField.attribute) {
+            targetEl.setAttribute(itemField.attribute, newStr)
+          } else if (itemField.binding === 'cssVar' && itemField.target) {
+            const cssVal = itemField.unit ? `${rawValue}${itemField.unit}` : newStr
+            doc!.documentElement.style.setProperty(itemField.target, cssVal)
+          }
+        } else if (doc) {
+          const available = Array.from(itemEl.querySelectorAll('[data-schema]'))
+            .map(el => el.getAttribute('data-schema')).join(', ')
           console.warn(
-            `[schema-apply] List item field "${key}" not applied | selector: ${scopedTarget}` +
-            ` | binding: ${itemField.binding} | [data-list-item] count: ${hasListItems}` +
-            ` | unscopedTarget found: ${!!hasTarget}` +
-            ` | available data-list-item attrs: ${hasListItems > 0 ? 'yes' : 'MISSING — model did not add data-list-item'}` +
-            ` | available data-schema in item: ${hasListItems > 0 ? Array.from(doc.querySelector('[data-list-item]')?.querySelectorAll('[data-schema]') ?? []).map(el => el.getAttribute('data-schema')).join(', ') || 'NONE' : 'n/a'}`
+            `[schema-apply] List item field "${key}" — no matching element in item ${index}` +
+            ` | looking for fieldKey: "${fieldKey}" | available data-schema: ${available || 'NONE'}`
           )
         }
         continue
