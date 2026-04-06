@@ -34,6 +34,30 @@ Every asset in a generated section is an editable field regardless of section ty
 
 Index sections must wrap each repeated item in an element with a `data-list-item` attribute (e.g. `<article data-list-item>`). The wrapper must use flexbox or grid internally so items reflow when count changes.
 
+### Index Section Technical Rules
+
+**Strip link styles on all index items:**
+```css
+[data-list-item] a {
+  text-decoration: none;
+  color: inherit;
+}
+[data-list-item] a:hover {
+  text-decoration: none;
+}
+```
+This is non-negotiable. Site stylesheet link styles bleed into generated sections. Always override explicitly.
+
+**Hover reveal images must not clip:**
+If the section uses hover image reveals, declare one of:
+- `overflow: visible` on the `<section>` element (allows images to bleed outside section bounds — use when reveal extends beyond section height)
+- OR `min-height` that fully contains the reveal image: `min-height: calc((N × row-height) + reveal-image-height)` with inline comment explaining the calculation
+
+Never rely on the default `overflow` behavior. State the overflow strategy explicitly.
+
+**Hover image positioning:**
+Reveal images must be `position: absolute` or `position: fixed` — never `position: relative` inline with the row. They layer above the list, not inside it.
+
 ---
 
 ## Schema-Ready HTML Authoring

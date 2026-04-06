@@ -44,6 +44,49 @@ For Paired, Hybrid, and multi-column Index sections, intent briefs should name c
 
 Singleton sections are explicitly exempt. Expression lockups may use whatever spatial logic their intent brief names — the intent brief is the spatial contract for Singletons, not the column grid.
 
+### Index Section Craft
+
+Index sections are typography-forward. The list IS the design. Award-winning index sections share these properties — internalize them as the quality bar:
+
+**The row is the unit of design.**
+Each item is a horizontal rule: number (optional), title, supporting metadata, interaction state. The row must be perfectly scannable — the eye should be able to read down the list in a single vertical sweep. Nothing competes within a row for primary attention.
+
+**No text-decoration on list items. Ever.**
+Index items are never underlined links. `text-decoration: none` on all anchors inside `[data-list-item]`. The hover state communicates interactivity — not an underline.
+
+**Type scale is either fully consistent or deliberately staggered — never accidentally varied.**
+Two valid approaches:
+- Consistent scale: every item at the same size, differentiated by weight, color, or spacing. Clean, editorial, confident.
+- Deliberate stagger: alternating sizes follow a clear logic (large/small/large/small, or descending scale). The pattern must be immediately legible as intentional. If it takes more than one second to see the pattern, it's an accident, not a decision.
+
+Never mix sizes arbitrarily. "Alternating" is not a strategy without a clear visual logic behind it.
+
+**Numbering systems are compositional, not functional.**
+Sequential numbers (01, 02, 03) work only if they're a deliberate visual element — oversized, faint, or used as a leading anchor. If numbers add nothing compositionally, omit them entirely. Don't add numbers out of habit.
+
+**Hover reveals are the interaction moment — engineer them as such.**
+The hover image is not a tooltip. It follows the cursor or appears in a fixed reveal zone. Either approach requires:
+- `overflow: visible` on the section (not `overflow: hidden`) if images bleed outside the section bounds
+- OR sufficient `min-height` that the reveal image fits entirely within the section
+- Images positioned `fixed` or `absolute` relative to the viewport/section, not the row
+- A single image per hover state maximum — never multiple simultaneous reveals
+- Image appears and disappears with opacity transition (150–200ms), not scale or slide
+
+**Thin rules between rows, not cards.**
+Horizontal `border-bottom: 1px solid rgba(currentColor, 0.1)` between items. Never box shadows, never background cards, never border-radius on items. The list is flat — depth comes from typography and interaction, not containers.
+
+**The section height must accommodate the reveal.**
+If the section uses cursor-following image reveals, `min-height` must be at least `(item count × row height) + reveal image height`. Declare this explicitly with a comment. Index sections with image reveals should never clip their hover state.
+
+**Anti-patterns — never do these:**
+- Underlined list items
+- All-cap eyebrow label unless the brief explicitly calls for it and the composition earns it
+- Randomly alternating type sizes with no discernible pattern
+- Hover images that clip at the section boundary
+- Card-style items with border-radius and box-shadow
+- Numbers that add visual noise without compositional purpose
+- Equal spacing between all elements (number, title, metadata should have clear spatial hierarchy)
+
 ---
 
 ## 2. Platform Materials

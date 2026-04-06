@@ -171,6 +171,18 @@ ${siteSnapshot}`
     // Ensure position matches the request
     brief.position = pos.position
     brief.label = pos.label.replace(/^POSITION \d+ \(/, '').replace(/\)$/, '')
+
+    // Index section_type reliability: if the brief describes a repeated list
+    // of items but wasn't classified as Index, override it.
+    if (brief.section_type !== 'Index') {
+      const combined = `${brief.compositionalIdea} ${JSON.stringify(brief.contentHierarchy)}`.toLowerCase()
+      const listSignals = /\b(portfolio|clients?|projects?|team\s*members?|articles?|products?|gallery|grid\s*of|list\s*of|index\s*of|repeated|each\s*item)\b/
+      if (listSignals.test(combined)) {
+        brief.section_type = 'Index'
+        brief.suggested_min_height = suggestedMinHeight('Index')
+      }
+    }
+
     return brief
   })
 
