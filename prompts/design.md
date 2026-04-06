@@ -46,46 +46,90 @@ Singleton sections are explicitly exempt. Expression lockups may use whatever sp
 
 ### Index Section Craft
 
-Index sections are typography-forward. The list IS the design. Award-winning index sections share these properties — internalize them as the quality bar:
+Index sections are typography systems, not lists. The craft is in column logic, type scale contrast, and interaction — not decoration.
 
-**The row is the unit of design.**
-Each item is a horizontal rule: number (optional), title, supporting metadata, interaction state. The row must be perfectly scannable — the eye should be able to read down the list in a single vertical sweep. Nothing competes within a row for primary attention.
+---
 
-**No text-decoration on list items. Ever.**
-Index items are never underlined links. `text-decoration: none` on all anchors inside `[data-list-item]`. The hover state communicates interactivity — not an underline.
+**The section title is a compositional element, not a label.**
 
-**Type scale is either fully consistent or deliberately staggered — never accidentally varied.**
-Two valid approaches:
-- Consistent scale: every item at the same size, differentiated by weight, color, or spacing. Clean, editorial, confident.
-- Deliberate stagger: alternating sizes follow a clear logic (large/small/large/small, or descending scale). The pattern must be immediately legible as intentional. If it takes more than one second to see the pattern, it's an accident, not a decision.
+Award-winning indexes treat the section heading as a major typographic move:
+- Large centered display word ("INDEX", "THE INDEX", "De A à Z") that commands the top of the section before the list begins
+- OR no title at all — the list speaks for itself
 
-Never mix sizes arbitrarily. "Alternating" is not a strategy without a clear visual logic behind it.
+Never a small all-caps eyebrow. If the intent brief calls for a section title, it must be set at display scale (clamp(4rem, 8vw, 8rem) minimum) and treated as a compositional anchor, not metadata.
 
-**Numbering systems are compositional, not functional.**
-Sequential numbers (01, 02, 03) work only if they're a deliberate visual element — oversized, faint, or used as a leading anchor. If numbers add nothing compositionally, omit them entirely. Don't add numbers out of habit.
+---
 
-**Hover reveals are the interaction moment — engineer them as such.**
-The hover image is not a tooltip. It follows the cursor or appears in a fixed reveal zone. Either approach requires:
-- `overflow: visible` on the section (not `overflow: hidden`) if images bleed outside the section bounds
-- OR sufficient `min-height` that the reveal image fits entirely within the section
-- Images positioned `fixed` or `absolute` relative to the viewport/section, not the row
-- A single image per hover state maximum — never multiple simultaneous reveals
-- Image appears and disappears with opacity transition (150–200ms), not scale or slide
+**Row structure is a column system.**
 
-**Thin rules between rows, not cards.**
-Horizontal `border-bottom: 1px solid rgba(currentColor, 0.1)` between items. Never box shadows, never background cards, never border-radius on items. The list is flat — depth comes from typography and interaction, not containers.
+Every row has the same column grid. The eye should be able to read any column vertically across all items simultaneously. Three valid structures:
 
-**The section height must accommodate the reveal.**
-If the section uses cursor-following image reveals, `min-height` must be at least `(item count × row height) + reveal image height`. Declare this explicitly with a comment. Index sections with image reveals should never clip their hover state.
+**Left-dominant:** Title/name large on the left. Metadata (category, year, type, price) small and right-aligned across multiple right columns. The title is the hero of each row.
+```
+[Title — large]          [Category]    [Year]
+[Title — large]          [Category]    [Year]
+```
 
-**Anti-patterns — never do these:**
-- Underlined list items
-- All-cap eyebrow label unless the brief explicitly calls for it and the composition earns it
-- Randomly alternating type sizes with no discernible pattern
+**Code-dominant (Bitter Creek pattern):** Small identifier left (location, client, number). Enormous project code or title in center. Small description and metadata right.
+```
+[small id]   [ENORMOUS CODE]   [description]   [category]   [duration]
+```
+
+**Tabular (Nicolas Bussière / Studio Herrström pattern):** Consistent column widths, monospace or tabular numerics, data-driven. No single dominant element — the system is the design.
+```
+[Project name]   [Medium]   [Year — Budget]   [Location]   [Status]
+```
+
+Never mix column structures between rows. Never use inconsistent alignment. The grid is sacred.
+
+---
+
+**Type scale contrast is the craft.**
+
+The ratio between the largest and smallest type in a row should be at least 6:1. A title at `clamp(1.5rem, 3vw, 3rem)` paired with metadata at `11px`. A project code at `clamp(3rem, 6vw, 6rem)` with surrounding text at `12px`. This contrast is what makes an index feel designed rather than listed.
+
+Consistent scale (all items the same size) is valid when the column system carries the hierarchy. Staggered scale is only valid when the pattern is immediately legible — alternating large/small with clear logic, not random variation.
+
+---
+
+**The hover state is the interaction moment — one of two patterns.**
+
+**Fixed reveal zone:** An image appears in a designated area of the row or a fixed panel. The image doesn't move. The hover activates a specific zone. (Bitter Creek, Shed) This is more controllable and works well in fixed-height sections.
+
+**Cursor-following:** A single image element follows the mouse across the entire section. One image at a time, opacity transitions in/out as rows are entered/exited. The image floats above the list using `position: fixed` or `position: absolute` on the section. Never per-row images — one shared element that changes `src`.
+
+Both are valid. Choose based on the brief. Never do both simultaneously. Never have images visible in the resting state — they exist only on hover.
+
+The resting state must be beautiful without any hover images visible. If the list only works with images revealed, the list isn't designed well enough.
+
+---
+
+**Background color is a commitment.**
+
+The strongest indexes make a definitive palette choice:
+- Deep black (most common — creates maximum type contrast)
+- Vivid saturated color (Shed's electric blue — the color IS the brand statement)
+- White/near-white (Nicolas Bussière — works only with extremely refined typography)
+
+Never neutral mid-gray. Never a gradient as the background. One committed section theme.
+
+---
+
+**Numbering is optional and must earn its place.**
+
+Sequential numbers work as compositional anchors when set at oversized scale (Graphéine's enormous "1", "A" dividers). They fail when set at body size alongside the title — they become bureaucratic noise. If numbers don't add visual weight or organizational logic, omit them.
+
+---
+
+**Anti-patterns — never:**
+- Underlined list items (strip all `text-decoration` on anchors inside `[data-list-item]`)
+- All-cap eyebrow label instead of a display-scale section title
+- Randomly varied type sizes with no discernible column logic
 - Hover images that clip at the section boundary
-- Card-style items with border-radius and box-shadow
-- Numbers that add visual noise without compositional purpose
-- Equal spacing between all elements (number, title, metadata should have clear spatial hierarchy)
+- Per-row images visible in the resting state
+- Cards with border-radius and box-shadow on items
+- Equal column widths (1fr 1fr 1fr) — columns must be proportional to their content role
+- Hover images attached to individual rows rather than one shared floating element
 
 ---
 

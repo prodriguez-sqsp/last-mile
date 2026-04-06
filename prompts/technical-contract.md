@@ -36,27 +36,69 @@ Index sections must wrap each repeated item in an element with a `data-list-item
 
 ### Index Section Technical Rules
 
-**Strip link styles on all index items:**
+**Strip all link styles on index items — non-negotiable:**
 ```css
-[data-list-item] a {
+[data-list-item] a,
+[data-list-item] a:hover,
+[data-list-item] a:visited {
   text-decoration: none;
   color: inherit;
 }
-[data-list-item] a:hover {
-  text-decoration: none;
+```
+
+**Column grid for rows — use CSS grid, not flexbox:**
+```css
+.index-list {
+  display: grid;
+  /* Example: code-dominant pattern */
+  grid-template-columns: 12ch 1fr 28ch 14ch 8ch;
+  /* Example: left-dominant pattern */
+  grid-template-columns: 1fr 16ch 8ch;
+}
+[data-list-item] {
+  display: contents; /* Each item's children slot into the parent grid */
 }
 ```
-This is non-negotiable. Site stylesheet link styles bleed into generated sections. Always override explicitly.
+`display: contents` on list items lets their children participate in the parent grid directly — this is what creates true column alignment across rows. Never use flexbox for multi-column index rows.
 
-**Hover reveal images must not clip:**
-If the section uses hover image reveals, declare one of:
-- `overflow: visible` on the `<section>` element (allows images to bleed outside section bounds — use when reveal extends beyond section height)
-- OR `min-height` that fully contains the reveal image: `min-height: calc((N × row-height) + reveal-image-height)` with inline comment explaining the calculation
+**Horizontal rules between rows:**
+```css
+[data-list-item] {
+  border-bottom: 1px solid rgba(currentColor, 0.08);
+}
+```
+Never box-shadow, never background, never border-radius on items.
 
-Never rely on the default `overflow` behavior. State the overflow strategy explicitly.
+**Hover image — shared floating element, not per-row:**
+```html
+<div class="index-hover-image" aria-hidden="true">
+  <img src="" alt="" />
+</div>
+```
+```css
+.index-hover-image {
+  position: absolute; /* or fixed for cursor-following */
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms ease;
+  z-index: 10;
+}
+.index-hover-image.visible {
+  opacity: 1;
+}
+```
+One element. Update its `src` on `mouseenter` per item. Toggle `.visible` class. Never create per-row image elements.
 
-**Hover image positioning:**
-Reveal images must be `position: absolute` or `position: fixed` — never `position: relative` inline with the row. They layer above the list, not inside it.
+**Overflow for hover reveals:**
+- Fixed reveal zone: `overflow: hidden` on section is fine — image stays inside
+- Cursor-following: `overflow: visible` on section, `position: relative` on section container
+
+**Min-height for image reveals:**
+If the section uses hover reveals, `min-height` must accommodate the full list height plus image reveal height. State the calculation explicitly with a comment:
+```css
+min-height: calc(var(--row-count) * var(--row-height) + var(--reveal-image-height));
+/* e.g. calc(8 * 72px + 320px) = 896px */
+```
 
 ---
 
