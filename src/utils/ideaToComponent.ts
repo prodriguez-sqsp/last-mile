@@ -29,9 +29,20 @@ RULES:
    For INDEX sections (repeated-item grids, portfolios, team lists):
    - Wrap each repeated item in a container with data-list-item attribute: <article data-list-item>
    - Each data-list-item element must have identical inner structure and data-schema attributes
-   - CRITICAL: Do NOT add numeric suffixes to data-schema attributes inside data-list-item elements.
-     Use data-schema="clientName" on EVERY item, not data-schema="clientName1", "clientName2", etc.
-     Items are distinguished by position (nth-child), not by attribute naming.
+   - CRITICAL ATTRIBUTE NAMING RULES:
+     - data-schema attribute values MUST exactly match the itemSchema keys (camelCase)
+     - If itemSchema key is 'clientName', the attribute is data-schema="clientName" — NOT "client_name", "client_name_1", "clientName1", "client-name"
+     - NO numeric suffixes (no _1, _2, 1, 2)
+     - NO snake_case (no client_name — use clientName)
+     - NO content baked in (no image_willow, no name_jaden — use image, name)
+     - EVERY item has the SAME attribute names. Items are distinguished by position (nth-child), not naming.
+   - Example of CORRECT list item:
+     <article data-list-item>
+       <h3 data-schema="clientName">Willow Smith</h3>
+       <span data-schema="projectType">Editorial Portrait</span>
+       <img data-schema="image" src="..." />
+     </article>
+   - Every subsequent <article data-list-item> uses the IDENTICAL attribute names.
    - Export the schema with a single field of type 'list':
      items: {
        type: 'list',

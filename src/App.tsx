@@ -2417,6 +2417,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
     // ── List item add/remove (DOM mutation, no srcdoc rebuild) ──
     const listItemPattern = /^(.+)_item_(\d+)_(.+)$/
 
+    let listMutated = false
     for (const [key, rawValue] of Object.entries(schemaValues)) {
       // Deduplicate: skip signals we've already processed
       const signalKey = `${key}:${rawValue}`
@@ -2428,14 +2429,31 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
         if (lastItem && container) {
           const clone = lastItem.cloneNode(true) as HTMLElement
           container.appendChild(clone)
+          listMutated = true
         }
         processedSignalsRef.current.add(signalKey)
       }
       if (key.endsWith('__remove') && doc) {
         const lastItem = doc.querySelector('[data-list-item]:last-child')
-        lastItem?.remove()
+        if (lastItem) {
+          lastItem.remove()
+          listMutated = true
+        }
         processedSignalsRef.current.add(signalKey)
       }
+    }
+
+    // Re-measure iframe height after list mutations so section grows/shrinks
+    if (listMutated && doc) {
+      requestAnimationFrame(() => {
+        try {
+          const section = doc.querySelector('section')
+          const h = section
+            ? section.getBoundingClientRect().height
+            : Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0)
+          if (h > 10 && h < 5000) setHeight(Math.ceil(h))
+        } catch { /* ignore */ }
+      })
     }
 
     // ── Per-field updates ──
@@ -2463,21 +2481,24 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
         const itemEl = listItems?.[index] as HTMLElement | undefined
         if (!itemEl) continue
 
-        // Find the target element within this item. The model may use exact key
-        // (data-schema="clientName") or suffixed (data-schema="clientName1").
-        // Try exact match first, then prefix match.
-        let targetEl = itemEl.querySelector(`[data-schema='${fieldKey}']`)
+        // Find the target element within this item. The model wildly varies
+        // data-schema naming: camelCase (clientName), snake_case with numeric
+        // suffix (client_name_1), or content-baked (image_willow_1). Normalize
+        // both sides for matching.
+        const normalize = (s: string) => s.toLowerCase().replace(/[_\-\s]+/g, '').replace(/\d+/g, '')
+        const normKey = normalize(fieldKey)
+
+        let targetEl = itemEl.querySelector(`[data-schema='${fieldKey}']`) as HTMLElement | null
         if (!targetEl) {
-          // Prefix match: find data-schema starting with fieldKey
-          targetEl = itemEl.querySelector(`[data-schema^='${fieldKey}']`)
-        }
-        if (!targetEl) {
-          // Case-insensitive search through all data-schema elements
-          const allSchemaEls = itemEl.querySelectorAll('[data-schema]')
+          // Scan all data-schema attributes in this item and find the best match
+          const allSchemaEls = Array.from(itemEl.querySelectorAll('[data-schema]'))
+          // Prefer elements whose normalized attr contains the normalized field key
+          // or vice versa (handles "image" ↔ "image_willow", "clientName" ↔ "client_name")
           for (const el of allSchemaEls) {
             const attr = el.getAttribute('data-schema') || ''
-            if (attr.toLowerCase().includes(fieldKey.toLowerCase())) {
-              targetEl = el
+            const normAttr = normalize(attr)
+            if (normAttr === normKey || normAttr.includes(normKey) || normKey.includes(normAttr)) {
+              targetEl = el as HTMLElement
               break
             }
           }
@@ -2521,12 +2542,13 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
 
       if (!applied) {
         console.warn(`[schema-apply] Legacy fallback for "${key}" | binding: ${f.binding || 'none'} | target: ${f.target || 'none'} | hasVar: ${f.target ? (html.includes('var(' + f.target + ')') || liveHtml.includes('var(' + f.target + ')')) : 'n/a'} | docReady: ${!!doc?.documentElement}`)
-        needsSrcdocRebuild = true
+        // Only apply via CSS var override — never global string replace.
+        // Global replace corrupted unrelated CSS values (e.g. changing grid
+        // columns from 3 to 4 replaced every "3" in the HTML, and reverting
+        // couldn't find the original value).
         if (f.cssProperty) {
+          needsSrcdocRebuild = true
           cssVarOverrides.push(`${f.cssProperty}: ${newStr};`)
-        }
-        if (defaultStr.length > 1) {
-          modifiedHtml = modifiedHtml.split(defaultStr).join(newStr)
         }
       }
     }
