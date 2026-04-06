@@ -36,7 +36,7 @@ Index sections must wrap each repeated item in an element with a `data-list-item
 
 ### Index Section Technical Rules
 
-**Strip all link styles on index items — non-negotiable:**
+**Strip all link styles on index items:**
 ```css
 [data-list-item] a,
 [data-list-item] a:hover,
@@ -46,59 +46,52 @@ Index sections must wrap each repeated item in an element with a `data-list-item
 }
 ```
 
-**Column grid for rows — use CSS grid, not flexbox:**
+**Use CSS grid with `display: contents` for true column alignment:**
 ```css
 .index-list {
   display: grid;
-  /* Example: code-dominant pattern */
-  grid-template-columns: 12ch 1fr 28ch 14ch 8ch;
-  /* Example: left-dominant pattern */
-  grid-template-columns: 1fr 16ch 8ch;
+  grid-template-columns: /* defined by the intent brief's column logic */;
 }
 [data-list-item] {
-  display: contents; /* Each item's children slot into the parent grid */
+  display: contents;
 }
 ```
-`display: contents` on list items lets their children participate in the parent grid directly — this is what creates true column alignment across rows. Never use flexbox for multi-column index rows.
+`display: contents` makes each item's children participate directly in the parent grid — this is what creates genuine column alignment across rows. Never use flexbox for multi-column index rows.
 
-**Horizontal rules between rows:**
+**Horizontal rules between rows — thin, no containers:**
 ```css
-[data-list-item] {
-  border-bottom: 1px solid rgba(currentColor, 0.08);
+[data-list-item] > *:first-child {
+  border-top: 1px solid rgba(currentColor, 0.08);
 }
 ```
-Never box-shadow, never background, never border-radius on items.
+Never box-shadow, background color, or border-radius on list items.
 
-**Hover image — shared floating element, not per-row:**
+**Hover image — one shared floating element, not per-row:**
 ```html
-<div class="index-hover-image" aria-hidden="true">
-  <img src="" alt="" />
-</div>
+<div class="index-hover-image" aria-hidden="true"><img src="" alt=""/></div>
 ```
 ```css
 .index-hover-image {
-  position: absolute; /* or fixed for cursor-following */
+  position: absolute;
   pointer-events: none;
   opacity: 0;
   transition: opacity 150ms ease;
   z-index: 10;
 }
-.index-hover-image.visible {
-  opacity: 1;
-}
+.index-hover-image.visible { opacity: 1; }
 ```
-One element. Update its `src` on `mouseenter` per item. Toggle `.visible` class. Never create per-row image elements.
+Update `src` on `mouseenter` per row. Toggle `.visible`. Never per-row image elements.
 
-**Overflow for hover reveals:**
-- Fixed reveal zone: `overflow: hidden` on section is fine — image stays inside
+**Overflow strategy — declare explicitly:**
+- Fixed reveal zone: `overflow: hidden` on section
 - Cursor-following: `overflow: visible` on section, `position: relative` on section container
 
-**Min-height for image reveals:**
-If the section uses hover reveals, `min-height` must accommodate the full list height plus image reveal height. State the calculation explicitly with a comment:
+**Min-height for sections with image reveals:**
 ```css
-min-height: calc(var(--row-count) * var(--row-height) + var(--reveal-image-height));
-/* e.g. calc(8 * 72px + 320px) = 896px */
+/* min-height: calc([row-count] * [row-height] + [reveal-image-height]) */
+min-height: calc(8 * 72px + 320px); /* 8 rows at 72px + 320px reveal */
 ```
+Always include the calculation as a comment.
 
 ---
 
