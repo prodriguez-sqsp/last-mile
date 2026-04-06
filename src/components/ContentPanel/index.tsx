@@ -423,12 +423,13 @@ function ListFieldSection({
       onChange(`${listKey}_item_${newIndex}_${itemKey}`, lastVal ?? itemField.defaultValue)
     }
     onChange(`${listKey}_count`, count + 1)
-    onChange(`${listKey}__add`, newIndex)
+    // Use a unique nonce so repeated +/- clicks don't collide in the dedup ref
+    onChange(`${listKey}__add`, Date.now() + Math.random())
   }
 
   const handleRemove = () => {
     if (count <= 1) return
-    onChange(`${listKey}__remove`, count - 1)
+    onChange(`${listKey}__remove`, Date.now() + Math.random())
     onChange(`${listKey}_count`, count - 1)
   }
 
