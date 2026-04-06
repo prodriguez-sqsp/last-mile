@@ -2372,6 +2372,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
   // Falls back to srcdoc rebuild for legacy sections without binding metadata
   const appliedSchemaRef = useRef<string>('')
   const processedSignalsRef = useRef<Set<string>>(new Set())
+  const listDiagnosticRef = useRef<string>('')
   useEffect(() => {
     if (!isActive || !schema || !schemaValues) return
     const iframe = ref.current
@@ -2382,6 +2383,26 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
     // Cache the live iframe HTML once per effect — used for var() reference checks
     // when the html prop is stale (fixup ran but hasn't re-rendered yet)
     const liveHtml = doc?.documentElement?.outerHTML ?? ''
+
+    // ── One-shot diagnostic for list fields ──
+    // Dump DOM structure when a list-bearing schema first applies, so we can
+    // see whether the model actually produced [data-list-item] wrappers
+    const listFields = Object.entries(tSchema).filter(([, f]) => isListField(f))
+    if (listFields.length > 0 && doc?.documentElement && listDiagnosticRef.current !== sectionId) {
+      const allListItems = doc.querySelectorAll('[data-list-item]')
+      const firstItem = allListItems[0]
+      const firstItemSchemas = firstItem
+        ? Array.from(firstItem.querySelectorAll('[data-schema]')).map(el => el.getAttribute('data-schema'))
+        : []
+      console.log(
+        `[list-diagnostic] section: ${sectionId}` +
+        ` | [data-list-item] in DOM: ${allListItems.length}` +
+        ` | schema list fields: ${listFields.map(([k, f]) => `${k}(count=${(f as TabbedListSchemaField).defaultCount})`).join(', ')}` +
+        ` | first item data-schema attrs: [${firstItemSchemas.join(', ')}]` +
+        ` | first item HTML: ${firstItem?.outerHTML?.slice(0, 200) ?? 'NONE'}`
+      )
+      listDiagnosticRef.current = sectionId
+    }
 
     // ── Helper: apply a single binding to the iframe DOM ──
     const applyBinding = (
@@ -2430,6 +2451,9 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
           const clone = lastItem.cloneNode(true) as HTMLElement
           container.appendChild(clone)
           listMutated = true
+          console.log(`[list-mutation] ADD for ${key} — cloned, new count: ${container.querySelectorAll('[data-list-item]').length}`)
+        } else {
+          console.warn(`[list-mutation] ADD for ${key} FAILED — container: ${!!container}, lastItem: ${!!lastItem}, [data-list-item] count: ${doc.querySelectorAll('[data-list-item]').length}`)
         }
         processedSignalsRef.current.add(signalKey)
       }
@@ -2438,6 +2462,9 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
         if (lastItem) {
           lastItem.remove()
           listMutated = true
+          console.log(`[list-mutation] REMOVE for ${key} — new count: ${doc.querySelectorAll('[data-list-item]').length}`)
+        } else {
+          console.warn(`[list-mutation] REMOVE for ${key} FAILED — no [data-list-item] found`)
         }
         processedSignalsRef.current.add(signalKey)
       }
