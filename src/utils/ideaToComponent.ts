@@ -184,10 +184,37 @@ ${htmlContent}`
  * Haiku reliably generates v1 schemas (type, label, defaultValue, cssProperty, tab).
  * This function enriches them with binding/target/attribute for flash-free DOM updates.
  */
-/** Infer binding metadata for a single scalar field. */
-function inferSingleFieldBinding(key: string, f: TabbedSchemaField): TabbedSchemaField {
+/** Infer binding metadata for a single scalar field.
+ *
+ *  `isInsideListItem` flips the default target for class bindings from
+ *  `[data-schema='${key}']` (a CHILD of the wrapper) to `[data-list-item]`
+ *  (the wrapper ITSELF). Class bindings on per-item variant fields swap
+ *  CSS classes on the item wrapper, not on a descendant — getting the
+ *  default wrong was the root of the dead-control bug. */
+function inferSingleFieldBinding(
+  key: string,
+  f: TabbedSchemaField,
+  isInsideListItem = false,
+): TabbedSchemaField {
   const enriched: TabbedSchemaField = { ...f }
 
+  // Schema-first path: if the field already declares a binding, honor it.
+  // For class bindings inside an itemSchema, also default the target to the
+  // list-item wrapper if the LLM didn't supply one — the runtime needs the
+  // wrapper element, not a child.
+  if (f.binding) {
+    if (!enriched.target) {
+      if (f.binding === 'class' && isInsideListItem) {
+        enriched.target = '[data-list-item]'
+      } else if (f.type === 'string' && f.tab === 'content') {
+        enriched.target = `[data-schema='${key}']`
+      }
+    }
+    return enriched
+  }
+
+  // Legacy inference path — only runs when no explicit binding was provided
+  // (pre-schema-first generations).
   const isImage = f.type === 'string' && f.tab === 'content' &&
     /image|photo|portrait|hero|background|thumbnail|avatar/i.test(f.label || key)
 
@@ -198,6 +225,10 @@ function inferSingleFieldBinding(key: string, f: TabbedSchemaField): TabbedSchem
   } else if (f.type === 'string' && f.tab === 'content') {
     enriched.binding = 'textContent'
     enriched.target = `[data-schema='${key}']`
+  } else if ((f.type as string) === 'select' && (f as TabbedSchemaField).classMap) {
+    // Variant select with a classMap → toggle CSS classes on the target.
+    enriched.binding = 'class'
+    enriched.target = f.target ?? (isInsideListItem ? '[data-list-item]' : `[data-schema='${key}']`)
   } else if (f.cssProperty) {
     enriched.binding = 'cssVar'
     enriched.target = f.cssProperty
@@ -223,13 +254,16 @@ export function inferBindings(schema: TabbedComponentSchema): TabbedComponentSch
     if (isListField(field)) {
       const enrichedItemSchema: Record<string, ListItemField> = {}
       for (const [itemKey, itemField] of Object.entries(field.itemSchema)) {
-        enrichedItemSchema[itemKey] = inferSingleFieldBinding(itemKey, itemField)
+        // Pass `isInsideListItem = true` so class-binding fields default
+        // their target to the [data-list-item] wrapper rather than a
+        // [data-schema='${key}'] child element.
+        enrichedItemSchema[itemKey] = inferSingleFieldBinding(itemKey, itemField, true)
       }
       enriched[key] = { ...field, itemSchema: enrichedItemSchema }
       continue
     }
 
-    enriched[key] = inferSingleFieldBinding(key, field as TabbedSchemaField)
+    enriched[key] = inferSingleFieldBinding(key, field as TabbedSchemaField, false)
   }
 
   return enriched
@@ -239,15 +273,83 @@ export function inferBindings(schema: TabbedComponentSchema): TabbedComponentSch
  * Expand list field defaults into flat keyed values.
  * For a list field 'items' with defaultCount=3 and itemSchema {title, image},
  * produces: items_count=3, items_item_0_title=..., items_item_0_image=..., etc.
+ *
+ * If `sourceHtml` is provided, per-item values are extracted from the actual
+ * HTML (by walking `[data-list-item]` elements and reading `[data-schema]`
+ * descendants). This preserves the original per-slot content — images, names,
+ * labels — instead of collapsing every slot to the same schema defaultValue.
+ *
+ * Without sourceHtml, every item falls back to `itemField.defaultValue`, which
+ * is only correct for schemas generated from scratch (not from existing HTML).
  */
-export function expandListDefaults(schema: TabbedComponentSchema): Record<string, unknown> {
+export function expandListDefaults(
+  schema: TabbedComponentSchema,
+  sourceHtml?: string,
+): Record<string, unknown> {
   const values: Record<string, unknown> = {}
+
+  // Parse the source HTML once if provided, so we can extract per-item values.
+  let doc: Document | null = null
+  if (sourceHtml && typeof DOMParser !== 'undefined') {
+    try {
+      doc = new DOMParser().parseFromString(sourceHtml, 'text/html')
+    } catch {
+      doc = null
+    }
+  }
+
+  // Fuzzy match for data-schema attribute naming drift (snake_case, numeric
+  // suffixes, content-baked names). Mirrors the logic in the schema-apply path
+  // in App.tsx so extraction and application are symmetric.
+  const normalize = (s: string) => s.toLowerCase().replace(/[_\-\s]+/g, '').replace(/\d+/g, '')
+  const findItemField = (itemEl: Element, fieldKey: string): Element | null => {
+    const exact = itemEl.querySelector(`[data-schema='${fieldKey}']`)
+    if (exact) return exact
+    const normKey = normalize(fieldKey)
+    const candidates = Array.from(itemEl.querySelectorAll('[data-schema]'))
+    for (const el of candidates) {
+      const attr = el.getAttribute('data-schema') || ''
+      const normAttr = normalize(attr)
+      if (normAttr === normKey || normAttr.includes(normKey) || normKey.includes(normAttr)) {
+        return el
+      }
+    }
+    return null
+  }
+
   for (const [key, field] of Object.entries(schema)) {
     if (isListField(field)) {
       values[`${key}_count`] = field.defaultCount
+
+      // Pull per-item defaults from the source HTML when possible.
+      const listItemEls = doc ? Array.from(doc.querySelectorAll('[data-list-item]')) : []
+
       for (let i = 0; i < field.defaultCount; i++) {
+        const itemEl = listItemEls[i]
         for (const [itemKey, itemField] of Object.entries(field.itemSchema)) {
-          values[`${key}_item_${i}_${itemKey}`] = itemField.defaultValue
+          let extracted: unknown = undefined
+
+          if (itemEl) {
+            const targetEl = findItemField(itemEl, itemKey)
+            if (targetEl) {
+              if (itemField.binding === 'attribute' && itemField.attribute) {
+                extracted = targetEl.getAttribute(itemField.attribute) ?? undefined
+              } else if (itemField.binding === 'textContent') {
+                extracted = targetEl.textContent?.trim() || undefined
+              } else if (itemField.type === 'string') {
+                // Fallback for string fields without explicit binding — guess
+                // based on element type (img → src, otherwise textContent).
+                if (targetEl.tagName === 'IMG') {
+                  extracted = targetEl.getAttribute('src') ?? undefined
+                } else {
+                  extracted = targetEl.textContent?.trim() || undefined
+                }
+              }
+            }
+          }
+
+          values[`${key}_item_${i}_${itemKey}`] =
+            extracted !== undefined && extracted !== '' ? extracted : itemField.defaultValue
         }
       }
     } else {

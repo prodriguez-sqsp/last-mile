@@ -21,12 +21,16 @@ import {
   HANDLE_POSITIONS,
   SiteThemes,
   useSiteThemes,
+  emitSectionThemeCSS,
   EditIcon,
 } from 'site-builder-foundation'
+import type { SectionThemeId } from 'site-builder-foundation'
 import { useFileManager } from './hooks/useFileManager'
 import IDEPanel from './components/IDEPanel'
 import IdeaCarousel from './components/IdeaCarousel'
 import { wrapSrcdoc } from './components/IdeaCarousel'
+import { parseSectionTheme, assignDefaultTheme, ensureSectionThemeAttr, setSectionThemeAttr } from './utils/sectionThemeAssignment'
+import { canonicalizeImageUrls } from './utils/canonicalizeImageUrls'
 import PromptPill from './components/PromptPill'
 import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
 import { useIdeaGeneration } from './hooks/useIdeaGeneration'
@@ -34,7 +38,7 @@ import { useSchemaParser } from './hooks/useSchemaParser'
 import { useContainerStyles } from './hooks/useContainerStyles'
 import { transformIdeaToComponent, buildSchemaUpdateMessage, inferBindings, ensureCssVarBindings, expandListDefaults } from './utils/ideaToComponent'
 import { buildContainerTransform, anchorToTransformOrigin, isListField } from './types/schema-extensions'
-import type { TabbedSchemaField, AnySchemaField, TabbedListSchemaField } from './types/schema-extensions'
+import type { TabbedSchemaField, AnySchemaField, TabbedListSchemaField, TabbedComponentSchema } from './types/schema-extensions'
 import DitheringShader from './components/DitheringShader'
 import ToolboxDrawer from './components/ToolboxDrawer'
 import { FaRegImages } from 'react-icons/fa'
@@ -347,6 +351,25 @@ export default function App() {
   const [isSiteStylesOpen, setIsSiteStylesOpen] = useState(false)
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('anthropic-api-key') || '')
   const themeState = useSiteThemes()
+  // Live palette — vendor owns the source of truth.
+  // useSiteThemes now exposes sectionThemes, sectionAssignments, and
+  // setSectionTheme directly, so no wrapper hook is needed.
+  const themePalette = themeState.userTheme.color.palette
+
+  // Resolved per-section background colors from the live theme assignment.
+  // Drives the InsertedSection wrapper background so vertical padding added
+  // via the Design panel's Layout control fills with the theme's bg role
+  // instead of a stale HTML-parsed value.
+  const sectionThemeBgs = React.useMemo<Record<string, string>>(() => {
+    const out: Record<string, string> = {}
+    for (const [sid, themeId] of Object.entries(themeState.sectionAssignments)) {
+      const theme = themeState.sectionThemes.find(t => t.id === themeId)
+      if (theme && themePalette[theme.roles.background] != null) {
+        out[sid] = themePalette[theme.roles.background]
+      }
+    }
+    return out
+  }, [themeState.sectionAssignments, themeState.sectionThemes, themePalette])
   const { ideas, isGenerating, error: ideaError, generate: generateIdeas, dismiss: dismissIdeas, activeDividerIndex } = useIdeaGeneration(apiKey)
   const [activePrompt, setActivePrompt] = useState('')
   const [keepDividerOpen, setKeepDividerOpen] = useState<number | null>(null)
@@ -398,14 +421,31 @@ export default function App() {
     }
   }, [addSectionMenu, handleAddSectionMenuClose])
 
-  // Per-section state: each generated section owns its own code, schema values, and ref
-  const [insertedSections, setInsertedSections] = useState<Array<{ id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string }>>([])
+  // Per-section state: each generated section owns its own code, schema values, and ref.
+  // `providedSchema` holds the authoritative schema emitted by the schema-first
+  // pipeline alongside `html` — when present, the editor skips the legacy transform
+  // call and consumes it directly via `inferBindings`.
+  const [insertedSections, setInsertedSections] = useState<Array<{
+    id: string
+    html: string
+    dividerIndex: number
+    code: string
+    schemaValues: Record<string, unknown>
+    title: string
+    providedSchema?: TabbedComponentSchema
+  }>>([])
   const sectionRefs = useRef<Map<string, HTMLDivElement | null>>(new Map())
 
   // Active section's data
   const activeSection = insertedSections.find(s => s.id === activeSectionId) ?? null
   const activeSectionCode = activeSection?.code || activeSection?.html || ''
-  const activeSectionSchemaRaw = useSchemaParser(activeSectionCode)
+  // Schema resolution prefers the schema-first pipeline output (stored as
+  // `providedSchema` on the section) over the legacy parser path. We still
+  // call `useSchemaParser` unconditionally to satisfy rules-of-hooks; its
+  // result is only consumed when no provided schema exists. `inferBindings`
+  // runs on whichever schema wins to enrich DOM binding metadata.
+  const parsedSectionSchema = useSchemaParser(activeSectionCode)
+  const activeSectionSchemaRaw = activeSection?.providedSchema ?? parsedSectionSchema
   const activeSectionSchema = useMemo(
     () => activeSectionSchemaRaw ? inferBindings(activeSectionSchemaRaw) : null,
     [activeSectionSchemaRaw]
@@ -417,6 +457,13 @@ export default function App() {
   // Uses CSS-context-aware replacement — only touches <style> blocks and style="" attributes,
   // never <script> blocks or text content.
   const fixupAppliedRef = useRef<string | null>(null)
+
+  // Per-section active-tab memory with 60s expiry from close-time. Survives
+  // editor close/reopen so users don't lose their place when they briefly
+  // dismiss. Keyed by sectionId for sections, 'hero' for the hero block.
+  const sectionTabMemory = useRef<Map<string, { tab: 'content' | 'design'; closedAt: number }>>(new Map())
+  const TAB_MEMORY_EXPIRY_MS = 60_000
+
   useEffect(() => {
     if (!activeSectionSchema || !activeSection || fixupAppliedRef.current === activeSection.id) return
     const fixed = ensureCssVarBindings(activeSection.html, activeSectionSchema)
@@ -426,12 +473,31 @@ export default function App() {
     }
     fixupAppliedRef.current = activeSection.id
 
-    // Initialize list field defaults if schemaValues is empty
+    // Initialize list field defaults if schemaValues is empty. Per-item
+    // values are extracted directly from the stored HTML — which is
+    // canonical (absolute image URLs) thanks to canonicalizeImageUrls in
+    // handleInsertSection, so the extracted values match what the live
+    // iframe DOM has. No race, no poll, no asymmetry.
+    //
+    // FUTURE — Option B refactor: split `schemaValues` into `userEdits` +
+    // on-demand live-DOM reads. Today we pre-populate schemaValues here
+    // and the schema-apply effect re-writes every entry on every render,
+    // which couples display state to DOM state. A cleaner architecture
+    // would be: schemaValues only holds user edits (starts empty);
+    // ContentPanel reads current-value displays directly from the iframe
+    // DOM when rendering each field; schema-apply only iterates the
+    // user-edited keys so it can never clobber pristine content. Worth
+    // doing if we add undo/redo, multi-section editing, or mid-session
+    // schema regeneration. Today's canonicalization pass makes the
+    // pre-populate approach correct-by-construction; Option B becomes
+    // pure cleanup, not a bug fix.
     if (Object.keys(activeSection.schemaValues).length === 0) {
-      const defaults = expandListDefaults(activeSectionSchema)
+      const defaults = expandListDefaults(activeSectionSchema, fixed)
       if (Object.keys(defaults).length > 0) {
         setInsertedSections(prev => prev.map(s =>
-          s.id === activeSection.id ? { ...s, schemaValues: { ...s.schemaValues, ...defaults } } : s
+          s.id === activeSection.id
+            ? { ...s, schemaValues: { ...s.schemaValues, ...defaults } }
+            : s
         ))
       }
     }
@@ -447,6 +513,119 @@ export default function App() {
       s.id === sectionId ? { ...s, schemaValues: { ...s.schemaValues, [key]: value } } : s
     ))
   }, [])
+
+  // ── Section theme assignment on insert ──
+  // Honor any `data-section-theme` the LLM generated; otherwise round-robin
+  // assign a default. Also stamp the attribute on the HTML so the iframe CSS
+  // scopes kick in immediately.
+  const setSectionTheme = themeState.setSectionTheme
+  const handleInsertSection = useCallback((
+    sid: string,
+    rawHtml: string,
+    title: string,
+    dividerIndex: number,
+    providedSchema?: TabbedComponentSchema,
+  ) => {
+    // Canonicalize image URLs at ingest so stored HTML and iframe-rendered
+    // HTML share the same absolute form. This is the single source of
+    // truth: anything that reads `section.html` later (extractors, schema
+    // apply, legacy srcdoc rebuilds) sees the exact same URL strings that
+    // the live iframe DOM has, eliminating a whole class of "stale
+    // schemaValues clobber live DOM" bugs.
+    const canonical = canonicalizeImageUrls(rawHtml)
+    const parsed = parseSectionTheme(canonical)
+    setInsertedSections(prev => {
+      const themeId: SectionThemeId = parsed ?? assignDefaultTheme(prev.length)
+      const html = ensureSectionThemeAttr(canonical, themeId)
+      // Sync the vendor's assignments map — fire after the state update
+      // batches so we don't tear the render
+      queueMicrotask(() => setSectionTheme(sid, themeId))
+      return [
+        ...prev,
+        { id: sid, html, dividerIndex, code: '', schemaValues: {}, title, providedSchema },
+      ]
+    })
+  }, [setSectionTheme])
+
+  // ── Per-section theme swap ──
+  // Push a `section-theme-change` message to the section's iframe so the
+  // swap is live. Also update `data-section-theme` in the stored HTML so
+  // subsequent srcdoc rebuilds retain the assignment.
+  const handleSectionThemeChange = useCallback((sectionId: string, themeId: SectionThemeId) => {
+    // Theme swap is DOM-mutation only. We deliberately do NOT update the html
+    // string here — that would change the InsertedSection's `html` prop,
+    // recompute its srcDoc useMemo, and reload the iframe (which the user
+    // experiences as a flash + lost scroll position + lost imperative state).
+    //
+    // The iframe's CSS already contains all 10 [data-section-theme="..."]
+    // scope rules from emitSectionThemeCSS, so just flipping the attribute
+    // on the section element is enough to recolor everything inside.
+    //
+    // Also persist the change to insertedSections.html so that any subsequent
+    // srcdoc rebuild (schema legacy fallback, etc.) preserves the theme.
+    setSectionTheme(sectionId, themeId)
+
+    const el = sectionRefs.current.get(sectionId)
+    const iframe = el?.querySelector('iframe') as HTMLIFrameElement | null
+    const doc = iframe?.contentDocument
+
+    console.log('[theme-swap]', {
+      sectionId,
+      themeId,
+      hasWrapperEl: !!el,
+      hasIframe: !!iframe,
+      hasDoc: !!doc,
+    })
+
+    if (doc) {
+      // Find every element carrying the attribute — the outer section AND any
+      // nested descendants the LLM may have tagged. We flip them all so the
+      // scoped CSS rules cascade consistently.
+      const themed = doc.querySelectorAll('[data-section-theme]')
+      console.log('[theme-swap] [data-section-theme] matches:', themed.length)
+      themed.forEach(el => el.setAttribute('data-section-theme', themeId))
+
+      // Fallback: no [data-section-theme] element found — stamp the first
+      // <section> so the iframe picks up the scoped CSS.
+      if (themed.length === 0) {
+        const section = doc.querySelector('section')
+        console.log('[theme-swap] fallback <section>:', !!section)
+        if (section) section.setAttribute('data-section-theme', themeId)
+      }
+    }
+
+    // postMessage fallback (iframe shim also handles it)
+    iframe?.contentWindow?.postMessage({ type: 'section-theme-change', sectionId, themeId }, '*')
+
+    // Persist the new theme into the stored HTML so srcdoc rebuilds don't
+    // revert the swap. We use setSectionThemeAttr (which always overwrites)
+    // so the attribute tracks the latest selection even if the LLM baked in
+    // a different one. This DOES cause the `html` prop to change, which
+    // triggers srcdoc recomputation — but that's the correct behavior for
+    // persistence. The visual update above lands first; the rebuild syncs
+    // state without visible flash because wrapSrcdoc is deterministic.
+    setInsertedSections(prev => prev.map(s =>
+      s.id === sectionId ? { ...s, html: setSectionThemeAttr(s.html, themeId) } : s
+    ))
+  }, [setSectionTheme])
+
+  // ── Live palette broadcast ──
+  // On any palette change, push a fresh <style id="section-themes-css"> block
+  // into every mounted section iframe without rebuilding its srcdoc.
+  useEffect(() => {
+    const css = emitSectionThemeCSS(themePalette)
+    sectionRefs.current.forEach(el => {
+      const iframe = el?.querySelector('iframe') as HTMLIFrameElement | null
+      const doc = iframe?.contentDocument
+      if (doc) {
+        const style = doc.getElementById('section-themes-css')
+        if (style) {
+          style.textContent = css
+        }
+      }
+      iframe?.contentWindow?.postMessage({ type: 'theme-css-update', css }, '*')
+    })
+  }, [themePalette])
 
   const handlePromptSubmit = useCallback((prompt: string, dividerIndex: number) => {
     setActivePrompt(prompt)
@@ -523,8 +702,11 @@ export default function App() {
   // Lazy schema extraction — fires when user switches to Content/Design view
   const handleRequestSchema = useCallback(() => {
     const section = insertedSections.find(s => s.id === activeSectionId)
-    console.log('[schema] Request schema for', activeSectionId, 'hasCode:', !!section?.code, 'hasSection:', !!section)
-    if (!section || section.code || !apiKey) return // Already has code, or no section/key
+    console.log('[schema] Request schema for', activeSectionId, 'hasCode:', !!section?.code, 'hasProvided:', !!section?.providedSchema, 'hasSection:', !!section)
+    // Schema-first pipeline: if the idea generation produced an authoritative
+    // schema, skip the legacy transform call entirely. The schema is already
+    // available via `activeSection.providedSchema`.
+    if (!section || section.providedSchema || section.code || !apiKey) return
 
     if (transformAbortRef.current) transformAbortRef.current.abort()
     const abort = new AbortController()
@@ -575,8 +757,23 @@ export default function App() {
     }
   }, [activeSectionId, isPanelOpen])
 
+  // Capture tab changes from IDEPanel. Stores the current tab + timestamp in
+  // sectionTabMemory so a close/reopen within 60s restores the tab.
+  const handleTabChange = useCallback((tab: 'content' | 'design') => {
+    const key = activeSectionId ?? 'hero'
+    sectionTabMemory.current.set(key, { tab, closedAt: Date.now() })
+  }, [activeSectionId])
+
   const handleDismissPanel = useCallback(() => {
     if (!isPanelOpen) return
+    // Refresh the memory entry's closedAt so the 60s window starts from the
+    // close moment, not the last tab switch. The tab itself was already
+    // recorded via handleTabChange.
+    const key = activeSectionId ?? 'hero'
+    const existing = sectionTabMemory.current.get(key)
+    if (existing) {
+      sectionTabMemory.current.set(key, { ...existing, closedAt: Date.now() })
+    }
     setIsBlockSelected(false)
     setIsPanelExiting(true)
     setTimeout(() => {
@@ -586,7 +783,7 @@ export default function App() {
       setDarkMode(false)
       setActiveSectionId(null)
     }, 180)
-  }, [isPanelOpen])
+  }, [isPanelOpen, activeSectionId])
   dismissPanelRef.current = handleDismissPanel
 
   // Dismiss editor when its block/section scrolls below 10% visibility
@@ -698,6 +895,9 @@ export default function App() {
           onIdeaTransform={handleIdeaTransform}
           insertedSections={insertedSections}
           setInsertedSections={setInsertedSections}
+          onInsertSection={handleInsertSection}
+          palette={themePalette}
+          sectionThemeBgs={sectionThemeBgs}
           activeSectionId={activeSectionId}
           activeSectionSchema={activeSectionSchema}
           activeSectionSchemaValues={activeSectionSchemaValues}
@@ -750,7 +950,17 @@ export default function App() {
         {/* Dismiss overlay removed — scroll must remain enabled while panel is open.
             Panel dismisses via click on canvas background (onDeselectBlock). */}
 
-        {isPanelOpen && (
+        {isPanelOpen && (() => {
+          // Resolve initial tab from per-section memory if within the expiry
+          // window. Sections default to 'content'; hero has its own 'hero'
+          // key so its tab state doesn't collide with sections.
+          const memoryKey = activeSectionId ?? 'hero'
+          const memoryEntry = sectionTabMemory.current.get(memoryKey)
+          const initialActiveTab: 'content' | 'design' =
+            memoryEntry && Date.now() - memoryEntry.closedAt <= TAB_MEMORY_EXPIRY_MS
+              ? memoryEntry.tab
+              : 'content'
+          return (
           <IDEPanel
             code={activeSectionId ? activeSectionCode : (activeFile?.content ?? '')}
             componentName={activeSectionId ? (activeSection?.title ?? 'Section') : componentName}
@@ -797,18 +1007,28 @@ export default function App() {
             containerStyles={containerStyles}
             onContainerStyleChange={updateContainerStyles}
             componentTitle={activeSectionId ? truncateTitle(activeSection?.title ?? 'Section') : componentName}
-            defaultView="code"
+            defaultView={activeSectionId ? 'schema' : 'code'}
+            initialActiveTab={initialActiveTab}
+            onTabChange={handleTabChange}
             onRequestSchema={activeSectionId ? handleRequestSchema : undefined}
             isGeneratedSection={!!activeSectionId}
-            themePalette={themeState.userTheme.color.palette}
+            themePalette={themePalette}
             isSchemaLoading={activeSectionId ? isTransforming : false}
+            sitePalette={themePalette}
+            sectionThemeId={activeSectionId ? (themeState.sectionAssignments[activeSectionId] ?? null) : null}
+            themesInUse={themeState.getThemesInUse()}
+            sectionThemes={themeState.sectionThemes}
+            onSectionThemeChange={activeSectionId
+              ? (themeId) => handleSectionThemeChange(activeSectionId, themeId)
+              : undefined}
           />
-        )}
+          )
+        })()}
           </div>
         </div>
       </div>
 
-      {/* ── Site Themes Panel ── */}
+      {/* ── Site Themes Panel (vendor) ── */}
       <SiteThemes isOpen={isSiteStylesOpen} themeState={themeState} onClose={() => setIsSiteStylesOpen(false)} />
 
       <Agentation />
@@ -832,12 +1052,10 @@ export default function App() {
           pointer-events: auto !important;
         }
       `}</style>
-      {/* Site Themes overrides: cap dialog height, fix disclosure chevron color + card hover */}
+      {/* Site Themes app-level overrides — card-level visual tweaks only.
+          Dialog sizing, appear/dismiss animation, and hidden-state styles
+          all live in the foundations package now; don't duplicate them here. */}
       <style>{`
-        dialog[class*="_container_pfdmi"] [class*="_box_pfdmi"] {
-          max-height: 650px;
-          overflow: auto;
-        }
         [class*="_disclosure_thqg8"] svg {
           color: var(--rosetta-fg-muted) !important;
         }
@@ -875,15 +1093,6 @@ export default function App() {
         [class*="_buttonBox_thqg8"]:has([class*="_container_8tn8q"]) [class*="_wrap_17wzg"] {
           box-shadow: none !important;
           background: transparent !important;
-        }
-        dialog[class*="_container_pfdmi"] {
-          transition: opacity 0.18s ease-out, margin-top 0.18s ease-out !important;
-          margin-top: 0px;
-        }
-        dialog[class*="_container_pfdmi"][class*="_hidden_pfdmi"] {
-          opacity: 0 !important;
-          margin-top: 8px !important;
-          scale: 1 !important;
         }
       `}</style>
     </div>
@@ -957,19 +1166,81 @@ function ChipButton({ label, hoverLabel, pulsing, onClick }: {
   const displayLabel = hovered && hoverLabel ? hoverLabel : label
   const ref = useRef<HTMLDivElement>(null)
 
-  // Entrance: use Web Animations API (guaranteed to fire)
+  // Entrance: morph from the chat input's position into the chip's natural
+  // position. The chat input lives inside the AddSectionDivider above us and
+  // is still mounted (covered by the generationContent overlay) after submit,
+  // so we can query its rect at mount time and FLIP the chip from there.
+  // Falls back to a simple scale-down animation if the textarea isn't found.
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    el.animate([
-      { opacity: 0, transform: 'scale(1.2) translateY(-10px)' },
-      { opacity: 1, transform: 'scale(1) translateY(0)' },
-    ], {
-      duration: 400,
-      delay: 250,
-      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-      fill: 'backwards',
+
+    const textarea = document.querySelector('textarea[placeholder="Make it real"]') as HTMLTextAreaElement | null
+    const chipRect = el.getBoundingClientRect()
+
+    // Brief tick so layout is stable before we measure (in case the chip
+    // mounts during the divider's height transition).
+    const raf = requestAnimationFrame(() => {
+      const freshChipRect = el.getBoundingClientRect()
+      const freshTa = textarea ?? document.querySelector('textarea[placeholder="Make it real"]') as HTMLTextAreaElement | null
+      const taRect = freshTa?.getBoundingClientRect()
+
+      console.log('[ChipButton] morph attempt', {
+        hasTextarea: !!freshTa,
+        taRect,
+        chipRect: freshChipRect,
+        taVisible: freshTa?.offsetParent !== null,
+      })
+
+      if (freshTa && taRect && freshChipRect.width > 0) {
+        // FLIP delta from chat input center → chip center
+        const dx = (taRect.left + taRect.width / 2) - (freshChipRect.left + freshChipRect.width / 2)
+        const dy = (taRect.top + taRect.height / 2) - (freshChipRect.top + freshChipRect.height / 2)
+
+        // Non-uniform scale so the chip really starts at the chat input's
+        // dimensions. The label inside is briefly stretched but the
+        // animation is fast enough that it reads as a morph.
+        const scaleX = taRect.width / freshChipRect.width
+        const scaleY = taRect.height / freshChipRect.height
+
+        console.log('[ChipButton] FLIP', { dx, dy, scaleX, scaleY })
+
+        const animation = el.animate([
+          {
+            transform: `translate(${dx}px, ${dy}px) scale(${scaleX}, ${scaleY})`,
+            opacity: 1,
+            borderRadius: '12px',
+            offset: 0,
+          },
+          {
+            transform: 'translate(0, 0) scale(1, 1)',
+            opacity: 1,
+            borderRadius: '20px',
+            offset: 1,
+          },
+        ], {
+          duration: 850,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'backwards',
+        })
+
+        animation.onfinish = () => console.log('[ChipButton] morph done')
+      } else {
+        // Fallback: previous entrance animation
+        console.log('[ChipButton] fallback animation (no textarea found)')
+        el.animate([
+          { opacity: 0, transform: 'scale(1.2) translateY(-10px)' },
+          { opacity: 1, transform: 'scale(1) translateY(0)' },
+        ], {
+          duration: 400,
+          delay: 250,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'backwards',
+        })
+      }
     })
+
+    return () => cancelAnimationFrame(raf)
   }, [])
 
   return (
@@ -1042,7 +1313,10 @@ function SiteCanvas({
   onDismissIdeas,
   onIdeaTransform,
   insertedSections,
-  setInsertedSections,
+  setInsertedSections: _setInsertedSections,
+  onInsertSection,
+  palette,
+  sectionThemeBgs,
   activeSectionId,
   activeSectionSchema,
   activeSectionSchemaValues,
@@ -1085,8 +1359,11 @@ function SiteCanvas({
   onPromptSubmit: (prompt: string, dividerIndex: number) => void
   onDismissIdeas: (dividerIndex: number) => void
   onIdeaTransform?: (htmlContent: string, title: string, sectionId: string) => void
-  insertedSections: Array<{ id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string }>
-  setInsertedSections: React.Dispatch<React.SetStateAction<Array<{ id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string }>>>
+  insertedSections: Array<{ id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string; providedSchema?: TabbedComponentSchema }>
+  setInsertedSections: React.Dispatch<React.SetStateAction<Array<{ id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string; providedSchema?: TabbedComponentSchema }>>>
+  onInsertSection: (sid: string, rawHtml: string, title: string, dividerIndex: number, schema?: TabbedComponentSchema) => void
+  palette: string[]
+  sectionThemeBgs: Record<string, string>
   activeSectionId?: string | null
   activeSectionSchema?: import('./types/schema-extensions').TabbedComponentSchema | null
   activeSectionSchemaValues?: Record<string, unknown>
@@ -1381,6 +1658,7 @@ function SiteCanvas({
             background: '#E7E7E7',
           }}>
             <ChipButton
+              key={`chip-${dividerIndex}-${activePrompt}`}
               label={ideasReady ? 'Ask a follow-up' : activePrompt}
               hoverLabel={isGenerating ? 'Start over' : undefined}
               pulsing={isGenerating}
@@ -1487,7 +1765,7 @@ function SiteCanvas({
             keepDividerOpen === 0
               ? <KeepOpenPlaceholder />
               : activeDividerIndex === 0 && (isGenerating || ideas.length > 0 || ideaError)
-              ? buildGenerationContent(0, <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 0} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
+              ? buildGenerationContent(0, <IdeaCarousel palette={palette} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 0} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
                   console.log('[scroll] onSelectIdea FIRED for divider 0, idea:', idea.title, 'hasHtml:', !!idea.htmlContent, 'htmlLen:', idea.htmlContent?.length, '_partial:', idea._partial, 'position:', idea.position)
                   if (!idea.htmlContent) return
                   const sid = `idea-${Date.now()}`
@@ -1506,7 +1784,7 @@ function SiteCanvas({
                   }
 
                   // Instant: insert + dismiss
-                  setInsertedSections(prev => [...prev, { id: sid, html: idea.htmlContent!, dividerIndex: 0, code: '', schemaValues: {}, title }])
+                  onInsertSection(sid, idea.htmlContent!, title, 0, idea.schema)
                   onDismissIdeas(0)
                   onIdeaTransform?.(idea.htmlContent!, title, sid)
 
@@ -1572,6 +1850,8 @@ function SiteCanvas({
           onVisibilityChange={onSectionVisibility}
           onSelect={onSectionSelect}
           isPanelOpen={isPanelOpen}
+          palette={palette}
+          themeBg={sectionThemeBgs[s.id]}
         />
       ))}
       {insertedSections.some(s => s.dividerIndex === 0) && (
@@ -1583,11 +1863,11 @@ function SiteCanvas({
             generationHeight={390}
             generationContent={
               activeDividerIndex === 0 && (isGenerating || ideas.length > 0 || ideaError)
-                ? buildGenerationContent(0, <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 0} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
+                ? buildGenerationContent(0, <IdeaCarousel palette={palette} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 0} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
                     if (!idea.htmlContent) return
                     const sid = `idea-${Date.now()}`
                     const title = truncateTitle(idea.title || 'Section')
-                    setInsertedSections(prev => [...prev, { id: sid, html: idea.htmlContent!, dividerIndex: 0, code: '', schemaValues: {}, title }])
+                    onInsertSection(sid, idea.htmlContent!, title, 0, idea.schema)
                     onDismissIdeas(0)
                     onIdeaTransform?.(idea.htmlContent!, title, sid)
                   }} />)
@@ -1874,7 +2154,7 @@ function SiteCanvas({
             keepDividerOpen === 1
               ? <KeepOpenPlaceholder />
               : activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError)
-              ? buildGenerationContent(1, <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
+              ? buildGenerationContent(1, <IdeaCarousel palette={palette} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
                   if (!idea.htmlContent) return
                   const sid = `idea-${Date.now()}`
                   const title = truncateTitle(idea.title || 'Section')
@@ -1888,7 +2168,7 @@ function SiteCanvas({
                     carouselViewportCenterY = wr.top + wr.height / 2 - sr.top
                   }
 
-                  setInsertedSections(prev => [...prev, { id: sid, html: idea.htmlContent!, dividerIndex: 1, code: '', schemaValues: {}, title }])
+                  onInsertSection(sid, idea.htmlContent!, title, 1, idea.schema)
                   onDismissIdeas(1)
                   onIdeaTransform?.(idea.htmlContent!, title, sid)
 
@@ -1949,6 +2229,8 @@ function SiteCanvas({
           onVisibilityChange={onSectionVisibility}
           onSelect={onSectionSelect}
           isPanelOpen={isPanelOpen}
+          palette={palette}
+          themeBg={sectionThemeBgs[s.id]}
         />
       ))}
       {insertedSections.some(s => s.dividerIndex === 1) && (
@@ -1960,11 +2242,11 @@ function SiteCanvas({
             generationHeight={390}
             generationContent={
               activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError)
-                ? buildGenerationContent(1, <IdeaCarousel ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
+                ? buildGenerationContent(1, <IdeaCarousel palette={palette} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
                     if (!idea.htmlContent) return
                     const sid = `idea-${Date.now()}`
                     const title = truncateTitle(idea.title || 'Section')
-                    setInsertedSections(prev => [...prev, { id: sid, html: idea.htmlContent!, dividerIndex: 1, code: '', schemaValues: {}, title }])
+                    onInsertSection(sid, idea.htmlContent!, title, 1, idea.schema)
                     onDismissIdeas(1)
                     onIdeaTransform?.(idea.htmlContent!, title, sid)
                   }} />)
@@ -2296,7 +2578,7 @@ function EditSectionFab({ onClick }: { onClick: (e: React.MouseEvent) => void })
   )
 }
 
-function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelOpen = false, schema, schemaValues, containerStyles, wrapperRef, onVisibilityChange, onSelect }: {
+function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelOpen = false, schema, schemaValues, containerStyles, wrapperRef, onVisibilityChange, onSelect, palette, themeBg }: {
   sectionId: string
   html: string
   activeSectionId?: string | null
@@ -2307,6 +2589,11 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
   wrapperRef?: (el: HTMLDivElement | null) => void
   onVisibilityChange?: (sectionId: string, isVisible: boolean) => void
   onSelect?: (sectionId: string) => void
+  palette?: string[]
+  /** Resolved background color for the section's current color theme. Drives
+   *  the wrapper div's background so vertical padding added via container
+   *  styles fills with the theme's bg role, not a stale HTML-parsed value. */
+  themeBg?: string
 }) {
   const isActive = sectionId === activeSectionId
   const isEditorOpen = isActive && panelOpen
@@ -2316,6 +2603,13 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
   const [height, setHeight] = useState(0)
   const [hovered, setHovered] = useState(false)
   const measured = height > 0
+
+  // Keep a live reference to the palette so srcDoc rebuilds (triggered by
+  // html changes, not palette changes) always use the current palette.
+  // Palette-only updates flow via the theme-css-update postMessage channel.
+  const paletteRef = useRef(palette)
+  paletteRef.current = palette
+  const srcDoc = React.useMemo(() => wrapSrcdoc(html, paletteRef.current), [html])
 
   // IntersectionObserver — dismiss editor when section is < 10% visible
   useEffect(() => {
@@ -2401,17 +2695,94 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
         ` | first item data-schema attrs: [${firstItemSchemas.join(', ')}]` +
         ` | first item HTML: ${firstItem?.outerHTML?.slice(0, 200) ?? 'NONE'}`
       )
+
+      // ── CSS-class-existence verification for class-binding fields ──
+      //
+      // Catches the third failure mode of class-bound variants: the LLM
+      // emits the schema field with a classMap, the runtime swaps the
+      // class on the wrapper, but the section's <style> never defined
+      // the class so nothing visually changes. Pure prompt rules can't
+      // catch this; the runtime can.
+      //
+      // Walks every class-bound field in the schema (top-level + per-item)
+      // and console.warns if any classMap value isn't found in the
+      // section's stylesheets. Empty-string entries (default/base
+      // variants) are skipped because "no class" needs no definition.
+      const allCss = Array.from(doc.querySelectorAll('style'))
+        .map(s => s.textContent || '')
+        .join('\n')
+      const definedClasses = new Set<string>()
+      const classRe = /\.([a-zA-Z][\w-]*)/g
+      let m: RegExpExecArray | null
+      while ((m = classRe.exec(allCss)) !== null) {
+        definedClasses.add(m[1])
+      }
+      const checkClassField = (path: string, f: TabbedSchemaField) => {
+        if (f.binding !== 'class' || !f.classMap) return
+        const missing: string[] = []
+        for (const [optionValue, className] of Object.entries(f.classMap)) {
+          if (!className) continue // empty = no class for this option, valid
+          if (!definedClasses.has(className)) {
+            missing.push(`${optionValue}→.${className}`)
+          }
+        }
+        if (missing.length) {
+          console.warn(
+            `[schema-verify] Class-binding "${path}" references undefined CSS classes: ${missing.join(', ')}` +
+            ` — the segmented control will swap classes on the target but no visual change will occur` +
+            ` because the section's <style> blocks don't define these classes. The LLM emitted the` +
+            ` schema field without the matching CSS rules. Either edit the section to add the missing` +
+            ` class definitions, or remove the variant field from the schema.`
+          )
+        }
+      }
+      for (const [k, field] of Object.entries(tSchema)) {
+        if (isListField(field)) {
+          for (const [itemKey, itemField] of Object.entries(field.itemSchema)) {
+            checkClassField(`${k}[].${itemKey}`, itemField as TabbedSchemaField)
+          }
+        } else {
+          checkClassField(k, field as TabbedSchemaField)
+        }
+      }
+
       listDiagnosticRef.current = sectionId
     }
 
     // ── Helper: apply a single binding to the iframe DOM ──
+    //
+    // `scope` lets list-item callers constrain the target query to a specific
+    // [data-list-item] element rather than the global document. When `scope`
+    // is provided AND the target is the list-item wrapper sentinel itself
+    // ([data-list-item] or empty), the binding applies directly to scope.
+    // Otherwise the target query runs scoped to it. Top-level callers pass
+    // `scope = null` to query the whole document.
     const applyBinding = (
       field: TabbedSchemaField,
       target: string,
       value: unknown,
+      scope: HTMLElement | null = null,
     ): boolean => {
       if (!doc?.documentElement || !field.binding) return false
       const newStr = String(value)
+
+      // Resolve the target element. The "wrapper sentinel" pattern lets a
+      // list-item field bind to its own [data-list-item] wrapper rather than
+      // a child — required for class bindings that swap variant classes on
+      // the item itself.
+      const queryRoot: ParentNode = scope ?? doc
+      const isWrapperTarget = scope !== null && (
+        target === '[data-list-item]' || target === '' || target === '&'
+      )
+      const resolveEl = (): HTMLElement | null => {
+        if (isWrapperTarget) return scope
+        try {
+          return queryRoot.querySelector(target) as HTMLElement | null
+        } catch {
+          return null
+        }
+      }
+
       switch (field.binding) {
         case 'cssVar': {
           const cssVal = field.unit ? `${value}${field.unit}` : newStr
@@ -2422,14 +2793,31 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
           return html.includes(varRef) || liveHtml.includes(varRef)
         }
         case 'textContent': {
-          const el = doc.querySelector(target)
+          const el = resolveEl()
           if (el) { el.textContent = newStr; return true }
           return false
         }
         case 'attribute': {
-          const el = doc.querySelector(target)
+          const el = resolveEl()
           if (el && field.attribute) { el.setAttribute(field.attribute, newStr); return true }
           return false
+        }
+        case 'class': {
+          // Variant select with a classMap — swap CSS classes on the target
+          // element. Remove every class in the map first (so the previous
+          // variant's class is cleared), then add the class for the newly
+          // selected value. Empty-string class means "no class for this
+          // option" — that's a valid entry used by default/base variants.
+          const classMap = field.classMap
+          if (!classMap) return false
+          const el = resolveEl()
+          if (!el) return false
+          for (const mappedClass of Object.values(classMap)) {
+            if (mappedClass) el.classList.remove(mappedClass)
+          }
+          const nextClass = classMap[newStr]
+          if (nextClass) el.classList.add(nextClass)
+          return true
         }
       }
       return false
@@ -2450,6 +2838,16 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
         if (lastItem && container) {
           const clone = lastItem.cloneNode(true) as HTMLElement
           container.appendChild(clone)
+          // FU-1: re-index --i on every list item after the mutation. The
+          // technical-contract Stagger Pattern instructs the LLM to set
+          // style="--i: 0|1|2..." on each [data-list-item] for staggered
+          // entrance animations. Cloning inherits the previous last item's
+          // index, so without this loop the new item shares its predecessor's
+          // delay and the stagger visibly degrades. Full re-index is
+          // self-correcting if the remove path is ever extended to non-last.
+          container.querySelectorAll('[data-list-item]').forEach((el, i) => {
+            ;(el as HTMLElement).style.setProperty('--i', String(i))
+          })
           listMutated = true
           console.log(`[list-mutation] ADD for ${key} — cloned, new count: ${container.querySelectorAll('[data-list-item]').length}`)
         } else {
@@ -2460,7 +2858,13 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       if (key.endsWith('__remove') && doc) {
         const lastItem = doc.querySelector('[data-list-item]:last-child')
         if (lastItem) {
+          const container = lastItem.parentElement
           lastItem.remove()
+          // FU-1: re-index --i so the loop is self-correcting if a future
+          // change extends remove to support non-last items.
+          container?.querySelectorAll('[data-list-item]').forEach((el, i) => {
+            ;(el as HTMLElement).style.setProperty('--i', String(i))
+          })
           listMutated = true
           console.log(`[list-mutation] REMOVE for ${key} — new count: ${doc.querySelectorAll('[data-list-item]').length}`)
         } else {
@@ -2515,7 +2919,30 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
         const normalize = (s: string) => s.toLowerCase().replace(/[_\-\s]+/g, '').replace(/\d+/g, '')
         const normKey = normalize(fieldKey)
 
+        // ── Class bindings target the [data-list-item] WRAPPER itself,
+        //    not a child element. Route through applyBinding with the
+        //    item element as the scope so the wrapper-sentinel logic
+        //    swaps classes on the right node. ──
+        if (itemField.binding === 'class') {
+          const target = itemField.target ?? '[data-list-item]'
+          const applied = applyBinding(itemField as TabbedSchemaField, target, rawValue, itemEl)
+          if (!applied && doc) {
+            console.warn(
+              `[schema-apply] List item class binding "${key}" — applyBinding returned false` +
+              ` | target: "${target}" | classMap: ${JSON.stringify(itemField.classMap ?? null)}`
+            )
+          }
+          continue
+        }
+
+        // ── Other bindings (textContent, attribute, cssVar) target a
+        //    CHILD element of the item, found via [data-schema='${key}']
+        //    with fuzzy fallback for naming drift. We still need the
+        //    fuzzy match here because applyBinding's querySelector
+        //    expects an exact target — the fuzzy match resolves the
+        //    target string before delegation. ──
         let targetEl = itemEl.querySelector(`[data-schema='${fieldKey}']`) as HTMLElement | null
+        let resolvedSelector = `[data-schema='${fieldKey}']`
         if (!targetEl) {
           // Scan all data-schema attributes in this item and find the best match
           const allSchemaEls = Array.from(itemEl.querySelectorAll('[data-schema]'))
@@ -2526,20 +2953,28 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
             const normAttr = normalize(attr)
             if (normAttr === normKey || normAttr.includes(normKey) || normKey.includes(normAttr)) {
               targetEl = el as HTMLElement
+              resolvedSelector = `[data-schema='${attr}']`
               break
             }
           }
         }
 
         if (targetEl) {
-          const newStr = String(rawValue)
-          if (itemField.binding === 'textContent') {
-            targetEl.textContent = newStr
-          } else if (itemField.binding === 'attribute' && itemField.attribute) {
-            targetEl.setAttribute(itemField.attribute, newStr)
-          } else if (itemField.binding === 'cssVar' && itemField.target) {
-            const cssVal = itemField.unit ? `${rawValue}${itemField.unit}` : newStr
-            doc!.documentElement.style.setProperty(itemField.target, cssVal)
+          const applied = applyBinding(
+            itemField as TabbedSchemaField,
+            // For cssVar bindings the target is a CSS property name on
+            // :root, not a selector — pass through the field's own target.
+            itemField.binding === 'cssVar' && itemField.target
+              ? itemField.target
+              : resolvedSelector,
+            rawValue,
+            itemEl,
+          )
+          if (!applied && doc) {
+            console.warn(
+              `[schema-apply] List item field "${key}" — applyBinding failed` +
+              ` | binding: ${itemField.binding} | target: ${resolvedSelector}`
+            )
           }
         } else if (doc) {
           const available = Array.from(itemEl.querySelectorAll('[data-schema]'))
@@ -2593,13 +3028,16 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       const signature = JSON.stringify(schemaValues)
       if (signature !== appliedSchemaRef.current && Object.keys(schemaValues).length > 0) {
         appliedSchemaRef.current = signature
-        iframe.srcdoc = wrapSrcdoc(modifiedHtml)
+        iframe.srcdoc = wrapSrcdoc(modifiedHtml, palette)
       }
     }
-  }, [isActive, schema, schemaValues, html])
+  }, [isActive, schema, schemaValues, html, palette])
 
-  // Extract section background from HTML for padding area
+  // Section background for the padding fill area. Prefer the live theme bg
+  // (passed from the parent when a section color theme is assigned); fall
+  // back to parsing the HTML for legacy sections without a theme mapping.
   const sectionBg = React.useMemo(() => {
+    if (themeBg) return themeBg
     const bgMatch = html.match(/background(?:-color)?\s*:\s*([^;"]+)/i)
     const raw = bgMatch?.[1]?.trim() || '#FFFFFF'
     // If the fixup replaced the bg with var(--schema-*), resolve from :root defaults
@@ -2612,7 +3050,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       return '#FFFFFF'
     }
     return raw
-  }, [html])
+  }, [html, themeBg])
 
   // Cache container styles so they persist after editor dismissal
   const cachedStyles = useRef<import('./types/schema-extensions').ContainerStyles | null>(null)
@@ -2653,7 +3091,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       )}
       <iframe
         ref={ref}
-        srcDoc={wrapSrcdoc(html)}
+        srcDoc={srcDoc}
         scrolling="no"
         style={{
           border: 'none',

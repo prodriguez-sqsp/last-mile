@@ -2,13 +2,14 @@ import React, { useRef, useEffect, useState, useCallback } from 'react'
 import Editor, { OnMount } from '@monaco-editor/react'
 import type { editor } from 'monaco-editor'
 import type { ComponentFile } from 'site-builder-foundation'
-import { AnimatedSearchIcon, getRosettaTheme, rosettaLight, rosettaDark, hex, usePanelDrag, Tooltip, useTooltip, PlusIcon } from 'site-builder-foundation'
+import { AnimatedSearchIcon, getRosettaTheme, rosettaLight, rosettaDark, hex, usePanelDrag, Tooltip, useTooltip, PlusIcon, CodeIcon } from 'site-builder-foundation'
 import AddressBarDropdown from '../AddressBarDropdown'
 import ToolboxDrawer from '../ToolboxDrawer'
 import type { TabbedComponentSchema, ContainerStyles } from '../../types/schema-extensions'
 import { DEFAULT_CONTAINER_STYLES } from '../../types/schema-extensions'
 import ContentPanel from '../ContentPanel'
 import DesignPanel from '../DesignPanel'
+import type { SectionTheme, SectionThemeId } from 'site-builder-foundation'
 
 /**
  * IDE Panel — unified floating/docked code editor panel.
@@ -76,11 +77,23 @@ interface IDEPanelProps {
   onContainerStyleChange?: (partial: Partial<ContainerStyles>) => void
   componentTitle?: string
   defaultView?: ActiveView
+  /** Initial Content/Design tab. Resolved by the parent from per-section
+   *  tab memory (with expiry). Falls back to 'content' if not provided. */
+  initialActiveTab?: ActiveTab
+  /** Fires every time the user switches tabs. Parent uses this to update
+   *  per-section tab memory so close/reopen restores the last tab. */
+  onTabChange?: (tab: ActiveTab) => void
   onRequestSchema?: () => void
   isGeneratedSection?: boolean
   themePalette?: string[]
   isSchemaLoading?: boolean
   extraProjects?: Array<{ id: string; name: string; fileId: string; color?: string; htmlContent?: string }>
+  // ── Color theme control (Design tab) ──
+  sitePalette?: string[]
+  sectionThemeId?: SectionThemeId | null
+  themesInUse?: SectionThemeId[]
+  sectionThemes?: readonly SectionTheme[]
+  onSectionThemeChange?: (themeId: SectionThemeId) => void
 }
 
 // ── Position helpers ─────────────────────────────────────────────────────────
@@ -164,11 +177,18 @@ export default function IDEPanel({
   onContainerStyleChange,
   componentTitle = 'Code Canvas',
   defaultView = 'schema',
+  initialActiveTab = 'content',
+  onTabChange,
   onRequestSchema,
   isGeneratedSection = false,
   themePalette = [],
   isSchemaLoading = false,
   extraProjects = [],
+  sitePalette,
+  sectionThemeId = null,
+  themesInUse = [],
+  sectionThemes,
+  onSectionThemeChange,
 }: IDEPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const [panelState, setPanelState] = useState<PanelState>('floating')
@@ -180,7 +200,7 @@ export default function IDEPanel({
   const [isToolboxExiting, setIsToolboxExiting] = useState(false)
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 })
   const [activeView, setActiveView] = useState<ActiveView>(defaultView)
-  const [activeTab, setActiveTab] = useState<ActiveTab>('content')
+  const [activeTab, setActiveTab] = useState<ActiveTab>(initialActiveTab)
   const panelW = activeView === 'code' ? PANEL_W_CODE : PANEL_W_SCHEMA
 
   // Switch view — Web Animations API guarantees transform+width are frame-synced.
@@ -529,7 +549,10 @@ export default function IDEPanel({
               /* Schema view: Content | Design tabs + code toggle */
               <>
                 <div style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '0 0 0 11px' }}>
-                  <SchemaTabBar activeTab={activeTab} onTabChange={setActiveTab} />
+                  <SchemaTabBar
+                    activeTab={activeTab}
+                    onTabChange={(tab) => { setActiveTab(tab); onTabChange?.(tab) }}
+                  />
                 </div>
                 <div style={{ padding: '0 11px 0 0', flexShrink: 0 }}>
                   <HeaderBtn
@@ -580,7 +603,8 @@ export default function IDEPanel({
                     <div style={{
                       flex: 1,
                       textAlign: 'center',
-                      fontSize: 14,
+                      fontSize: 'var(--text-body-font-size)',
+                      lineHeight: 'var(--text-body-line-height)',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
@@ -637,7 +661,8 @@ export default function IDEPanel({
                   alignItems: 'center',
                   justifyContent: 'center',
                   color: '#999',
-                  fontSize: 13,
+                  fontSize: 'var(--text-body-font-size)',
+                  lineHeight: 'var(--text-body-line-height)',
                   borderRadius: Math.max(borderRadius - 6, 4),
                   border: '1px solid var(--rosetta-border-default)',
                 }}>
@@ -682,6 +707,12 @@ export default function IDEPanel({
                   onContainerStyleChange={(partial) => onContainerStyleChange?.(partial)}
                   themePalette={themePalette}
                   componentTitle={componentTitle}
+                  sitePalette={sitePalette}
+                  sectionThemeId={sectionThemeId}
+                  themesInUse={themesInUse}
+                  sectionThemes={sectionThemes}
+                  onSectionThemeChange={onSectionThemeChange}
+                  isGeneratedSection={isGeneratedSection}
                 />
               )}
             </div>
@@ -807,9 +838,9 @@ function HandleArea({
             inset: 0,
             color: '#8C8C8C',
             fontFamily: 'Clarkson, "Helvetica Neue", Helvetica, Arial, sans-serif',
-            fontSize: 12,
+            fontSize: 'var(--text-action-font-size)',
+            lineHeight: 'var(--text-action-line-height)',
             fontWeight: 500,
-            lineHeight: '16px',
             textAlign: 'center',
             pointerEvents: 'none',
           }}>
@@ -1133,6 +1164,10 @@ function LightCodeEditor({
         onChange={(val) => onChange(val ?? '')}
         onMount={handleMount}
         options={{
+          // Monaco's options API takes literal numbers, not CSS var strings,
+          // so these can't reference --text-* tokens. 12px matches Rosetta
+          // Action / Caption; 22px matches Body line-height — consistent
+          // with the editor chrome even if it can't consume the tokens directly.
           fontSize: 12,
           lineHeight: 22,
           fontFamily: "'Geist Mono', SFMono-Regular, 'SF Mono', Menlo, Monaco, 'Courier New', monospace",
@@ -1206,7 +1241,7 @@ function HeaderBtn({
         <div style={{
           position: 'absolute',
           inset: 0,
-          background: 'var(--rosetta-bg-default)',
+          background: active ? 'var(--rosetta-bg-muted)' : 'var(--rosetta-bg-default)',
           borderRadius: 6,
         }} />
       )}
@@ -1221,13 +1256,13 @@ function HeaderBtn({
 // ── Code toggle icon — official Rosetta "Code" glyph ────────────────────────
 
 function CodeToggleIcon({ muted = false }: { muted?: boolean }) {
+  // Uses the canonical Rosetta `</>` glyph from site-builder-foundation.
+  // The previous local version appended a decorative diamond below the
+  // brackets — removed at the user's request to match Rosetta's spec.
   return (
-    <svg width={22} height={21} viewBox="0 0 22 21" fill="none" style={{ display: 'block', opacity: muted ? 0.45 : 1 }}>
-      <path d="M13.1 0L8.1 16H6L11 0H13.1Z" fill="currentColor"/>
-      <path d="M5 3.168V5.572L2 8L5 10.428V12.832L0 8.5V7.5L5 3.168Z" fill="currentColor"/>
-      <path d="M14 5.572V3.168L19 7.5V8.5L14 12.832V10.428L17 8L14 5.572Z" fill="currentColor"/>
-      <path fillRule="evenodd" clipRule="evenodd" d="M14 17.25V16.75L17.75 13H18.25L22 16.75V17.25L18.25 21H17.75L14 17.25ZM18 18.422L19.422 17L18 15.578L16.578 17L18 18.422Z" fill="currentColor"/>
-    </svg>
+    <div style={{ width: 18, height: 15, opacity: muted ? 0.45 : 1 }}>
+      <CodeIcon />
+    </div>
   )
 }
 
@@ -1240,6 +1275,7 @@ function SchemaTabBar({
   activeTab: ActiveTab
   onTabChange: (tab: ActiveTab) => void
 }) {
+  const [hoveredTab, setHoveredTab] = useState<ActiveTab | null>(null)
   const tabs: { id: ActiveTab; label: string }[] = [
     { id: 'content', label: 'Content' },
     { id: 'design', label: 'Design' },
@@ -1251,27 +1287,42 @@ function SchemaTabBar({
       alignItems: 'center',
       gap: 4,
     }}>
-      {tabs.map(({ id, label }) => (
-        <button
-          key={id}
-          onClick={() => onTabChange(id)}
-          style={{
-            height: 36,
-            padding: '0 12px',
-            border: 'none',
-            borderRadius: 6,
-            background: activeTab === id ? 'var(--rosetta-bg-default)' : 'transparent',
-            fontSize: 14,
-            fontWeight: 500,
-            color: activeTab === id ? '#0E0E0E' : 'var(--rosetta-fg-muted)',
-            cursor: 'pointer',
-            outline: 'none',
-            transition: 'background 0.2s ease, color 0.2s ease',
-          }}
-        >
-          {label}
-        </button>
-      ))}
+      {tabs.map(({ id, label }) => {
+        const isActive = activeTab === id
+        const isHovered = hoveredTab === id
+        return (
+          <button
+            key={id}
+            onClick={() => onTabChange(id)}
+            onMouseEnter={() => setHoveredTab(id)}
+            onMouseLeave={() => setHoveredTab(null)}
+            style={{
+              height: 36,
+              padding: '0 12px',
+              border: 'none',
+              borderRadius: 6,
+              background: isActive
+                ? 'var(--rosetta-bg-muted)'
+                : isHovered
+                  ? 'var(--rosetta-bg-default)'
+                  : 'transparent',
+              fontSize: 'var(--text-body-font-size)',
+              lineHeight: 'var(--text-body-line-height)',
+              fontWeight: 500,
+              color: isActive
+                ? '#0E0E0E'
+                : isHovered
+                  ? '#0E0E0E'
+                  : 'var(--rosetta-fg-muted)',
+              cursor: 'pointer',
+              outline: 'none',
+              transition: 'background 0.2s ease, color 0.2s ease',
+            }}
+          >
+            {label}
+          </button>
+        )
+      })}
     </div>
   )
 }

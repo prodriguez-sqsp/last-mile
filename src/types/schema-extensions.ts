@@ -20,12 +20,31 @@ import type { SchemaField } from 'site-builder-foundation'
 export type TabbedSchemaField = SchemaField & {
   tab?: 'content' | 'design'
   cssProperty?: string           // legacy — kept for fallback
-  binding?: 'cssVar' | 'textContent' | 'attribute'
+  binding?: 'cssVar' | 'textContent' | 'attribute' | 'class'
   target?: string                // CSS property name or querySelector
   attribute?: string             // for binding: 'attribute' (e.g. 'src', 'data-section-theme', 'class')
   unit?: string                  // for numbers (e.g. 'px', 'vw', 'rem')
   role?: string                  // design rationale from intent brief
   options?: string[]             // for select-type fields (themes, typography levels, button tiers)
+
+  // ── ProUIforBots schema-first extensions (schema-contract.md) ──
+  /** Locality of control — groups fields by component in the editor.
+   *  E.g. 'input', 'button', 'heading'. Fields without a component are
+   *  rendered in the section-level group. */
+  component?: string
+  /** Semantic color role for type: 'color' fields. Drives the color
+   *  picker's swatch highlights and reinforces theme-token usage. */
+  colorRole?: 'heading' | 'body' | 'accent' | 'background' | 'muted' | 'border'
+  /** Optional/additive capability — rendered behind a [+] add-property
+   *  affordance. The field only appears once activated by the user. */
+  optional?: boolean
+  /** Progressive precision — signals that the control has a preset row
+   *  and expandable primitives (e.g. a size scale that unlocks raw px). */
+  expandable?: boolean
+  /** For binding: 'class' on select fields — maps each option value to
+   *  the CSS class to apply to the target element. An empty string
+   *  means "no class" for that option (remove all mapped classes). */
+  classMap?: Record<string, string>
 }
 
 /** A field definition within a list item template. Same shape as TabbedSchemaField. */

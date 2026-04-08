@@ -148,6 +148,57 @@ The section theme controls background, text, link, and button colors simultaneou
 
 ---
 
+## Animation Contracts
+
+### Animatable Properties
+Only animate `transform` and `opacity`. All other properties trigger layout recalculation and cause jank.
+
+**Exception for height reveals** (accordions, expanding content): use `grid-template-rows: 0fr → 1fr` instead of animating `height`. Requires a wrapper with `overflow: hidden`:
+```css
+.expandable-wrapper {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 300ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+.expandable-wrapper.open { grid-template-rows: 1fr; }
+.expandable-inner { overflow: hidden; }
+```
+
+### Duration Thresholds
+| Interaction | Duration |
+|---|---|
+| Button press, toggle, color change | 100–150ms |
+| Hover states, tooltips | 200–300ms |
+| Accordion, drawer, modal | 300–500ms |
+| Entrance / reveal animations | 300–500ms |
+
+Never exceed 500ms for UI feedback. Exit animations run at ~75% of enter duration.
+
+### Stagger Pattern
+Use CSS custom properties for stagger, not JS delays:
+```css
+[data-list-item] {
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+```
+
+Set `style="--i: 0"`, `style="--i: 1"` etc. on each item at generation time. Cap: total stagger must complete within 400ms.
+
+### Reduced Motion (Required)
+```css
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+```
+
+### will-change
+Never add `will-change` preemptively. Apply only on `:hover` or when an `.animating` class is present. Preemptive use causes memory issues and negates the optimization.
+
+---
+
 ## Script Placement
 
 - Place `<script>` tags at the END of the section, after all HTML.
@@ -192,7 +243,7 @@ NEVER include `<script type="importmap">` — it is already provided and duplica
 
 ## JSON Output Format
 
-Return ONLY a raw JSON array. No markdown, no explanation. Each object:
+Return ONLY a raw JSON array. No markdown, no explanation. Each object has a `schema` field alongside `htmlContent` — the schema is authoritative and drives the section editor (see the Schema Contract section for the full grammar):
 
 ```json
 {
@@ -201,11 +252,51 @@ Return ONLY a raw JSON array. No markdown, no explanation. Each object:
   "description": "1-2 sentence description of the creative approach",
   "position": 0,
   "htmlContent": "<section data-section-theme=\"dark-1\" style=\"...\">...</section>",
+  "schema": {
+    "headline": {
+      "type": "string",
+      "label": "Headline",
+      "tab": "content",
+      "defaultValue": "Selected Work",
+      "binding": "textContent",
+      "target": "[data-schema='headline']"
+    },
+    "items": {
+      "type": "list",
+      "label": "Items",
+      "tab": "content",
+      "defaultCount": 6,
+      "itemSchema": {
+        "image": {
+          "type": "string",
+          "label": "Image",
+          "tab": "content",
+          "binding": "attribute",
+          "target": "[data-schema='image']",
+          "attribute": "src"
+        },
+        "size": {
+          "type": "select",
+          "label": "Size",
+          "tab": "design",
+          "options": ["featured", "regular"],
+          "defaultValue": "regular",
+          "binding": "class",
+          "target": "[data-list-item]",
+          "classMap": { "featured": "folio-card--hero", "regular": "" }
+        }
+      }
+    }
+  },
   "category": "Category Label"
 }
 ```
 
 Return exactly 1 object per generation call (the position specified in the user message).
+
+**Do NOT include universal layout/transform properties in the schema** (padding, margin, opacity, rotate, scale, skew, offset, anchor, container background). Those are handled by fixed ProUI cells in the editor. The schema only describes content + variants.
+
+**Per-item class-bound variant fields are now supported** — `binding: 'class'` inside `itemSchema` is fully wired through the runtime (the list-item handler routes through `applyBinding`, which has a `class` branch that swaps CSS classes on the `[data-list-item]` wrapper) and is the canonical pattern for per-item structural variants like `featured` vs `regular`. See `schema-contract.md` for the full grammar. **Critical**: every classMap value must be matched by an actual CSS class definition in the section's `<style>` block, AND the parent layout must be capable of responding to the class swap (a `repeat(N, 1fr)` grid with no spare track room cannot reflow). The runtime verifies (a) at load time and console.warns about missing CSS — see the strict three-part check in `schema-contract.md`'s Verification section.
 
 ---
 

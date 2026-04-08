@@ -68,6 +68,8 @@ A fixed reveal zone (image appears in a designated area when a row is active) or
 - A small all-caps eyebrow as the section's only title treatment
 - Inconsistent column alignment between rows
 
+**Cards on index items require justification.** Border-radius, box-shadow, or background fills on individual index rows destroy the editorial reading system when the intent is a scannable list. Only reach for card treatment when the brief explicitly calls for a card-forward index (product grids, portfolio tiles, service cards) — and never nest cards inside cards.
+
 ---
 
 ## 2. Platform Materials
@@ -78,6 +80,15 @@ The site has a design system. Use it. Don't override it.
 The site defines section themes (Lightest, Light, Bright, Dark, Darkest — each with two variants). Use these themes, not custom hex values. When the brief calls for a dark section, use the site's dark-1 or dark-2 theme. When it calls for warmth, use the site's lightest or light themes.
 
 Diversity across outputs means using different section themes — not inventing new background colors. Never hardcode hex values for backgrounds or text when a theme provides them.
+
+**Avoid the AI color palette.** These patterns are statistical defaults, not design decisions — they signal AI authorship immediately:
+- Cyan-on-dark backgrounds
+- Purple-to-blue gradients
+- Neon accents on dark
+- Gradient text as an "impact" move
+- Default dark mode with glowing accents
+
+Gradients must derive from palette roles via OKLCH interpolation between two defined roles — never arbitrary hex or out-of-palette hues.
 
 Borders: always translucent. rgba(0, 0, 0, 0.08) on light backgrounds, rgba(255, 255, 255, 0.1) on dark. Never solid hex borders.
 
@@ -274,6 +285,10 @@ A luxury brand's Ambitious section is still slow and cinematic. A playful brand'
 
 Hover scale: 1.02–1.03 maximum. Never 1.1. Only animate transform and opacity — never layout properties.
 
+**Never use dramatic bounce or elastic easing.** The existing --ease-spring (cubic-bezier(0.34, 1.56, 0.64, 1)) is acceptable for micro-interactions — its overshoot is subtle and deliberate. Dramatic bounce curves (overshoot values above 1.7) and elastic curves feel amateurish and draw attention to the animation itself rather than the content. Real objects decelerate smoothly.
+
+**Stagger cap for Index sections.** When staggering list item animations, cap total stagger time. At 50ms per item: 10 items = 500ms total — too long. For lists over 8 items, reduce per-item delay so the total stagger completes within 400ms. Never let animation fatigue erode the reading experience.
+
 ---
 
 ## Anti-Examples
@@ -323,3 +338,13 @@ Hover scale: 1.02–1.03 maximum. Never 1.1. Only animate transform and opacity 
   <h2 style="font-family: var(--heading-font-family); font-size: clamp(2.5rem, 6vw, 5rem); color: var(--section-text); line-height: 0.92; letter-spacing: -0.02em;">
 ```
 **Why it works:** Uses the site's darkest-1 section theme. References the site's heading font family. Uses section text color from the theme. The section will feel native because it speaks the same visual language as the rest of the site.
+
+---
+
+## Self-Check Before Finalizing
+
+Apply both tests before considering output complete.
+
+**The Squint Test.** Blur your mental image of the section. Can you identify the most important element? The second most important? Clear groupings? If everything reads as equal weight, there is a hierarchy problem. Effective hierarchy uses at minimum two dimensions simultaneously — size + weight, size + space, or weight + color.
+
+**The AI Slop Test.** If someone saw this section and said "AI made this" — would they be right immediately? A well-executed section makes someone ask "how was this made?" not "which AI made this?" If it fails this test, review the DON'T rules in Layer 3 and identify which default you reached for.

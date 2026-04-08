@@ -14,6 +14,11 @@ export interface IdeaItem {
   description?: string
   position?: number
   htmlContent?: string
+  /** Authoritative schema emitted alongside `htmlContent` by the schema-first
+   *  pipeline. When present, the section editor consumes this directly and
+   *  skips the legacy `transformIdeaToComponent` call entirely. Legacy idea
+   *  outputs without this field fall back to the transform pipeline. */
+  schema?: import('../types/schema-extensions').TabbedComponentSchema
   category?: string
   _partial?: boolean
 }

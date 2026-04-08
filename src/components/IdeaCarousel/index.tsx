@@ -1,74 +1,156 @@
 import React, { useState, useEffect, useRef, type CSSProperties } from 'react'
 import type { IdeaItem } from '../../hooks/useIdeaGeneration'
+import { emitSectionThemeCSS } from 'site-builder-foundation'
+import { canonicalizeImageUrls } from '../../utils/canonicalizeImageUrls'
+
+// Default palette matches the clarkson_pink ThemePack for when no live
+// palette is passed (e.g. address-bar section thumbnails that don't have
+// access to the site theme state).
+const DEFAULT_PALETTE: string[] = ['#FFFFFF', '#e8b4b3', '#c48988', '#8b5e5d', '#000000']
 
 const CLARKSON = 'Clarkson, "Helvetica Neue", Helvetica, Arial, sans-serif'
 
-// ── Iframe shims: JS libraries + site theme CSS ─────────────────────────────
+// ── Iframe shims: JS libraries + live theme CSS ─────────────────────────────
 
 const IFRAME_JS_SHIMS = `<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"><\/script>`
 
-// Schema update listener — receives postMessage from parent to update CSS custom properties
+// ── Brand-specific iframe CSS ────────────────────────────────────────────────
+//
+// Two kinds of things go here:
+//
+//   1. Font assets that foundations doesn't ship — Clarkson is a Turley
+//      local font file, so the @font-face and font-family vars live here.
+//
+//   2. Legacy brand-color aliases (--brand-accent, --brand-salmon, etc.) for
+//      back-compat with LLM output generated under older system prompts that
+//      told it to use var(--brand-*). These are NOT hardcoded hex values —
+//      they map directly to the live --palette-* variables emitted by the
+//      foundations section-themes CSS. When the user swaps palettes via the
+//      Site Themes panel, every old-style section recolors automatically
+//      because its --brand-accent reference resolves to the new palette.
+//
+// Anything that would be a hardcoded hex value belongs in the foundations
+// emit, not here. The only literal strings in this block are font names
+// (Clarkson) and Helvetica fallbacks.
+
+const IFRAME_BRAND_CSS = `<style id="brand-css">
+@font-face {
+  font-family: 'Clarkson';
+  src: local('Clarkson');
+}
+
+:root {
+  /* Font family aliases — Clarkson with Helvetica fallback. Fonts are
+     brand assets, not theme tokens, so they're literal strings here. */
+  --font-family-heading: Clarkson, Helvetica, sans-serif;
+  --font-family-body:    Clarkson, Helvetica, sans-serif;
+  --font-family-header:  Clarkson, Helvetica, sans-serif;
+  --brand-font-display:  Clarkson, Helvetica, sans-serif;
+  --font-brand:          Clarkson, Helvetica, sans-serif;
+
+  /* Legacy brand color aliases — wired to the LIVE THEME tokens, not the
+     raw palette. This means old generated sections that reference
+     var(--background-color) or var(--brand-accent) etc. automatically
+     follow the active section theme. When the user swaps a section to
+     Light 1, var(--theme-bg) inside that scope becomes the light accent
+     palette color, and every brand alias below picks it up via cascade.
+
+     Each section in an iframe has its own data-section-theme attribute;
+     the [data-section-theme="..."] rules from emitSectionThemeCSS define
+     the --theme-* values inside that scope. The brand aliases here pull
+     from those scoped values automatically. */
+  --background-color: var(--theme-bg);
+  --c-bg:             var(--theme-bg);
+  --brand-bg-alt:     var(--theme-bg);
+
+  --brand-dark:       var(--theme-text);
+  --color-paragraph:  var(--theme-text);
+
+  --brand-accent:     var(--theme-accent);
+  --brand-salmon:     var(--theme-accent);
+  --brand-rose:       var(--theme-accent);
+  --brand-coral:      var(--theme-accent);
+
+  /* Misc legacy vars referenced by the starter hero (non-color) */
+  --color-primary-hsl: 207, 100%, 47%;
+  --s-font-sm:         12px;
+  --border-width:      1px;
+
+  /* Rosetta UI tokens — INSIDE iframes only.
+     These exist for editor chrome (panels, toolbars) in the parent
+     document, where they stay literal. But generated section HTML
+     sometimes references them anyway (e.g. background: var(--rosetta-bg-base)),
+     and inside an iframe there's no editor chrome, only content. So
+     inside iframes we tie them to the active theme so they cascade with
+     section theme changes. */
+  --rosetta-bg-base:        var(--theme-bg);
+  --rosetta-bg-default:     var(--theme-bg);
+  --rosetta-fg-default:     var(--theme-text);
+  --rosetta-fg-muted:       var(--theme-muted);
+  --rosetta-border-default: var(--theme-border);
+}
+
+html, body {
+  font-family: var(--font-family-body);
+  color: var(--theme-text, var(--palette-black));
+  margin: 0;
+}
+</style>`
+
+// Schema update listener — receives postMessage from parent to update CSS
+// custom properties, swap the theme CSS block wholesale, or change the
+// section theme attribute on a specific section.
 const IFRAME_SCHEMA_SHIM = `<script>
 window.addEventListener('message', function(e) {
-  if (e.data && e.data.type === 'schema-update') {
-    var props = e.data.properties;
+  if (!e.data || !e.data.type) return;
+  if (e.data.type === 'schema-update') {
+    var props = e.data.properties || {};
     for (var key in props) {
-      if (props.hasOwnProperty(key)) {
+      if (Object.prototype.hasOwnProperty.call(props, key)) {
         document.documentElement.style.setProperty(key, props[key]);
       }
+    }
+  } else if (e.data.type === 'theme-css-update') {
+    var el = document.getElementById('section-themes-css');
+    if (el && typeof e.data.css === 'string') {
+      el.textContent = e.data.css;
+    }
+  } else if (e.data.type === 'section-theme-change') {
+    var sectionId = e.data.sectionId;
+    var themeId = e.data.themeId;
+    if (!sectionId || !themeId) return;
+    // Match by [data-sid] first, then by id, then fall back to the first <section>
+    var target = document.querySelector('[data-sid="' + sectionId + '"]')
+      || document.getElementById(sectionId)
+      || document.querySelector('section');
+    if (target) {
+      target.setAttribute('data-section-theme', themeId);
     }
   }
 });
 <\/script>`
 
-const IFRAME_SITE_CSS = `<style>
-@font-face {
-  font-family: 'Clarkson';
-  src: local('Clarkson');
-}
-:root {
-  /* Site context variables */
-  --rosetta-fg-default: #0E0E0E;
-  --rosetta-fg-muted: #666666;
-  --rosetta-bg-base: #FFFFFF;
-  --rosetta-bg-default: #F5F5F5;
-  --rosetta-border-default: #E7E7E7;
-  --font-family-heading: Clarkson, Helvetica, sans-serif;
-  --font-family-body: Clarkson, Helvetica, sans-serif;
-  --font-family-header: Clarkson, Helvetica, sans-serif;
-  --accent-hsl: 350, 60%, 65%;
-  --lightaccent-hsl: 10, 50%, 75%;
-  --color-primary-hsl: 207, 100%, 47%;
-  --color-paragraph: #0E0E0E;
-  --c-bg: #FFFFFF;
-  --s-font-sm: 12px;
-  --border-width: 1px;
-  /* System prompt expected variables */
-  --brand-font-display: Clarkson, Helvetica, sans-serif;
-  --font-brand: Clarkson, Helvetica, sans-serif;
-  --brand-dark: #0E0E0E;
-  --brand-bg-alt: #F5F5F5;
-  --brand-accent: #c48988;
-  --brand-salmon: #c48988;
-  --brand-rose: #d4a099;
-  --brand-coral: #ff6b6b;
-  --background-color: #FFFFFF;
-}
-html, body {
-  font-family: Clarkson, Helvetica, sans-serif;
-  color: #0E0E0E;
-  margin: 0;
-}
-</style>`
-
-export function wrapSrcdoc(html: string): string {
-  const origin = typeof window !== 'undefined' ? window.location.origin : ''
-  // Fix image paths: /images/public/path → absolute dev server URL
-  let patched = html
-    .replace(/\/images\/public\/assets\//g, origin + '/assets/')
-    .replace(/\/images\/public\//g, origin + '/')
-  const shims = IFRAME_JS_SHIMS + IFRAME_SCHEMA_SHIM + IFRAME_SITE_CSS
+/**
+ * Wrap raw generated HTML in the full iframe environment — importmap, GSAP,
+ * message-bus shim, and section-theme CSS for the given palette.
+ *
+ * The theme CSS is emitted into a `<style id="section-themes-css">` element
+ * (matching the foundations `useSiteThemes` injection id) so the parent
+ * can replace its contents via postMessage (`theme-css-update`) without
+ * rebuilding the srcdoc.
+ */
+export function wrapSrcdoc(html: string, palette: string[] = DEFAULT_PALETTE): string {
+  // Canonicalize image URLs — idempotent, so HTML that was already
+  // canonicalized at ingest (stored section HTML) is passed through
+  // unchanged, while raw idea HTML from the streaming pipeline (idea
+  // preview cards, address-bar thumbnails) still gets patched here.
+  const patched = canonicalizeImageUrls(html)
+  // Brand CSS first so its vars/font are defined before section-themes CSS
+  // (which may resolve --theme-* refs against --palette-* values), and so
+  // that any element that just inherits font-family gets Clarkson by default.
+  const themeStyle = `<style id="section-themes-css">${emitSectionThemeCSS(palette)}</style>`
+  const shims = IFRAME_JS_SHIMS + IFRAME_SCHEMA_SHIM + IFRAME_BRAND_CSS + themeStyle
   if (patched.includes('<head>')) {
     return patched.replace('<head>', '<head>' + shims)
   }
@@ -95,7 +177,7 @@ function SkeletonCard({ index = 0 }: { index?: number }) {
 
 // ── Idea Card ────────────────────────────────────────────────────────────────
 
-function IdeaCard({ idea, onSelect, index = 0, exiting = false }: { idea: IdeaItem; onSelect: (rect: DOMRect) => void; index?: number; exiting?: boolean }) {
+function IdeaCard({ idea, onSelect, index = 0, exiting = false, palette }: { idea: IdeaItem; onSelect: (rect: DOMRect) => void; index?: number; exiting?: boolean; palette?: string[] }) {
   const [previewReady, setPreviewReady] = useState(false)
   const [entered, setEntered] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
@@ -155,7 +237,7 @@ function IdeaCard({ idea, onSelect, index = 0, exiting = false }: { idea: IdeaIt
     >
       {previewReady && idea.htmlContent ? (
         <iframe
-          srcDoc={wrapSrcdoc(idea.htmlContent)}
+          srcDoc={wrapSrcdoc(idea.htmlContent, palette)}
           sandbox="allow-scripts"
           style={{
             border: 'none',
@@ -186,9 +268,10 @@ interface IdeaCarouselProps {
   isExiting?: boolean
   onDismiss: () => void
   onSelectIdea?: (idea: IdeaItem, cardRect: DOMRect) => void
+  palette?: string[]
 }
 
-export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: exitingProp = false, onSelectIdea, onDismiss }: IdeaCarouselProps) {
+export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: exitingProp = false, onSelectIdea, onDismiss, palette }: IdeaCarouselProps) {
   const hasFiredDismiss = useRef(false)
 
   // When isExiting becomes true: cards fade out, then call onDismiss
@@ -251,7 +334,7 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
         }}>
           {[0, 1, 2].map((pos, i) => {
             const idea = ideas.find(item => item.position === pos)
-            if (idea) return <IdeaCard key={`idea-${pos}`} idea={idea} onSelect={(rect) => onSelectIdea?.(idea, rect)} index={i} exiting={exiting} />
+            if (idea) return <IdeaCard key={`idea-${pos}`} idea={idea} onSelect={(rect) => onSelectIdea?.(idea, rect)} index={i} exiting={exiting} palette={palette} />
             if (isGenerating) return <SkeletonCard key={`skel-${i}`} index={i} />
             return null
           })}
