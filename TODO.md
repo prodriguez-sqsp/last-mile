@@ -1,50 +1,28 @@
 # Outstanding Items
 
 ## Foundation Spinoff
-Spin off `vendor/site-builder-foundation-pkg/` into its own repo with TypeScript source. Currently 12 patches live in the minified dist file — they're lost if the package is rebuilt. A dedicated repo means fixes survive builds.
+Spin off `vendor/site-builder-foundation-pkg/` into its own repo with TypeScript source. All 12 historical dist patches have been resolved as of 2026-04-08 — full per-patch resolution in Claude memory `project_vendor_patches.md` (ports 1-3, 5, 7-8, 12 landed in foundation source; 4, 6 obsoleted by better architecture; 9, 10, 11 were already in source; turley patch obsoleted — turley is no longer a separate vendor package, the pipeline lives in `src/pipeline/`). The remaining work is the spinoff itself:
 
-Patches to port (full details in Claude memory `project_vendor_patches.md`):
-- [ ] `useTemporaryActiveState` — hover animation reset (`else { setState(false) }`)
-- [ ] `AutoScale` — zero-division guard in ResizeObserver callback
-- [ ] `Dialog` positioning — open left of cards, not right
-- [ ] `Styles panel coordinator` — click-outside dismiss, exit animation, isHidden threading
-- [ ] `usePanelDrag` — dynamic panelWidth, wider snap zones, dep array fix
-- [ ] `Disclosure chevron` — filled angular SVG
-- [ ] Default button config — filled square, uppercase, fontWeight 400
-- [ ] Default color config — buttons/buttonsNoFill + preview variants
-- [ ] Form option shape — square, not circle
-- [ ] Form field label — "Input field"
-- [ ] Move App.tsx CSS overrides (dialog max-height, hover colors, Themes card grid, exit animation) into foundation CSS modules
-- [ ] Port turley "no italic headlines" rule to source
+- [x] All 12 historical dist patches resolved — no manual dist surgery remains. Foundation now has a clean source → build → vendor pipeline.
+- [ ] Extract `vendor/site-builder-foundation-pkg/` into its own repository with TypeScript source exposed
+- [ ] Switch to direct source edits as the primary workflow, deprecating the nuclear-rebuild-and-re-vendor loop
 
-## Iframe Design System Infrastructure (blocks v2 schema vision)
+## Iframe Design System Infrastructure
 
-The v2 schema-to-DOM binding spec (ProUIforBots) requires section themes, typography classes, and button tier classes to exist as real CSS in the iframe. Currently `wrapSrcdoc()` only injects brand CSS variables — the class-based design system doesn't exist in the rendering context.
+Substantially shipped as of 2026-04-08. The v2 schema-to-DOM binding spec (ProUIforBots) required section themes, typography classes, and button tier classes to exist as real CSS in the iframe. Most of the bridge is now in place — platform-aware controls (theme dropdown, button tier variants) are live.
 
-Until this is built, the editor can't surface platform-aware controls (theme dropdown, heading level selector, button tier picker). The v1 schema approach (inline styles + CSS vars) is the correct interim.
+- [x] **Section theme CSS** — shipped via `emitSectionThemeCSS` in foundation, injected into iframes by `wrapSrcdoc()` alongside brand variables
+- [x] **Button tier CSS** — shipped via `emitButtonPackCSS` in foundation. Doubled-class specificity trick (`.button-primary.button-primary`) beats the `[data-section-theme] a` base rule. Colors pull from `--theme-button-bg` / `--theme-button-text` (the only role pair guaranteed to contrast in every theme), injected via `wrapSrcdoc()`. Hot-swap supported via live broadcast effect mirroring the theme broadcast.
+- [x] **Update `wrapSrcdoc()`** — now takes a `buttonPack` parameter and injects section theme CSS + button pack CSS alongside brand variables
+- [x] **Update `inferBindings()`** — class-bound itemSchema runtime is in place (`App.tsx` list-item handler routes class bindings through `applyBinding` with the item element as scope; `[data-list-item]` wrapper-sentinel targets land on the wrapper, not a child)
+- [x] **v2 transform prompt** — obsoleted. Schema-first generation eliminated the two-step transform pipeline entirely: sections emit HTML + schema together in one LLM call. See `prompts/schema-contract.md`.
+- [ ] **Typography class CSS inside iframes** — still open. Editor chrome consumes Rosetta typography tokens (`--text-body-font-size` etc.) but `IFRAME_BRAND_CSS` deliberately does NOT forward `--text-*` tokens to section iframes. If the prompts evolve to instruct the LLM to emit `class="heading-1"` style markup, a matching typography class injection in `wrapSrcdoc()` will be needed.
 
-- [ ] **Section theme CSS** — inject CSS that maps `data-section-theme="dark-1"` (and all 10 themes) to background, text, link, and button colors derived from the site's 5-color palette
-- [ ] **Typography class CSS** — inject classes `heading-1` through `heading-4`, `paragraph-1` through `paragraph-3`, `meta` with the site's font families, weights, and sizes from `turley.context.json`
-- [ ] **Button tier CSS** — inject classes `button-primary`, `button-secondary`, `button-tertiary` with shape, fill, stroke, radius from the site's button definitions
-- [ ] **Update `wrapSrcdoc()`** to inject all of the above alongside existing brand variables
-- [ ] **Update `inferBindings()`** to detect `data-section-theme`, heading classes, and button classes in the HTML and promote them to `select` fields with the correct options
-- [ ] **Re-enable v2 transform prompt** once the CSS infrastructure exists — Haiku can generate `data-section-theme` and class-based HTML when the iframe can actually render it
+Note: `ensureCssVarBindings()` (post-transform fixup) remains as a safety net for malformed LLM output that misses `var(--schema-*)` references. With schema-first generation, most sections no longer need the fixup — it's a fallback, not the primary path.
 
-This is the bridge between the current v1 pipeline and the ProUIforBots vision. Without it, platform-aware controls are aspirational.
+## Schema Transform Prompt Upgrade — SUPERSEDED 2026-04-08
 
-Note: `ensureCssVarBindings()` (post-transform fixup) currently patches hardcoded values → `var(--schema-*)` at insertion time, making all CSS schema fields flash-free. When the theme system is built, theme-controlled colors won't need `--schema-*` variables — they'll be driven by `data-section-theme` and theme CSS. The `--schema-*` vars will remain for genuine overrides (progressive precision escapes on top of the theme). The fixup and the theme system are complementary layers, not competing.
-
-## Schema Transform Prompt Upgrade (Sonnet-capable)
-
-Now that the schema transform uses Sonnet (lazy, on-demand), the prompt can be upgraded to request things Haiku couldn't deliver reliably:
-
-- [ ] **Reliable `var(--schema-*)` replacement** — if Sonnet consistently does this, `ensureCssVarBindings()` fixup becomes a safety net that rarely fires
-- [ ] **Reliable `data-schema` attributes** — enables flash-free text and image editing via textContent/attribute bindings
-- [ ] **`role` field** — design rationale on each schema entry (ProUIforBots spec: "here's WHY this value was chosen")
-- [ ] **Better field coverage** — more complete extraction of editable values, especially in complex sections
-- [ ] **Evaluate removing compensating infrastructure** — if Sonnet quality is consistently high, simplify inferBindings/ensureCssVarBindings/label fallbacks
-
-Test quality first with the current v1 prompt on Sonnet before upgrading the prompt. The model swap alone may resolve most issues.
+This section described upgrading the two-step schema transform (HTML generation → schema reverse-engineering by a second model pass). That entire pipeline has been replaced by schema-first generation: sections now emit HTML and schema together in one LLM call, with the canonical grammar in `prompts/schema-contract.md`. The "compensating infrastructure" bullet is partially resolved — `inferBindings`, `ensureCssVarBindings`, and label fallbacks are now legacy fallback paths for malformed output, not the primary path. No further action required on this section.
 
 ## Type-Aware Minimum Heights
 

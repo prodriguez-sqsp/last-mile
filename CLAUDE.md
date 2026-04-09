@@ -8,8 +8,12 @@ A prototype of Squarespace's next-generation Code Block — a multi-file, React-
 
 - `README.md` — Architecture overview and component map
 - `DESIGN_SPEC.md` — Visual spec captured from Figma (screenshots + layout details)
-- `src/types/schema.ts` — Core data model (schema system, file types, theme tokens)
-- `src/hooks/` — Business logic (file management, schema parsing, theme tokens)
+- `prompts/schema-contract.md` — Authoring schema grammar + ProUIforBots compliance rules (loaded into the LLM system prompt)
+- `prompts/design.md` + `prompts/technical-contract.md` — LLM-facing craft + mechanical contracts for section generation
+- `src/types/schema-extensions.ts` — `TabbedSchemaField` + `ContainerStyles` data model (the current `AnySchemaField` union and binding metadata live here)
+- `src/pipeline/` — LLM generation pipeline (intent preflight → schema-first idea emission → streaming JSON parser)
+- `src/utils/ideaToComponent.ts` + `sanitizeSectionBackground.ts` + `sectionThemeAssignment.ts` + `canonicalizeImageUrls.ts` — post-ingest transforms and safety rails
+- `src/App.tsx` schema-apply effect — where schema field values are routed to the iframe DOM via `applyBinding()`
 
 ## Tech stack
 
@@ -29,13 +33,19 @@ When Rosetta components aren't available, approximate them with clean, minimal i
 
 ## Schema contract pattern
 
-Components export `export const schema = { ... }` which defines:
-- Typed props (string, number, color, boolean)
-- Labels for CMS controls
-- Default values (can reference CSS custom properties for theme-aware defaults)
-- Constraints (min, max, step for numbers)
+Sections ship with an authoring schema as a sibling of `htmlContent` in the LLM's response. The schema drives both the Content and Design tabs of the section editor — it's the source of truth for what the user can edit, and it's generated in the same LLM call as the HTML (not reverse-engineered later).
 
-The SchemaPanel reads this schema and generates matching design controls.
+Each field has:
+- A type: `string`, `number`, `boolean`, `select`, `color`, or `list` (with `itemSchema` for repeating items)
+- A `binding` — `textContent`, `attribute`, `cssVar`, or `class` — telling the runtime how to apply edits to the iframe DOM
+- A `target` selector (usually `[data-schema='fieldName']`, or `[data-list-item]` for wrapper-scoped per-item class variants)
+- A `tab` (`content` or `design`) that routes the control to the right panel
+
+The canonical grammar and ProUIforBots compliance rules (max 6–8 fields per schema, locality of control via `component` tag, scan-first labels, semantic color roles, no universal layout properties) live in `prompts/schema-contract.md`, which is loaded into the LLM system prompt.
+
+Runtime: `inferBindings()` in `src/utils/ideaToComponent.ts` enriches emitted schemas with default bindings (and fills gaps in legacy output); the schema-apply effect in `src/App.tsx` routes every field through `applyBinding()` to mutate the iframe DOM flash-free. A one-shot `[schema-verify]` diagnostic at schema-load warns if any `classMap` references CSS classes the section's `<style>` blocks don't actually define — catching "dead controls" where the LLM emits a variant field without the supporting CSS.
+
+Legacy fallback: `useSchemaParser` (parsing `export const schema = {...}` from component code) is kept for older or malformed output, but the schema-first path is primary.
 
 ## Code style
 
