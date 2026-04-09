@@ -47,6 +47,7 @@ import { FaRegImages } from 'react-icons/fa'
 import { FiGrid } from 'react-icons/fi'
 import { CgShoppingCart } from 'react-icons/cg'
 import { Agentation } from 'agentation'
+import { Analytics } from '@vercel/analytics/react'
 
 // ── Black confetti — fires on unwired actions as a prototype affordance ───────
 
@@ -2320,6 +2321,7 @@ function SiteCanvas({
       {/* ── 12-Column Grid Overlay ── */}
       {showGrid === 'columns' && <GridOverlay />}
     </div>
+    <Analytics />
     </>
   )
 }
