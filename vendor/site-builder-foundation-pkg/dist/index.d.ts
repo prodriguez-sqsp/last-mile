@@ -46,6 +46,7 @@ export { default as SiteThemes, useSiteThemesContext, SiteThemesContext } from '
 export { default as useSiteThemes } from './hooks/useSiteThemes';
 export { default as makeColorVariables } from './utils/makeColorVariables';
 export { default as emitSectionThemeCSS, emitSectionThemeStyleTag } from './utils/emitSectionThemeCSS';
+export { default as emitButtonPackCSS, emitButtonPackStyleTag } from './utils/emitButtonPackCSS';
 export { default as loadGoogleFont, loadFontsForTheme } from './utils/loadGoogleFont';
 export { default as useDelayedActiveState } from './hooks/useDelayedActiveState';
 export { default as useTemporaryActiveState } from './hooks/useTemporaryActiveState';

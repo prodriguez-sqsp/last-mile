@@ -101,9 +101,9 @@ Use the site's design system as the primary styling mechanism. Use `--schema-*` 
 
 ### Rules
 
-1. **Section theme** is set via `data-section-theme` attribute, not background color. Add `data-schema="sectionTheme"` on the `<section>` so the editor can swap themes.
+1. **Section theme** is set via `data-section-theme` attribute, not background color. Add `data-schema="sectionTheme"` on the `<section>` so the editor can swap themes. You MUST NOT set `background`, `background-color`, or `background-image` directly on the root `<section>` element — not inline, not via a class rule targeting the `<section>`, not in a `<style>` block. Section background is owned by the foundation via `[data-section-theme] { background: var(--theme-bg) }`, and an inline or class-scoped override wins CSS specificity and pins the section to one color across all themes, breaking theme swaps. If you need a custom background texture (gradient, image, pattern), apply it to a **direct child wrapper** element inside the section — never the section itself — and compose the texture over or alongside `var(--theme-bg)` so theme swaps still track underneath.
 2. **Typography** uses site classes (`heading-1` through `heading-4`, `paragraph-1` through `paragraph-3`, `meta`) as the foundation. Add `data-schema="<fieldName>"` on the element.
-3. **Buttons** use site tier classes (`button-primary`, `button-secondary`, `button-tertiary`). Add `data-schema="<fieldName>"` on the element.
+3. **Buttons** MUST use site tier classes (`button-primary`, `button-secondary`, `button-tertiary`). You may NOT set inline `background`, `color`, `border`, `border-radius`, or `padding` on `<button>` elements or on anchors carrying a `button-*` class. The site's ButtonPack owns button structure and the section theme owns button color — inlining either layer will either break site identity or produce invisible buttons in themes where role tokens collapse to the same palette index. Add `data-schema="<fieldName>"` on the element.
 4. **`--schema-*` CSS vars** are only for values the user might tune BEYOND the site's defaults (e.g. a scale override, custom spacing). Declare defaults in a `:root` block.
 5. **Editable text** nodes get `data-schema="<fieldName>"` attributes.
 6. **Swappable images** get `data-schema="<fieldName>"` on the `<img>` tag.
@@ -123,6 +123,35 @@ Use the site's design system as the primary styling mechanism. Use `--schema-*` 
   <h2 style="color: var(--schema-headingColor);" data-schema="headline">Selected Work</h2>
 </section>
 ```
+
+### Wrong — inline background on `<section>` locks it to one color across every theme:
+```html
+<!-- The data-section-theme attribute updates --theme-bg correctly, but the
+     inline style has specificity 1,0,0,0 and beats the foundation's
+     [data-section-theme] { background: var(--theme-bg) } rule (0,0,1,0).
+     Result: the section stays warm off-white no matter what theme the user
+     picks — foreground text recolors, background is frozen, contrast breaks. -->
+<section class="folio-masonry"
+         data-section-theme="darkest-1"
+         data-schema="sectionTheme"
+         style="background: hsl(350, 40%, 97%); min-height: 540px;">
+  <h1 class="folio-masonry__headline">Curated Portfolio</h1>
+</section>
+```
+The fix is to delete the `background` from the section's inline style entirely. If the section needs a custom texture, put it on a wrapper `<div>` inside the section.
+
+### Wrong — inline button color collides with section theme roles:
+```html
+<!-- In themes like bright-1, --theme-accent and --theme-text resolve to the
+     SAME palette index. This button is invisible: rose text on rose background. -->
+<section data-section-theme="bright-1">
+  <a class="button-primary"
+     style="background: var(--theme-accent); color: var(--theme-text);">
+    Calculate
+  </a>
+</section>
+```
+Never override button colors or structure inline. The `button-*` classes already pull from `--theme-button-bg` / `--theme-button-text`, which are the only role tokens guaranteed to contrast in every section theme.
 
 ### Right — site design system first, schema vars only for genuine overrides:
 ```html

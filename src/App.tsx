@@ -22,15 +22,17 @@ import {
   SiteThemes,
   useSiteThemes,
   emitSectionThemeCSS,
+  emitButtonPackCSS,
   EditIcon,
 } from 'site-builder-foundation'
-import type { SectionThemeId } from 'site-builder-foundation'
+import type { SectionThemeId, ButtonPack } from 'site-builder-foundation'
 import { useFileManager } from './hooks/useFileManager'
 import IDEPanel from './components/IDEPanel'
 import IdeaCarousel from './components/IdeaCarousel'
 import { wrapSrcdoc } from './components/IdeaCarousel'
 import { parseSectionTheme, assignDefaultTheme, ensureSectionThemeAttr, setSectionThemeAttr } from './utils/sectionThemeAssignment'
 import { canonicalizeImageUrls } from './utils/canonicalizeImageUrls'
+import { sanitizeSectionBackground } from './utils/sanitizeSectionBackground'
 import PromptPill from './components/PromptPill'
 import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
 import { useIdeaGeneration } from './hooks/useIdeaGeneration'
@@ -351,10 +353,11 @@ export default function App() {
   const [isSiteStylesOpen, setIsSiteStylesOpen] = useState(false)
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('anthropic-api-key') || '')
   const themeState = useSiteThemes()
-  // Live palette — vendor owns the source of truth.
+  // Live palette + button pack — vendor owns the source of truth.
   // useSiteThemes now exposes sectionThemes, sectionAssignments, and
   // setSectionTheme directly, so no wrapper hook is needed.
   const themePalette = themeState.userTheme.color.palette
+  const themeButtons = themeState.userTheme.buttons
 
   // Resolved per-section background colors from the live theme assignment.
   // Drives the InsertedSection wrapper background so vertical padding added
@@ -533,10 +536,16 @@ export default function App() {
     // the live iframe DOM has, eliminating a whole class of "stale
     // schemaValues clobber live DOM" bugs.
     const canonical = canonicalizeImageUrls(rawHtml)
-    const parsed = parseSectionTheme(canonical)
+    // Strip any inline background:* declarations the LLM may have put on the
+    // root <section>. Contract at prompts/technical-contract.md forbids it,
+    // but LLM output drifts — this bouncer catches drift with a visible
+    // console warning so we can tighten the prompt when patterns emerge.
+    // See project_iframe_pipeline_decisions.md for scope + reasoning.
+    const sanitized = sanitizeSectionBackground(canonical, sid)
+    const parsed = parseSectionTheme(sanitized)
     setInsertedSections(prev => {
       const themeId: SectionThemeId = parsed ?? assignDefaultTheme(prev.length)
-      const html = ensureSectionThemeAttr(canonical, themeId)
+      const html = ensureSectionThemeAttr(sanitized, themeId)
       // Sync the vendor's assignments map — fire after the state update
       // batches so we don't tear the render
       queueMicrotask(() => setSectionTheme(sid, themeId))
@@ -597,16 +606,21 @@ export default function App() {
     // postMessage fallback (iframe shim also handles it)
     iframe?.contentWindow?.postMessage({ type: 'section-theme-change', sectionId, themeId }, '*')
 
-    // Persist the new theme into the stored HTML so srcdoc rebuilds don't
-    // revert the swap. We use setSectionThemeAttr (which always overwrites)
-    // so the attribute tracks the latest selection even if the LLM baked in
-    // a different one. This DOES cause the `html` prop to change, which
-    // triggers srcdoc recomputation — but that's the correct behavior for
-    // persistence. The visual update above lands first; the rebuild syncs
-    // state without visible flash because wrapSrcdoc is deterministic.
-    setInsertedSections(prev => prev.map(s =>
-      s.id === sectionId ? { ...s, html: setSectionThemeAttr(s.html, themeId) } : s
-    ))
+    // NOTE: we deliberately do NOT write the new theme into `s.html` here.
+    // Doing so changes the InsertedSection's `html` prop, which recomputes
+    // the srcDoc useMemo, which sets iframe.srcdoc, which destroys and
+    // reloads the iframe — the visible "flash" on every theme swap.
+    //
+    // The live DOM mutation above already handled the visual change. For
+    // the rare cases where the iframe rebuilds for some OTHER reason (fixup
+    // pass, schema-apply legacy fallback), `InsertedSection` has a dedicated
+    // theme-reconciler effect that reads the current theme from the
+    // `sectionThemeId` prop (wired to foundation state) and stamps the
+    // attribute on every iframe reload via loadCounter.
+    //
+    // Three sources of truth collapsed into one (foundation state) plus two
+    // reconciled projections (live DOM + rebuild-time stamping). `s.html`'s
+    // theme attribute is now stale and irrelevant between rebuilds.
   }, [setSectionTheme])
 
   // ── Live palette broadcast ──
@@ -626,6 +640,26 @@ export default function App() {
       iframe?.contentWindow?.postMessage({ type: 'theme-css-update', css }, '*')
     })
   }, [themePalette])
+
+  // ── Live button pack broadcast ──
+  // On any ButtonPack change (user swaps a button style in Site Styles),
+  // push a fresh <style id="button-pack-css"> block into every mounted
+  // section iframe. Mirrors the palette broadcast above — direct DOM
+  // replacement first, postMessage fallback second.
+  useEffect(() => {
+    const css = emitButtonPackCSS(themeButtons)
+    sectionRefs.current.forEach(el => {
+      const iframe = el?.querySelector('iframe') as HTMLIFrameElement | null
+      const doc = iframe?.contentDocument
+      if (doc) {
+        const style = doc.getElementById('button-pack-css')
+        if (style) {
+          style.textContent = css
+        }
+      }
+      iframe?.contentWindow?.postMessage({ type: 'button-pack-css-update', css }, '*')
+    })
+  }, [themeButtons])
 
   const handlePromptSubmit = useCallback((prompt: string, dividerIndex: number) => {
     setActivePrompt(prompt)
@@ -897,7 +931,9 @@ export default function App() {
           setInsertedSections={setInsertedSections}
           onInsertSection={handleInsertSection}
           palette={themePalette}
+          buttonPack={themeButtons}
           sectionThemeBgs={sectionThemeBgs}
+          sectionThemeIds={themeState.sectionAssignments}
           activeSectionId={activeSectionId}
           activeSectionSchema={activeSectionSchema}
           activeSectionSchemaValues={activeSectionSchemaValues}
@@ -1316,7 +1352,9 @@ function SiteCanvas({
   setInsertedSections: _setInsertedSections,
   onInsertSection,
   palette,
+  buttonPack,
   sectionThemeBgs,
+  sectionThemeIds,
   activeSectionId,
   activeSectionSchema,
   activeSectionSchemaValues,
@@ -1363,7 +1401,9 @@ function SiteCanvas({
   setInsertedSections: React.Dispatch<React.SetStateAction<Array<{ id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string; providedSchema?: TabbedComponentSchema }>>>
   onInsertSection: (sid: string, rawHtml: string, title: string, dividerIndex: number, schema?: TabbedComponentSchema) => void
   palette: string[]
+  buttonPack: ButtonPack
   sectionThemeBgs: Record<string, string>
+  sectionThemeIds: Record<string, SectionThemeId>
   activeSectionId?: string | null
   activeSectionSchema?: import('./types/schema-extensions').TabbedComponentSchema | null
   activeSectionSchemaValues?: Record<string, unknown>
@@ -1765,7 +1805,7 @@ function SiteCanvas({
             keepDividerOpen === 0
               ? <KeepOpenPlaceholder />
               : activeDividerIndex === 0 && (isGenerating || ideas.length > 0 || ideaError)
-              ? buildGenerationContent(0, <IdeaCarousel palette={palette} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 0} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
+              ? buildGenerationContent(0, <IdeaCarousel palette={palette} buttonPack={buttonPack} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 0} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
                   console.log('[scroll] onSelectIdea FIRED for divider 0, idea:', idea.title, 'hasHtml:', !!idea.htmlContent, 'htmlLen:', idea.htmlContent?.length, '_partial:', idea._partial, 'position:', idea.position)
                   if (!idea.htmlContent) return
                   const sid = `idea-${Date.now()}`
@@ -1851,7 +1891,9 @@ function SiteCanvas({
           onSelect={onSectionSelect}
           isPanelOpen={isPanelOpen}
           palette={palette}
+          buttonPack={buttonPack}
           themeBg={sectionThemeBgs[s.id]}
+          sectionThemeId={sectionThemeIds[s.id]}
         />
       ))}
       {insertedSections.some(s => s.dividerIndex === 0) && (
@@ -1863,7 +1905,7 @@ function SiteCanvas({
             generationHeight={390}
             generationContent={
               activeDividerIndex === 0 && (isGenerating || ideas.length > 0 || ideaError)
-                ? buildGenerationContent(0, <IdeaCarousel palette={palette} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 0} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
+                ? buildGenerationContent(0, <IdeaCarousel palette={palette} buttonPack={buttonPack} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 0} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
                     if (!idea.htmlContent) return
                     const sid = `idea-${Date.now()}`
                     const title = truncateTitle(idea.title || 'Section')
@@ -2154,7 +2196,7 @@ function SiteCanvas({
             keepDividerOpen === 1
               ? <KeepOpenPlaceholder />
               : activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError)
-              ? buildGenerationContent(1, <IdeaCarousel palette={palette} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
+              ? buildGenerationContent(1, <IdeaCarousel palette={palette} buttonPack={buttonPack} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
                   if (!idea.htmlContent) return
                   const sid = `idea-${Date.now()}`
                   const title = truncateTitle(idea.title || 'Section')
@@ -2230,7 +2272,9 @@ function SiteCanvas({
           onSelect={onSectionSelect}
           isPanelOpen={isPanelOpen}
           palette={palette}
+          buttonPack={buttonPack}
           themeBg={sectionThemeBgs[s.id]}
+          sectionThemeId={sectionThemeIds[s.id]}
         />
       ))}
       {insertedSections.some(s => s.dividerIndex === 1) && (
@@ -2242,7 +2286,7 @@ function SiteCanvas({
             generationHeight={390}
             generationContent={
               activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError)
-                ? buildGenerationContent(1, <IdeaCarousel palette={palette} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
+                ? buildGenerationContent(1, <IdeaCarousel palette={palette} buttonPack={buttonPack} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
                     if (!idea.htmlContent) return
                     const sid = `idea-${Date.now()}`
                     const title = truncateTitle(idea.title || 'Section')
@@ -2578,7 +2622,7 @@ function EditSectionFab({ onClick }: { onClick: (e: React.MouseEvent) => void })
   )
 }
 
-function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelOpen = false, schema, schemaValues, containerStyles, wrapperRef, onVisibilityChange, onSelect, palette, themeBg }: {
+function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelOpen = false, schema, schemaValues, containerStyles, wrapperRef, onVisibilityChange, onSelect, palette, buttonPack, themeBg, sectionThemeId }: {
   sectionId: string
   html: string
   activeSectionId?: string | null
@@ -2590,10 +2634,16 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
   onVisibilityChange?: (sectionId: string, isVisible: boolean) => void
   onSelect?: (sectionId: string) => void
   palette?: string[]
+  buttonPack?: ButtonPack
   /** Resolved background color for the section's current color theme. Drives
    *  the wrapper div's background so vertical padding added via container
    *  styles fills with the theme's bg role, not a stale HTML-parsed value. */
   themeBg?: string
+  /** Current section theme id from foundation state. A dedicated reconciler
+   *  effect stamps this onto the iframe's section element on every change
+   *  AND on every iframe reload (via loadCounter), so theme selection is
+   *  preserved across srcdoc rebuilds without persisting to `s.html`. */
+  sectionThemeId?: SectionThemeId
 }) {
   const isActive = sectionId === activeSectionId
   const isEditorOpen = isActive && panelOpen
@@ -2602,14 +2652,27 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
   const sectionRef = useRef<HTMLDivElement>(null) as React.RefObject<HTMLDivElement>
   const [height, setHeight] = useState(0)
   const [hovered, setHovered] = useState(false)
+  // Increments on every iframe `load` event. Used as a dependency on the
+  // schema-apply effect so schema values get re-applied against the fresh
+  // contentDocument after any srcdoc rebuild (theme swap, code edit, fixup
+  // pass). Without this, edits vanish when the iframe reloads because the
+  // schema-apply effect captures `iframe.contentDocument` synchronously at
+  // the start and then doesn't re-run when the async reload completes.
+  const [loadCounter, setLoadCounter] = useState(0)
   const measured = height > 0
 
-  // Keep a live reference to the palette so srcDoc rebuilds (triggered by
-  // html changes, not palette changes) always use the current palette.
-  // Palette-only updates flow via the theme-css-update postMessage channel.
+  // Keep live references to the palette + button pack so srcDoc rebuilds
+  // (triggered by html changes, not theme changes) always use the current
+  // theme state. Theme-only updates flow via the `theme-css-update` and
+  // `button-pack-css-update` postMessage channels.
   const paletteRef = useRef(palette)
   paletteRef.current = palette
-  const srcDoc = React.useMemo(() => wrapSrcdoc(html, paletteRef.current), [html])
+  const buttonPackRef = useRef(buttonPack)
+  buttonPackRef.current = buttonPack
+  const srcDoc = React.useMemo(
+    () => wrapSrcdoc(html, paletteRef.current, buttonPackRef.current),
+    [html],
+  )
 
   // IntersectionObserver — dismiss editor when section is < 10% visible
   useEffect(() => {
@@ -2641,8 +2704,15 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       } catch { /* cross-origin or not ready */ }
     }
 
-    // Measure on load
-    const onLoad = () => measureHeight()
+    // Measure on load AND bump loadCounter so the schema-apply effect
+    // re-runs against the fresh contentDocument. This is the "doorbell" that
+    // catches every iframe reload scenario (theme swap, code edit, fixup
+    // pass) — see project_iframe_pipeline_decisions.md for why this is
+    // preferred over trying to avoid srcdoc rebuilds.
+    const onLoad = () => {
+      measureHeight()
+      setLoadCounter(c => c + 1)
+    }
     iframe.addEventListener('load', onLoad)
 
     // Measure aggressively after load for images/fonts/scripts that load async
@@ -2661,6 +2731,47 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       clearTimeout(fallbackTimer)
     }
   }, [])
+
+  // ── Section theme attribute reconciler ──
+  // Keeps the live iframe DOM's `data-section-theme` attribute in sync with
+  // the current theme from foundation state. Runs on (a) sectionThemeId
+  // changes (theme swap via the Design panel) and (b) iframe reloads (via
+  // loadCounter bumps from the onLoad handler).
+  //
+  // Why this exists: `handleSectionThemeChange` used to persist theme swaps
+  // into `s.html`, which triggered a full srcdoc rebuild and produced a
+  // visible flash on every click. That's gone now. The live DOM mutation in
+  // `handleSectionThemeChange` gives immediate visual feedback; this effect
+  // is the safety net that re-applies the current theme after any iframe
+  // rebuild (fixup pass, schema-apply legacy fallback) so theme selection
+  // survives without needing `s.html` to carry the state.
+  //
+  // Declarative + idempotent: each fire reads the target theme and the
+  // current DOM attribute, and only writes if they differ. No-op during
+  // normal theme swaps (live mutation already did the work); only earns
+  // its keep across reloads.
+  useEffect(() => {
+    if (!sectionThemeId) return
+    const iframe = ref.current
+    const doc = iframe?.contentDocument
+    if (!doc) return
+    // Mirror handleSectionThemeChange's strategy: flip every element that
+    // carries the attribute (outer section + any nested descendants the LLM
+    // may have tagged), fall back to the first <section> if none are tagged.
+    const themed = doc.querySelectorAll('[data-section-theme]')
+    if (themed.length > 0) {
+      themed.forEach(el => {
+        if (el.getAttribute('data-section-theme') !== sectionThemeId) {
+          el.setAttribute('data-section-theme', sectionThemeId)
+        }
+      })
+    } else {
+      const section = doc.querySelector('section')
+      if (section && section.getAttribute('data-section-theme') !== sectionThemeId) {
+        section.setAttribute('data-section-theme', sectionThemeId)
+      }
+    }
+  }, [sectionThemeId, loadCounter])
 
   // Apply schema value changes via targeted DOM updates (no flash)
   // Falls back to srcdoc rebuild for legacy sections without binding metadata
@@ -2823,55 +2934,71 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       return false
     }
 
-    // ── List item add/remove (DOM mutation, no srcdoc rebuild) ──
+    // ── List item count reconciliation ──
+    // Walk every list field in the schema and bring the DOM's list-item
+    // count into line with the authoritative `${listKey}_count` value in
+    // schemaValues. DECLARATIVE and IDEMPOTENT — calling it on every
+    // schema-apply fire is a no-op when the DOM already matches. Crucially,
+    // survives iframe reloads because it's a pure function of
+    // (currentDOM, schemaValues), with no dependency on previously-processed
+    // signals or ref state.
+    //
+    // This supersedes the old signal-based `${listKey}__add` /
+    // `${listKey}__remove` nonce system, which failed on iframe reloads
+    // because the nonces in the dedup ref would silently skip re-application
+    // after the DOM was wiped by a srcdoc rebuild — producing the "theme
+    // swap resets list items" bug that was specific to Index-type sections.
+    //
+    // The signals still get emitted by ContentPanel but are now ignored.
+    //
+    // LIMITATION: sections with multiple list fields share a single
+    // [data-list-item] query and will all mutate the first container found.
+    // Same as the previous implementation — fix is out of scope here.
     const listItemPattern = /^(.+)_item_(\d+)_(.+)$/
-
     let listMutated = false
-    for (const [key, rawValue] of Object.entries(schemaValues)) {
-      // Deduplicate: skip signals we've already processed
-      const signalKey = `${key}:${rawValue}`
-      if ((key.endsWith('__add') || key.endsWith('__remove')) && processedSignalsRef.current.has(signalKey)) continue
+    for (const [listKey, field] of Object.entries(tSchema)) {
+      if (!isListField(field)) continue
+      const countKey = `${listKey}_count`
+      const rawCount = schemaValues[countKey]
+      if (typeof rawCount !== 'number') continue
+      const targetCount = Math.max(0, Math.floor(rawCount))
 
-      if (key.endsWith('__add') && doc) {
-        const container = doc.querySelector('[data-list-item]')?.parentElement
-        const lastItem = container?.querySelector('[data-list-item]:last-child')
-        if (lastItem && container) {
-          const clone = lastItem.cloneNode(true) as HTMLElement
-          container.appendChild(clone)
-          // FU-1: re-index --i on every list item after the mutation. The
-          // technical-contract Stagger Pattern instructs the LLM to set
-          // style="--i: 0|1|2..." on each [data-list-item] for staggered
-          // entrance animations. Cloning inherits the previous last item's
-          // index, so without this loop the new item shares its predecessor's
-          // delay and the stagger visibly degrades. Full re-index is
-          // self-correcting if the remove path is ever extended to non-last.
-          container.querySelectorAll('[data-list-item]').forEach((el, i) => {
-            ;(el as HTMLElement).style.setProperty('--i', String(i))
-          })
-          listMutated = true
-          console.log(`[list-mutation] ADD for ${key} — cloned, new count: ${container.querySelectorAll('[data-list-item]').length}`)
-        } else {
-          console.warn(`[list-mutation] ADD for ${key} FAILED — container: ${!!container}, lastItem: ${!!lastItem}, [data-list-item] count: ${doc.querySelectorAll('[data-list-item]').length}`)
-        }
-        processedSignalsRef.current.add(signalKey)
+      const container = doc?.querySelector('[data-list-item]')?.parentElement
+      if (!container || !doc) continue
+
+      let currentCount = container.querySelectorAll('[data-list-item]').length
+      if (currentCount === targetCount) continue
+
+      // Grow: clone the current last item
+      while (currentCount < targetCount) {
+        const last = container.querySelector('[data-list-item]:last-child')
+        if (!last) break
+        const clone = last.cloneNode(true) as HTMLElement
+        container.appendChild(clone)
+        currentCount++
       }
-      if (key.endsWith('__remove') && doc) {
-        const lastItem = doc.querySelector('[data-list-item]:last-child')
-        if (lastItem) {
-          const container = lastItem.parentElement
-          lastItem.remove()
-          // FU-1: re-index --i so the loop is self-correcting if a future
-          // change extends remove to support non-last items.
-          container?.querySelectorAll('[data-list-item]').forEach((el, i) => {
-            ;(el as HTMLElement).style.setProperty('--i', String(i))
-          })
-          listMutated = true
-          console.log(`[list-mutation] REMOVE for ${key} — new count: ${doc.querySelectorAll('[data-list-item]').length}`)
-        } else {
-          console.warn(`[list-mutation] REMOVE for ${key} FAILED — no [data-list-item] found`)
-        }
-        processedSignalsRef.current.add(signalKey)
+
+      // Shrink: remove the current last item
+      while (currentCount > targetCount) {
+        const last = container.querySelector('[data-list-item]:last-child')
+        if (!last) break
+        last.remove()
+        currentCount--
       }
+
+      // Re-index --i for stagger animations. The technical-contract Stagger
+      // Pattern instructs the LLM to set style="--i: 0|1|2..." on each
+      // [data-list-item] so items can use it for staggered entrance
+      // animations. Clones inherit the previous last item's --i, so we must
+      // re-index after any mutation.
+      container.querySelectorAll('[data-list-item]').forEach((el, i) => {
+        ;(el as HTMLElement).style.setProperty('--i', String(i))
+      })
+
+      listMutated = true
+      console.log(
+        `[list-reconcile] ${listKey}: ${currentCount} items (target: ${targetCount})`,
+      )
     }
 
     // Re-measure iframe height after list mutations so section grows/shrinks
@@ -3028,10 +3155,10 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       const signature = JSON.stringify(schemaValues)
       if (signature !== appliedSchemaRef.current && Object.keys(schemaValues).length > 0) {
         appliedSchemaRef.current = signature
-        iframe.srcdoc = wrapSrcdoc(modifiedHtml, palette)
+        iframe.srcdoc = wrapSrcdoc(modifiedHtml, palette, buttonPack)
       }
     }
-  }, [isActive, schema, schemaValues, html, palette])
+  }, [isActive, schema, schemaValues, html, palette, buttonPack, loadCounter])
 
   // Section background for the padding fill area. Prefer the live theme bg
   // (passed from the parent when a section color theme is assigned); fall

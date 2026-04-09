@@ -1,12 +1,21 @@
 import React, { useState, useEffect, useRef, type CSSProperties } from 'react'
 import type { IdeaItem } from '../../hooks/useIdeaGeneration'
-import { emitSectionThemeCSS } from 'site-builder-foundation'
+import {
+  emitSectionThemeCSS,
+  emitButtonPackStyleTag,
+  themePacks,
+  type ButtonPack,
+} from 'site-builder-foundation'
 import { canonicalizeImageUrls } from '../../utils/canonicalizeImageUrls'
 
 // Default palette matches the clarkson_pink ThemePack for when no live
 // palette is passed (e.g. address-bar section thumbnails that don't have
 // access to the site theme state).
 const DEFAULT_PALETTE: string[] = ['#FFFFFF', '#e8b4b3', '#c48988', '#8b5e5d', '#000000']
+
+// Default button pack — pulled from the same ThemePack as the default
+// palette so structural button styles line up with the fallback colors.
+const DEFAULT_BUTTON_PACK: ButtonPack = themePacks[0].buttons
 
 const CLARKSON = 'Clarkson, "Helvetica Neue", Helvetica, Arial, sans-serif'
 
@@ -116,6 +125,11 @@ window.addEventListener('message', function(e) {
     if (el && typeof e.data.css === 'string') {
       el.textContent = e.data.css;
     }
+  } else if (e.data.type === 'button-pack-css-update') {
+    var btnEl = document.getElementById('button-pack-css');
+    if (btnEl && typeof e.data.css === 'string') {
+      btnEl.textContent = e.data.css;
+    }
   } else if (e.data.type === 'section-theme-change') {
     var sectionId = e.data.sectionId;
     var themeId = e.data.themeId;
@@ -133,14 +147,22 @@ window.addEventListener('message', function(e) {
 
 /**
  * Wrap raw generated HTML in the full iframe environment — importmap, GSAP,
- * message-bus shim, and section-theme CSS for the given palette.
+ * message-bus shim, section-theme CSS, and button-pack CSS for the given
+ * palette + button pack.
  *
  * The theme CSS is emitted into a `<style id="section-themes-css">` element
  * (matching the foundations `useSiteThemes` injection id) so the parent
  * can replace its contents via postMessage (`theme-css-update`) without
- * rebuilding the srcdoc.
+ * rebuilding the srcdoc. The button-pack CSS is emitted into a sibling
+ * `<style id="button-pack-css">` element with the same hot-swap contract
+ * (`button-pack-css-update`), and MUST be injected after the theme CSS so
+ * the `--theme-button-*` custom properties it references are defined first.
  */
-export function wrapSrcdoc(html: string, palette: string[] = DEFAULT_PALETTE): string {
+export function wrapSrcdoc(
+  html: string,
+  palette: string[] = DEFAULT_PALETTE,
+  buttonPack: ButtonPack = DEFAULT_BUTTON_PACK,
+): string {
   // Canonicalize image URLs — idempotent, so HTML that was already
   // canonicalized at ingest (stored section HTML) is passed through
   // unchanged, while raw idea HTML from the streaming pipeline (idea
@@ -150,7 +172,10 @@ export function wrapSrcdoc(html: string, palette: string[] = DEFAULT_PALETTE): s
   // (which may resolve --theme-* refs against --palette-* values), and so
   // that any element that just inherits font-family gets Clarkson by default.
   const themeStyle = `<style id="section-themes-css">${emitSectionThemeCSS(palette)}</style>`
-  const shims = IFRAME_JS_SHIMS + IFRAME_SCHEMA_SHIM + IFRAME_BRAND_CSS + themeStyle
+  // Button pack CSS last so it can reference the `--theme-button-bg` /
+  // `--theme-button-text` custom properties set up by themeStyle above.
+  const buttonStyle = emitButtonPackStyleTag(buttonPack)
+  const shims = IFRAME_JS_SHIMS + IFRAME_SCHEMA_SHIM + IFRAME_BRAND_CSS + themeStyle + buttonStyle
   if (patched.includes('<head>')) {
     return patched.replace('<head>', '<head>' + shims)
   }
@@ -177,7 +202,7 @@ function SkeletonCard({ index = 0 }: { index?: number }) {
 
 // ── Idea Card ────────────────────────────────────────────────────────────────
 
-function IdeaCard({ idea, onSelect, index = 0, exiting = false, palette }: { idea: IdeaItem; onSelect: (rect: DOMRect) => void; index?: number; exiting?: boolean; palette?: string[] }) {
+function IdeaCard({ idea, onSelect, index = 0, exiting = false, palette, buttonPack }: { idea: IdeaItem; onSelect: (rect: DOMRect) => void; index?: number; exiting?: boolean; palette?: string[]; buttonPack?: ButtonPack }) {
   const [previewReady, setPreviewReady] = useState(false)
   const [entered, setEntered] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
@@ -237,7 +262,7 @@ function IdeaCard({ idea, onSelect, index = 0, exiting = false, palette }: { ide
     >
       {previewReady && idea.htmlContent ? (
         <iframe
-          srcDoc={wrapSrcdoc(idea.htmlContent, palette)}
+          srcDoc={wrapSrcdoc(idea.htmlContent, palette, buttonPack)}
           sandbox="allow-scripts"
           style={{
             border: 'none',
@@ -269,9 +294,10 @@ interface IdeaCarouselProps {
   onDismiss: () => void
   onSelectIdea?: (idea: IdeaItem, cardRect: DOMRect) => void
   palette?: string[]
+  buttonPack?: ButtonPack
 }
 
-export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: exitingProp = false, onSelectIdea, onDismiss, palette }: IdeaCarouselProps) {
+export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: exitingProp = false, onSelectIdea, onDismiss, palette, buttonPack }: IdeaCarouselProps) {
   const hasFiredDismiss = useRef(false)
 
   // When isExiting becomes true: cards fade out, then call onDismiss
@@ -334,7 +360,7 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
         }}>
           {[0, 1, 2].map((pos, i) => {
             const idea = ideas.find(item => item.position === pos)
-            if (idea) return <IdeaCard key={`idea-${pos}`} idea={idea} onSelect={(rect) => onSelectIdea?.(idea, rect)} index={i} exiting={exiting} palette={palette} />
+            if (idea) return <IdeaCard key={`idea-${pos}`} idea={idea} onSelect={(rect) => onSelectIdea?.(idea, rect)} index={i} exiting={exiting} palette={palette} buttonPack={buttonPack} />
             if (isGenerating) return <SkeletonCard key={`skel-${i}`} index={i} />
             return null
           })}
