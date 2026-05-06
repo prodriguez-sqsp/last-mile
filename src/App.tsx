@@ -1326,6 +1326,423 @@ function ChipButton({ label, hoverLabel, pulsing, onClick }: {
   )
 }
 
+// ── Floating chat overlay — Figma SQSP-Scratchpad node 3:1434 (May 2026 UXR) ─
+// Renders below the seam when the AI chat is open: a progressive-blur backdrop
+// for legibility plus 3 starter-prompt chips and a refresh button.
+
+type Suggestion = { short: string; verbose: string }
+
+// Pools of 3. Refresh advances to the next pool; once exhausted we wrap.
+// `short` is the chip label; `verbose` is the prompt that types into the chat
+// input on hover (and populates it on tap).
+const STARTER_SUGGESTION_POOLS: Suggestion[][] = [
+  [
+    { short: 'Minimal, high-taste image strip', verbose: 'A minimal, high-taste editorial image strip across the canvas' },
+    { short: 'List of notable collaborators', verbose: 'Editorial-style name list of notable collaborators' },
+    { short: 'Short philosophical statement', verbose: 'A short philosophical statement set as a pull quote' },
+  ],
+  [
+    { short: 'Recent press & features', verbose: 'Recent press and feature mentions, marquee-style' },
+    { short: 'Editorial photo grid', verbose: 'An editorial-tone photo grid with a subtle hover lift' },
+    { short: 'Clients I’ve worked with', verbose: 'Clients I’ve worked with, presented as a tasteful logo wall' },
+  ],
+  [
+    { short: 'Quote about my craft', verbose: 'A quote about my craft, set as a hero centerpiece' },
+    { short: 'Studio process, in 3 steps', verbose: 'My studio process, summarized in three numbered steps' },
+    { short: 'A short bio with one image', verbose: 'A short bio paired with one striking portrait' },
+  ],
+  [
+    { short: 'Selected works, no chrome', verbose: 'Selected works, presented edge-to-edge with no chrome' },
+    { short: 'A timeline of recent projects', verbose: 'A timeline of recent projects with hover-revealed details' },
+    { short: 'What I’m available for', verbose: 'What I’m currently available for, framed as a clear callout' },
+  ],
+]
+
+// Helpers that drive the controlled textarea inside AddSectionDivider via the
+// native value setter so React's onChange picks the change up.
+function findChatTextarea(): HTMLTextAreaElement | null {
+  return document.querySelector<HTMLTextAreaElement>('.chat-glow-wrap textarea')
+}
+function setTextareaValue(ta: HTMLTextAreaElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+  setter?.call(ta, value)
+  ta.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+// Tap-to-commit: place the verbose text in the input and park the caret at
+// the end so the user can keep typing or hit Enter to submit.
+function commitChatInput(text: string) {
+  const ta = findChatTextarea()
+  if (!ta) return
+  // Clear any "in-flight ghost" marker so the hover cleanup won't wipe what
+  // the user just committed (and so the gray-text style flips back to primary).
+  delete ta.dataset.ghosted
+  setTextareaValue(ta, text)
+  ta.focus({ preventScroll: true })
+  ta.setSelectionRange(text.length, text.length)
+}
+
+// Ghost-type the verbose suggestion into the chat input's VALUE one character
+// at a time, with the caret tracking the typing so it ends at the end of the
+// string. Returns a cancel handle that wipes the text — but only if it's still
+// flagged as ghost-state (so a tap-commit can survive the subsequent
+// hover-leave cleanup).
+//
+// Module-level `activeGhost` ensures that any new ghost-type request cancels
+// the previous one synchronously, even if the previous chip's React cleanup
+// hasn't fired yet. Without this guard, hovering a second chip after the
+// first one's typing completed could no-op because the previous handle's
+// "ghosted" flag was still set from a stale state.
+let activeGhost: { cancel: () => void } | null = null
+
+function ghostTypeValue(text: string): { cancel: () => void } {
+  activeGhost?.cancel()
+
+  const ta = findChatTextarea()
+  // If the user has typed real content (no ghost flag), don't clobber it.
+  if (!ta || (ta.value && ta.dataset.ghosted !== 'active')) {
+    return { cancel: () => {} }
+  }
+  // Hard-reset textarea + flag before typing the new suggestion so successive
+  // hovers always start from a clean slate.
+  setTextareaValue(ta, '')
+  ta.dataset.ghosted = 'active'
+  ta.focus({ preventScroll: true })
+
+  let i = 0
+  let cancelled = false
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const tick = () => {
+    if (cancelled || i >= text.length) return
+    i += 1
+    const slice = text.slice(0, i)
+    setTextareaValue(ta, slice)
+    ta.setSelectionRange(slice.length, slice.length)
+    timer = setTimeout(tick, 22)
+  }
+  tick()
+
+  const handle = {
+    cancel: () => {
+      cancelled = true
+      if (timer) { clearTimeout(timer); timer = null }
+      // Only wipe if a tap-commit hasn't already cleared the flag.
+      if (ta.dataset.ghosted === 'active') {
+        // Delete the flag before wiping so any input-event listeners that
+        // run synchronously from setTextareaValue see "not ghosting anymore".
+        delete ta.dataset.ghosted
+        setTextareaValue(ta, '')
+        // React's controlled textarea sometimes lags on the first wipe (the
+        // onChange has to commit a state update). Re-wipe next frame if the
+        // value somehow restored itself.
+        requestAnimationFrame(() => {
+          if (ta.value !== '' && ta.dataset.ghosted !== 'active') {
+            setTextareaValue(ta, '')
+          }
+        })
+      }
+      if (activeGhost === handle) activeGhost = null
+    },
+  }
+  activeGhost = handle
+  return handle
+}
+
+// Five-stop ambient drop shadow from Figma node 3:1536 (matches notes elsewhere
+// in the design system — outer stops are nearly invisible but they soften the
+// edge of the falloff so the chips read as floating).
+const CHIP_SHADOW = [
+  '0px 227px 64px 0px rgba(0,0,0,0)',
+  '0px 145px 58px 0px rgba(0,0,0,0.01)',
+  '0px 82px 49px 0px rgba(0,0,0,0.02)',
+  '0px 36px 36px 0px rgba(0,0,0,0.04)',
+  '0px 9px 20px 0px rgba(0,0,0,0.05)',
+].join(', ')
+
+const CHIP_CASCADE_STAGGER_MS = 70
+const CHIP_CASCADE_DURATION_MS = 360
+const CHIP_CASCADE_EASING = 'cubic-bezier(0.22, 1.15, 0.36, 1)'
+
+// Z-axis cascade: scale from 0 → 1 around the chip's center, staggered by index.
+function useChipCascade(ref: React.RefObject<HTMLElement | null>, index: number) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const anim = el.animate(
+      [
+        { transform: 'scale(0)', opacity: 0 },
+        { transform: 'scale(1)', opacity: 1 },
+      ],
+      {
+        duration: CHIP_CASCADE_DURATION_MS,
+        delay: index * CHIP_CASCADE_STAGGER_MS,
+        easing: CHIP_CASCADE_EASING,
+        fill: 'backwards',
+      },
+    )
+    return () => anim.cancel()
+  }, [ref, index])
+}
+
+const CHIP_HOVER_SCALE = 1.04
+
+function SuggestionChip({ suggestion, onClick, index }: { suggestion: Suggestion; onClick: () => void; index: number }) {
+  const [hovered, setHovered] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useChipCascade(ref, index)
+
+  // Ghost-type the verbose prompt into the chat input on hover. Cleanup
+  // wipes the text if it's still marked as a ghost (i.e. user moused off
+  // without tapping). A tap commits the value via `commitChatInput`, which
+  // clears the ghost flag so this cleanup leaves the committed text alone.
+  useEffect(() => {
+    if (!hovered) return
+    const handle = ghostTypeValue(suggestion.verbose)
+    return () => handle.cancel()
+  }, [hovered, suggestion.verbose])
+
+  // Spring-on-tap: brief dip to the default size and rebound back to hover
+  // size, giving the click a tactile "press" feel.
+  const springTap = () => {
+    ref.current?.animate(
+      [
+        { transform: `scale(${CHIP_HOVER_SCALE})` },
+        { transform: 'scale(1)', offset: 0.45 },
+        { transform: `scale(${CHIP_HOVER_SCALE})` },
+      ],
+      { duration: 260, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'none' },
+    )
+  }
+
+  return (
+    <div
+      ref={ref}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); springTap(); onClick() }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        padding: '11px 22px',
+        background: '#FFFFFF',
+        border: '1px solid rgba(14, 14, 14, 0.06)',
+        borderRadius: 44,
+        boxShadow: CHIP_SHADOW,
+        cursor: 'pointer',
+        fontFamily: CLARKSON,
+        fontSize: 12,
+        fontWeight: 500,
+        lineHeight: '16px',
+        color: '#767676',
+        whiteSpace: 'nowrap',
+        transformOrigin: 'center',
+        transform: hovered ? `scale(${CHIP_HOVER_SCALE})` : 'scale(1)',
+        transition: 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+    >
+      {suggestion.short}
+    </div>
+  )
+}
+
+function RefreshChip({ onClick, index }: { onClick?: () => void; index: number }) {
+  const [hovered, setHovered] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const iconRef = useRef<HTMLImageElement>(null)
+  useChipCascade(ref, index)
+
+  // Spin the glyph counter-clockwise once on each hover-in. Web Animations API
+  // (vs CSS transition) so the rotation only plays on the entry edge — leaving
+  // hover instantly snaps back to 0° rather than running the rotation in
+  // reverse.
+  useEffect(() => {
+    if (!hovered) return
+    iconRef.current?.animate(
+      [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-180deg)' }],
+      { duration: 600, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'none' },
+    )
+  }, [hovered])
+
+  return (
+    <div
+      ref={ref}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); onClick?.() }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: 38,
+        height: 38,
+        background: '#FFFFFF',
+        border: '1px solid rgba(14, 14, 14, 0.06)',
+        borderRadius: 44,
+        boxShadow: CHIP_SHADOW,
+        cursor: 'pointer',
+        color: '#767676',
+        transformOrigin: 'center',
+        transform: hovered ? `scale(${CHIP_HOVER_SCALE})` : 'scale(1)',
+        transition: 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+      title="Refresh suggestions"
+    >
+      <img
+        ref={iconRef}
+        src="/assets/refresh-glyph.svg"
+        width={14}
+        height={14}
+        alt=""
+        style={{ display: 'block' }}
+      />
+    </div>
+  )
+}
+
+// Cursor-follow tuning. Both layers always drift by `BASE_PX`, and whichever
+// row the cursor is closer to gets an extra `BOOST_PX` on top — gives a sense
+// of depth (the closer layer pops toward the cursor while the farther layer
+// stays calm). Tuned subtler than the vendor's default 6px.
+const FOLLOW_BASE_PX = 2
+const FOLLOW_BOOST_PX = 3
+
+function FloatingSuggestionRow({ visible }: { visible: boolean }) {
+  // Stay mounted briefly after `visible` flips to false so the fade-out runs.
+  const [mounted, setMounted] = useState(visible)
+  useEffect(() => {
+    if (visible) { setMounted(true); return }
+    const t = setTimeout(() => setMounted(false), 250)
+    return () => clearTimeout(t)
+  }, [visible])
+
+  // Cycle pools on refresh. Reset to pool 0 each time the row reopens so the
+  // user always sees the canonical suggestions first.
+  const [poolIdx, setPoolIdx] = useState(0)
+  const [swapping, setSwapping] = useState(false)
+  useEffect(() => { if (visible) setPoolIdx(0) }, [visible])
+  const handleRefresh = () => {
+    setSwapping(true)
+    setTimeout(() => {
+      setPoolIdx((i) => (i + 1) % STARTER_SUGGESTION_POOLS.length)
+      setSwapping(false)
+    }, 160)
+  }
+  const suggestions = STARTER_SUGGESTION_POOLS[poolIdx]
+
+  // Cursor-follow with proximity-based parallax. We override the vendored
+  // AddSectionDivider's translateX on its pill container — registering on
+  // document mousemove later than the vendor means our handler runs second
+  // and our value wins. The chip wrapper gets the same treatment, weighted
+  // inversely so whichever layer the cursor is closer to drifts more.
+  const followRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!visible) return
+    const onMove = (e: MouseEvent) => {
+      const followEl = followRef.current
+      if (!followEl) return
+
+      const pill = document.querySelector<HTMLElement>('.chat-glow-wrap')
+      // The vendor's translateX target is the parent of `.chat-glow-wrap`
+      // (`Y.current` in the source) — that's the element with the 0.6s
+      // transform transition.
+      const pillContainer = pill?.parentElement ?? null
+
+      const xNorm = (e.clientX / window.innerWidth - 0.5) * 2
+
+      // Vertical proximity blend: 0 at chat-pill center, 1 at chip-row center.
+      let t = 0.5
+      if (pill) {
+        const pillRect = pill.getBoundingClientRect()
+        const chipRow = followEl.children[1] as HTMLElement | undefined
+        const chipRect = chipRow?.getBoundingClientRect()
+        const chatY = pillRect.top + pillRect.height / 2
+        const chipsY = chipRect ? chipRect.top + chipRect.height / 2 : chatY + 80
+        const range = chipsY - chatY
+        if (range > 0) {
+          t = Math.max(0, Math.min(1, (e.clientY - chatY) / range))
+        }
+      }
+
+      const chatPx = FOLLOW_BASE_PX + FOLLOW_BOOST_PX * (1 - t)
+      const chipsPx = FOLLOW_BASE_PX + FOLLOW_BOOST_PX * t
+
+      if (pillContainer) {
+        pillContainer.style.transform = `translateX(${xNorm * chatPx}px)`
+      }
+      followEl.style.transform = `translateX(${xNorm * chipsPx}px)`
+    }
+    document.addEventListener('mousemove', onMove)
+    return () => document.removeEventListener('mousemove', onMove)
+  }, [visible])
+
+  if (!mounted) return null
+  return (
+    <div
+      ref={followRef}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none',
+        // Match the pill's transform timing so the two pieces stay glued.
+        transition: 'transform 0.6s cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+    >
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: 0,
+          height: 200,
+          pointerEvents: 'none',
+          opacity: visible ? 1 : 0,
+          transition: 'opacity 250ms ease',
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+          // Ramp blur in from the seam, peak across the chip row, then ramp
+          // back out so there's no hard edge against the section below.
+          maskImage: 'linear-gradient(to bottom, transparent 0%, transparent 18%, black 45%, black 65%, transparent 100%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, transparent 18%, black 45%, black 65%, transparent 100%)',
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: 60,
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          gap: 11,
+          opacity: visible ? 1 : 0,
+          transition: 'opacity 250ms cubic-bezier(0.22, 1, 0.36, 1)',
+          pointerEvents: visible ? 'auto' : 'none',
+        }}
+      >
+        <div
+          key={poolIdx}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 11,
+            opacity: swapping ? 0 : 1,
+            transition: 'opacity 160ms ease',
+          }}
+        >
+          {suggestions.map((s, i) => (
+            <SuggestionChip key={s.short} suggestion={s} onClick={() => commitChatInput(s.verbose)} index={i} />
+          ))}
+          <RefreshChip onClick={handleRefresh} index={suggestions.length} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function SiteCanvas({
   isSelected,
   isAnnotationExiting,
@@ -1426,6 +1843,89 @@ function SiteCanvas({
   onAddSectionMenuClose?: () => void
 }) {
   const dividerWrapperRefs = useRef<(HTMLDivElement | null)[]>([null, null])
+
+  // Track which divider is currently expanded (chat open). The vendored
+  // AddSectionDivider expands via internal state with no callback, so we watch
+  // for its `.chat-glow-wrap` subtree element — that node is conditionally
+  // rendered only when expanded (x=true), so its presence/absence is a clean
+  // binary signal that survives the divider's mid-collapse 200ms delay.
+  const [expandedDivider, setExpandedDivider] = useState<number | null>(null)
+  useEffect(() => {
+    const check = () => {
+      let found: number | null = null
+      dividerWrapperRefs.current.forEach((w, i) => {
+        if (!w || found != null) return
+        if (w.querySelector('.chat-glow-wrap')) found = i
+      })
+      setExpandedDivider((prev) => (prev === found ? prev : found))
+    }
+    const obs = new MutationObserver(check)
+    const id = requestAnimationFrame(() => {
+      dividerWrapperRefs.current.forEach((w) => {
+        if (w) obs.observe(w, { childList: true, subtree: true })
+      })
+      check()
+    })
+    return () => { cancelAnimationFrame(id); obs.disconnect() }
+  }, [])
+
+  // Mirror the chat textarea's empty/filled state onto the submit button via a
+  // `data-submit-state` attribute, so CSS can paint the disabled (Figma node
+  // 11:2731) variant when there's no prompt to send. Works for direct typing,
+  // ghost-typed previews, and chip-tap commits — anything that flips
+  // textarea.value triggers an `input` event and updates the flag.
+  //
+  // Submit is identified by its inner SVG containing `radialGradient` defs
+  // (the dark conic-gradient fill in the active state). The "+" upload button
+  // shares size and shape with submit, so a position-based heuristic was
+  // tagging the wrong one — using the radialGradient marker is unambiguous.
+  // We poll a few frames after expansion because the unfurl animation can
+  // delay button mounting.
+  useEffect(() => {
+    if (expandedDivider == null) return
+    let teardown: (() => void) | null = null
+    let rafId: number | null = null
+    let attempts = 0
+
+    const tryAttach = (): boolean => {
+      const wrap = document.querySelector<HTMLElement>('.chat-glow-wrap')
+      if (!wrap) return false
+      const ta = wrap.querySelector<HTMLTextAreaElement>('textarea')
+      if (!ta) return false
+      const buttons = Array.from(wrap.querySelectorAll<HTMLButtonElement>('button'))
+      const submit = buttons.find((btn) => btn.querySelector('radialGradient'))
+      if (!submit) return false
+      const update = () => {
+        // Ghost-typed previews (chip hover) set data-ghosted="active" on the
+        // textarea — those should NOT activate submit, since the value is
+        // transient and gets wiped on hover-off. Only real input or a chip-tap
+        // commit (which clears the ghosted flag) flips submit to active.
+        const isGhost = ta.dataset.ghosted === 'active'
+        const hasCommittedValue = !!ta.value && !isGhost
+        submit.dataset.submitState = hasCommittedValue ? 'active' : 'disabled'
+      }
+      update()
+      ta.addEventListener('input', update)
+      teardown = () => {
+        ta.removeEventListener('input', update)
+        delete submit.dataset.submitState
+      }
+      return true
+    }
+
+    const poll = () => {
+      if (tryAttach()) return
+      attempts++
+      if (attempts > 60) return
+      rafId = requestAnimationFrame(poll)
+    }
+    rafId = requestAnimationFrame(poll)
+
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId)
+      teardown?.()
+    }
+  }, [expandedDivider])
 
   // Disable AddSectionDivider cursor-follow when dropdown menu is open
   useEffect(() => {
@@ -1670,6 +2170,22 @@ function SiteCanvas({
     }
   }, [focusedCanvas, snappedSide, editorPanelWidth, blockRef])
 
+  // Per-divider "is generating" flag — once a prompt is submitted at this
+  // divider, we want the divider to revert to its native split-the-sections
+  // behavior (gray scrim, drop shadows, sections push apart). Initial chat
+  // trigger and idle state stay as a floating overlay over the seam.
+  const isGenAt = (idx: number) =>
+    keepDividerOpen === idx ||
+    (activeDividerIndex === idx && (isGenerating || ideas.length > 0 || ideaError != null))
+  const splitMode0 = isGenAt(0)
+  const splitMode1 = isGenAt(1)
+  const floatWrapStyle = (split: boolean): CSSProperties => split
+    ? { position: 'relative' as const }
+    : { position: 'relative' as const, height: 0, overflow: 'visible' as const, zIndex: 50 }
+  const floatInnerStyle = (split: boolean): CSSProperties | undefined => split
+    ? undefined
+    : { position: 'absolute' as const, left: 0, right: 0, top: 0, transform: 'translateY(-50%)' }
+
   // Dissolve style for elements that should fade out
   const dissolveStyle: CSSProperties = {
     opacity: focusedCanvas ? 0 : 1,
@@ -1713,6 +2229,62 @@ function SiteCanvas({
 
   return (
     <>
+    {/* Suppress every visual cue the vendored AddSectionDivider draws to
+        signal "this is a band of UI between sections" — gray scrim, top &
+        bottom 60px drop-shadow gradients, and 1px edge strokes. For the
+        initial chat-trigger state (Figma SQSP-Scratchpad node 3:1434) we
+        want only the prompt pill floating at the seam, with no surrounding
+        chrome. The IdeaCarousel still draws its own #E7E7E7 once generation
+        starts, so the gray returns for that downstream state without further
+        changes. */}
+    <style>{`
+      /* Floating-overlay overrides only apply when the divider is in idle
+         state — i.e. initial chat trigger, no submitted prompt yet. Once the
+         divider flips to data-state="generating" (after submit) we let the
+         vendor's native scrim + drop shadows render so the sections split
+         apart for the generation step. */
+      [data-divider][data-state="idle"] > div > div:nth-child(2) {
+        background: transparent !important;
+      }
+      [data-divider][data-state="idle"] [style*="height: 60px"][style*="linear-gradient"] {
+        opacity: 0 !important;
+      }
+      [data-divider][data-state="idle"] [style*="height: 1px"][style*="background: rgba(255"] {
+        opacity: 0 !important;
+      }
+      /* While a chip-hover ghost-type is in progress, render the textarea's
+         characters in secondary gray. Committing (tap) clears data-ghosted so
+         the style flips back to the textarea's native primary color. */
+      .chat-glow-wrap textarea[data-ghosted="active"] {
+        color: #767676 !important;
+      }
+      /* Submit button state transitions. Disabled (Figma node 11:2731) hides
+         the dark radial-gradient SVG and tints the arrow #D3D3D3; active
+         restores the gradient and white arrow. Animates between the two with
+         a slight scale-up + opacity dissolve to draw the eye on activation. */
+      [data-submit-state] {
+        transition: transform 350ms cubic-bezier(0.22, 1.15, 0.36, 1) !important;
+      }
+      [data-submit-state] > div:first-child {
+        transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+      }
+      [data-submit-state] > div:last-child path {
+        transition: fill 220ms ease-out !important;
+      }
+      [data-submit-state="disabled"] {
+        background-image: none !important;
+        background-color: transparent !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        transform: scale(0.85) !important;
+      }
+      [data-submit-state="disabled"] > div:first-child {
+        opacity: 0 !important;
+      }
+      [data-submit-state="disabled"] > div:last-child path {
+        fill: #D3D3D3 !important;
+      }
+    `}</style>
     <div
       ref={canvasRef}
       onClick={onDeselectBlock}
@@ -1726,9 +2298,14 @@ function SiteCanvas({
       }}
     >
       {/* ── Section 1: Header ── */}
+      {/* Section z-indexes intentionally omitted: the SectionWrapper draws its
+          selection outline at z-101 inside its own stacking context, so an
+          explicit section z-index would trap that outline at the section's
+          level (z 1-3) and let our floating chat overlays cover it. With no
+          stacking context here the outline escapes to the canvas, rendering
+          as a foreground element on top of the gradient scrim. */}
       <HeaderSectionWrapper
         disabled={focusedCanvas || isPanelOpen}
-        style={{ zIndex: 3 }}
       >
         <div style={{
           position: 'relative',
@@ -1796,7 +2373,11 @@ function SiteCanvas({
       </HeaderSectionWrapper>
 
       {/* ── Add Section divider — between header and hero ── */}
-      <div ref={(el) => { dividerWrapperRefs.current[0] = el }} data-divider="0" style={{ position: 'relative', ...dissolveStyle }}>
+      {/* Wrapper takes 0 height in flow + overflow:visible so the expanded
+          divider doesn't push sections apart. The inner div centers the
+          divider on the seam via translateY(-50%) — half above, half below. */}
+      <div ref={(el) => { dividerWrapperRefs.current[0] = el }} data-divider="0" data-state={splitMode0 ? 'generating' : 'idle'} style={{ ...floatWrapStyle(splitMode0), ...dissolveStyle }}>
+        <div style={floatInnerStyle(splitMode0)}>
         <AddSectionDivider
           onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 0)}
           onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 0)}
@@ -1860,6 +2441,10 @@ function SiteCanvas({
               : undefined
           }
         />
+        </div>
+        <FloatingSuggestionRow
+          visible={expandedDivider === 0 && activeDividerIndex !== 0}
+        />
         {addSectionMenuDivider === 0 && addSectionMenuItems && onAddSectionMenuClose && (() => {
           const wr = dividerWrapperRefs.current[0]?.getBoundingClientRect()
           const menuLeft = wr && addSectionMenuAnchorX != null ? addSectionMenuAnchorX - wr.left : '50%'
@@ -1898,7 +2483,8 @@ function SiteCanvas({
         />
       ))}
       {insertedSections.some(s => s.dividerIndex === 0) && (
-        <div style={{ position: 'relative' }}>
+        <div data-divider="0" data-state={splitMode0 ? 'generating' : 'idle'} style={floatWrapStyle(splitMode0)}>
+          <div style={floatInnerStyle(splitMode0)}>
           <AddSectionDivider
             onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 0)}
             onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 0)}
@@ -1919,6 +2505,10 @@ function SiteCanvas({
                 : undefined
             }
           />
+          </div>
+          <FloatingSuggestionRow
+            visible={expandedDivider === 0 && activeDividerIndex !== 0}
+            />
         </div>
       )}
 
@@ -1928,7 +2518,6 @@ function SiteCanvas({
         sectionLabel="Text"
         onBlockPicked={onBlockPicked}
         disabled={focusedCanvas || isPanelOpen}
-        style={{ zIndex: 2 }}
       >
         <div className="section-hover-zone" style={{
           position: 'relative',
@@ -2187,7 +2776,8 @@ function SiteCanvas({
       </SectionWrapper>
 
       {/* ── Add Section divider — between hero and split ── */}
-      <div ref={(el) => { dividerWrapperRefs.current[1] = el }} data-divider="1" style={{ position: 'relative', ...dissolveStyle }}>
+      <div ref={(el) => { dividerWrapperRefs.current[1] = el }} data-divider="1" data-state={splitMode1 ? 'generating' : 'idle'} style={{ ...floatWrapStyle(splitMode1), ...dissolveStyle }}>
+        <div style={floatInnerStyle(splitMode1)}>
         <AddSectionDivider
           onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 1)}
           onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 1)}
@@ -2241,6 +2831,10 @@ function SiteCanvas({
               : undefined
           }
         />
+        </div>
+        <FloatingSuggestionRow
+          visible={expandedDivider === 1 && activeDividerIndex !== 1}
+        />
         {addSectionMenuDivider === 1 && addSectionMenuItems && onAddSectionMenuClose && (() => {
           const wr = dividerWrapperRefs.current[1]?.getBoundingClientRect()
           const menuLeft = wr && addSectionMenuAnchorX != null ? addSectionMenuAnchorX - wr.left : '50%'
@@ -2279,7 +2873,8 @@ function SiteCanvas({
         />
       ))}
       {insertedSections.some(s => s.dividerIndex === 1) && (
-        <div style={{ position: 'relative' }}>
+        <div data-divider="1" data-state={splitMode1 ? 'generating' : 'idle'} style={floatWrapStyle(splitMode1)}>
+          <div style={floatInnerStyle(splitMode1)}>
           <AddSectionDivider
             onClick={(e: React.MouseEvent) => onAddSectionClick?.(e, 1)}
             onPromptSubmit={(prompt: string) => onPromptSubmit(prompt, 1)}
@@ -2300,6 +2895,10 @@ function SiteCanvas({
                 : undefined
             }
           />
+          </div>
+          <FloatingSuggestionRow
+            visible={expandedDivider === 1 && activeDividerIndex !== 1}
+            />
         </div>
       )}
 
@@ -2309,7 +2908,6 @@ function SiteCanvas({
         sectionLabel="Text"
         onBlockPicked={onBlockPicked}
         disabled={focusedCanvas || isPanelOpen}
-        style={{ zIndex: 1 }}
       >
         <div aria-hidden="true" className="section-hover-zone" style={{ ...dissolveStyle, position: 'relative', height: splitHeight }}>
           {!isPanelOpen && !focusedCanvas && <EditSectionFab onClick={(e) => spawnBlackConfetti(e)} />}
