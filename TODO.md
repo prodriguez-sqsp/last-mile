@@ -52,6 +52,7 @@ Replace the universal `min-height: 600px` with type-aware minimums driven by `se
 
 ## Known Bugs
 - [ ] Fonts/Buttons card hover animations (`De()` helper) — pre-existing foundation issue where `De()` didn't reset. Patched in dist but needs source fix.
+- [ ] **Variant occasionally fails to generate** — empty gray slot among the otherwise-successful variants. Root cause: `useIdeaGeneration.ts` runs N parallel `executeRequest` calls inside `Promise.allSettled`. A single failing request (Anthropic `overloaded_error`, stream truncation mid-JSON, or malformed delta) silently leaves that position empty; the pipeline only flips to `error` phase when *all* ideas fail. Diagnostic: `[pipeline] Position N done. Content length: <low>` with no following `Idea emitted` line. Possible fixes: per-position retry with backoff, surface "1 of N failed" inline, add a "regenerate this slot" affordance, or bump `max_tokens`. Architecture context in `GENERATE_SECTION_DIVIDER.md` (this bug is in the pipeline, not the divider, but the divider doc lists current backlog).
 
 ## Post-Merge Ritual
 After any merge/pull that touches `vendor/` files:

@@ -315,20 +315,14 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
       position: 'relative',
       width: '100%',
       height: '100%',
-      background: '#E7E7E7',
+      // Pale warm-pink scrim per Figma node 30:3587 (was the gray #E7E7E7).
+      background: '#fdf6f6',
       zIndex: 10,
     }}>
-      {/* Inner shadow at top */}
-      <div style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: 40,
-        background: 'linear-gradient(to bottom, rgba(0,0,0,0.06) 0%, rgba(0,0,0,0.02) 30%, transparent 100%)',
-        pointerEvents: 'none',
-        zIndex: 1,
-      }} />
+      {/* Top inner shadow — replaced the old linear-gradient with the
+          Figma-specified inset box-shadow (inset 0 4px 27.1px rgba(0,0,0,0.11))
+          which is applied as a top-level overlay in buildGenerationContent
+          so it spans the whole scrim, not just the carousel. */}
 
       {/* Error message */}
       {error && (
@@ -350,7 +344,7 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
         <div style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(3, 1fr)',
-          gap: 12,
+          gap: 22,
           maxWidth: 1200,
           margin: '0 auto',
           padding: '0 24px',

@@ -23,11 +23,32 @@ export interface IdeaItem {
   _partial?: boolean
 }
 
+/** Coarse-grained phases the UI can subscribe to for status messaging. They
+ *  map onto observable points in `generate()` below — see the inline phase
+ *  transitions. The `briefCount` field is set when `phase === 'briefs-ready'`
+ *  and after, so the cycling status row can render "Creating briefs for your
+ *  N sections" with a real N. */
+export type PipelinePhase =
+  | 'idle'
+  | 'preflight'
+  | 'briefs-ready'
+  | 'requesting'
+  | 'streaming'
+  | 'applying'
+  | 'complete'
+  | 'error'
+
+export interface PipelineStatus {
+  phase: PipelinePhase
+  briefCount: number | null
+}
+
 export function useIdeaGeneration(apiKey: string) {
   const [ideas, setIdeas] = useState<IdeaItem[]>([])
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [activeDividerIndex, setActiveDividerIndex] = useState<number | null>(null)
+  const [status, setStatus] = useState<PipelineStatus>({ phase: 'idle', briefCount: null })
   const abortRef = useRef<AbortController | null>(null)
 
   // Pre-compute the image catalog (stable across renders)
@@ -40,6 +61,7 @@ export function useIdeaGeneration(apiKey: string) {
       setIsGenerating(false)
       setError(null)
       setActiveDividerIndex(null)
+      setStatus({ phase: 'idle', briefCount: null })
     }
   }, [activeDividerIndex])
 
@@ -60,6 +82,7 @@ export function useIdeaGeneration(apiKey: string) {
     setIdeas([])
     setIsGenerating(true)
     setError(null)
+    setStatus({ phase: 'preflight', briefCount: null })
 
     try {
       // --- Phase 1: Intent preflight ---
@@ -73,6 +96,7 @@ export function useIdeaGeneration(apiKey: string) {
         signal: controller.signal,
       })
       console.log('[pipeline] Intent briefs received:', briefs.map(b => b.label))
+      setStatus({ phase: 'briefs-ready', briefCount: briefs.length })
 
       if (controller.signal.aborted) return
 
@@ -109,6 +133,14 @@ export function useIdeaGeneration(apiKey: string) {
       }
 
       let ideasEmitted = 0
+      let firstStreamFlipped = false
+      // Flipped to 'requesting' synchronously before kicking off the parallel
+      // fetches; the first stream chunk flips it to 'streaming' inside
+      // executeRequest. Done this way (not before Promise.allSettled) so the
+      // status row shows "Thinking about which design techniques to use"
+      // during fetch-then-warmup, then flips to "Generating sections..." the
+      // moment the model starts producing tokens.
+      setStatus(s => ({ ...s, phase: 'requesting' }))
 
       const executeRequest = async (req: typeof requests[0]) => {
         if (req.delayMs > 0) {
@@ -157,6 +189,10 @@ export function useIdeaGeneration(apiKey: string) {
               }
               if (event.type === 'content_block_delta' && event.delta?.text) {
                 contentText += event.delta.text
+                if (!firstStreamFlipped) {
+                  firstStreamFlipped = true
+                  setStatus(s => ({ ...s, phase: 'streaming' }))
+                }
                 extractAndEmitIdeas(contentText, parsePos, (idea: IdeaItem, newPos: number) => {
                   parsePos = newPos
                   // Tag partials with the request's known position — each request
@@ -197,21 +233,31 @@ export function useIdeaGeneration(apiKey: string) {
 
       if (controller.signal.aborted) return
 
+      // Brief 'applying' beat after streams resolve, before complete — covers
+      // post-ingest transforms (sanitize bg, theme assign, canonicalize
+      // images) the consumer runs synchronously after each idea.
+      setStatus(s => ({ ...s, phase: 'applying' }))
+
       // Surface errors
       const failures = results.filter(r => r.status === 'rejected') as PromiseRejectedResult[]
       if (failures.length > 0) {
         const msg = failures[0].reason instanceof Error ? failures[0].reason.message : String(failures[0].reason)
         console.error('[pipeline] Generation error:', msg)
         setError(msg)
+        setStatus(s => ({ ...s, phase: 'error' }))
       } else if (ideasEmitted === 0) {
         console.error('[pipeline] No ideas parsed from successful responses')
         setError('No ideas generated — try a different prompt')
+        setStatus(s => ({ ...s, phase: 'error' }))
+      } else {
+        setStatus(s => ({ ...s, phase: 'complete' }))
       }
     } catch (err) {
       if (!controller.signal.aborted) {
         const msg = err instanceof Error ? err.message : 'Generation failed'
         console.error('[pipeline] Unexpected error:', msg)
         setError(msg)
+        setStatus(s => ({ ...s, phase: 'error' }))
       }
     } finally {
       if (!controller.signal.aborted) {
@@ -220,5 +266,5 @@ export function useIdeaGeneration(apiKey: string) {
     }
   }, [apiKey, imageCatalog])
 
-  return { ideas, isGenerating, error, generate, dismiss, activeDividerIndex }
+  return { ideas, isGenerating, error, generate, dismiss, activeDividerIndex, status }
 }

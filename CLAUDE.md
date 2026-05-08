@@ -14,6 +14,7 @@ A prototype of Squarespace's next-generation Code Block — a multi-file, React-
 - `src/pipeline/` — LLM generation pipeline (intent preflight → schema-first idea emission → streaming JSON parser)
 - `src/utils/ideaToComponent.ts` + `sanitizeSectionBackground.ts` + `sectionThemeAssignment.ts` + `canonicalizeImageUrls.ts` — post-ingest transforms and safety rails
 - `src/App.tsx` schema-apply effect — where schema field values are routed to the iframe DOM via `applyBinding()`
+- `GENERATE_SECTION_DIVIDER.md` — **Read before touching the chat / orb / split-mode experience.** Architecture guide for `src/components/GenerateSectionDivider/` — load-bearing patterns (persistent-orb, portal-to-body, CSS-var anchor), 8-state machine, integration touchpoints with App.tsx, gotchas to avoid, and how-to-extend (migrating divider 0, removing the legacy `TravelOrb`/`FollowUpChatPill`). For the historical session log of *why* this was built, see `CHANGELOG-generate-section-redesign.md`.
 
 ## Tech stack
 
