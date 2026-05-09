@@ -29,6 +29,9 @@ import { useFileManager } from './hooks/useFileManager'
 import IDEPanel from './components/IDEPanel'
 import IdeaCarousel from './components/IdeaCarousel'
 import { wrapSrcdoc } from './components/IdeaCarousel'
+import PreviewMode from './components/PreviewMode'
+import SectionToolbar from './components/SectionToolbar'
+import type { PreviewState, Annotation } from './components/PreviewMode/types'
 import { parseSectionTheme, assignDefaultTheme, ensureSectionThemeAttr, setSectionThemeAttr } from './utils/sectionThemeAssignment'
 import { canonicalizeImageUrls } from './utils/canonicalizeImageUrls'
 import { sanitizeSectionBackground } from './utils/sanitizeSectionBackground'
@@ -379,7 +382,25 @@ export default function App() {
     }
     return out
   }, [themeState.sectionAssignments, themeState.sectionThemes, themePalette])
-  const { ideas, isGenerating, error: ideaError, generate: generateIdeas, dismiss: dismissIdeas, activeDividerIndex, status: pipelineStatus } = useIdeaGeneration(apiKey)
+  const { ideas, isGenerating, error: ideaError, generate: generateIdeas, regenerateIdeaInPlace, dismiss: dismissIdeas, activeDividerIndex, status: pipelineStatus } = useIdeaGeneration(apiKey)
+  const [previewState, setPreviewState] = useState<PreviewState | null>(null)
+  // Iframe content height reported up by PreviewMode. Drives the gap div's
+  // height so the previewed section sits flush against the section below
+  // (no dead space) and matches the section's natural rendered height.
+  const [previewMeasuredHeight, setPreviewMeasuredHeight] = useState<number>(0)
+  // When true, the gap div skips its CSS height transition for the next
+  // height change. Set right before a Prev/Next swap so the section below
+  // snaps into place instead of animating; reset shortly after the new
+  // height lands. Initial thumb-to-preview entry keeps the transition.
+  const [gapSnapMode, setGapSnapMode] = useState(false)
+  useEffect(() => {
+    if (!gapSnapMode) return
+    // Reset shortly after the swap-driven height update has had a chance to
+    // settle — well over the typical iframe re-measure window so the new
+    // value lands while the transition is still 'none', then restores.
+    const t = window.setTimeout(() => setGapSnapMode(false), 800)
+    return () => window.clearTimeout(t)
+  }, [gapSnapMode])
   const [activePrompt, setActivePrompt] = useState('')
   const [keepDividerOpen, setKeepDividerOpen] = useState<number | null>(null)
   const [containerStyles, updateContainerStyles] = useContainerStyles()
@@ -797,6 +818,42 @@ export default function App() {
     }
   }, [isPanelOpen, activeSectionId, handleOpenIDE])
 
+  // Remove a committed inserted section. Functional path: drops the
+  // section from state. If it was active, also clears the active id —
+  // panel auto-closes on its own if no longer pointing at a real
+  // section.
+  const handleSectionRemove = useCallback((sectionId: string) => {
+    setInsertedSections(prev => prev.filter(s => s.id !== sectionId))
+    if (activeSectionId === sectionId) {
+      setActiveSectionId(null)
+    }
+  }, [activeSectionId])
+
+  // Re-enter Section Preview Mode for a committed inserted section.
+  // Wraps the section's content in a synthetic IdeaItem that
+  // PreviewMode reads via previewState.injectedIdea (so we don't have
+  // to backfill the cleared `ideas` array).
+  const handleSectionAskFollowUp = useCallback((sectionId: string) => {
+    const section = insertedSections.find(s => s.id === sectionId)
+    if (!section) return
+    const idea = {
+      id: section.id,
+      title: section.title,
+      htmlContent: section.html,
+      schema: section.providedSchema,
+      position: 0,
+    }
+    setPreviewState({
+      dividerIndex: section.dividerIndex,
+      position: 0,
+      annotations: [],
+      cardRect: null,
+      pillStartRect: null,
+      exiting: false,
+      injectedIdea: idea,
+    })
+  }, [insertedSections])
+
   const handleSectionVisibility = useCallback((sectionId: string, isVisible: boolean) => {
     if (!isVisible && sectionId === activeSectionId && isPanelOpen) {
       setIsPanelExiting(true)
@@ -946,6 +1003,13 @@ export default function App() {
           onPromptSubmit={handlePromptSubmit}
           onDismissIdeas={dismissIdeas}
           onIdeaTransform={handleIdeaTransform}
+          previewState={previewState}
+          setPreviewState={setPreviewState}
+          regenerateIdeaInPlace={regenerateIdeaInPlace}
+          previewMeasuredHeight={previewMeasuredHeight}
+          setPreviewMeasuredHeight={setPreviewMeasuredHeight}
+          gapSnapMode={gapSnapMode}
+          setGapSnapMode={setGapSnapMode}
           insertedSections={insertedSections}
           setInsertedSections={setInsertedSections}
           onInsertSection={handleInsertSection}
@@ -960,6 +1024,8 @@ export default function App() {
           sectionRefs={sectionRefs}
           onSectionVisibility={handleSectionVisibility}
           onSectionSelect={handleSectionSelect}
+          onSectionAskFollowUp={handleSectionAskFollowUp}
+          onSectionRemove={handleSectionRemove}
           isCarouselExiting={isCarouselExiting}
           onCarouselExitComplete={() => { dismissIdeas(activeDividerIndex!); setIsCarouselExiting(false) }}
           activePrompt={activePrompt}
@@ -1105,6 +1171,16 @@ export default function App() {
         }
         .section-hover-zone:hover .edit-section-fab-sticky {
           pointer-events: auto !important;
+        }
+        /* Inserted (committed) section gets a 2px blue ring on hover —
+           matches the vendor SectionWrapper affordance for hero / split
+           so a generated section, once added to the page, behaves like
+           every other section. Inset offset so the ring sits inside the
+           section's bounds instead of bleeding into the gaps above and
+           below. */
+        .inserted-section.section-hover-zone:hover {
+          outline: 2px solid #0072f0;
+          outline-offset: -2px;
         }
       `}</style>
       {/* Site Themes app-level overrides — card-level visual tweaks only.
@@ -1954,6 +2030,13 @@ function SiteCanvas({
   onPromptSubmit,
   onDismissIdeas,
   onIdeaTransform,
+  previewState,
+  setPreviewState,
+  regenerateIdeaInPlace,
+  previewMeasuredHeight,
+  setPreviewMeasuredHeight,
+  gapSnapMode,
+  setGapSnapMode,
   insertedSections,
   setInsertedSections: _setInsertedSections,
   onInsertSection,
@@ -1968,6 +2051,8 @@ function SiteCanvas({
   sectionRefs,
   onSectionVisibility,
   onSectionSelect,
+  onSectionAskFollowUp,
+  onSectionRemove,
   isCarouselExiting,
   onCarouselExitComplete,
   activePrompt = '',
@@ -2004,6 +2089,13 @@ function SiteCanvas({
   onPromptSubmit: (prompt: string, dividerIndex: number) => void
   onDismissIdeas: (dividerIndex: number) => void
   onIdeaTransform?: (htmlContent: string, title: string, sectionId: string) => void
+  previewState: PreviewState | null
+  setPreviewState: React.Dispatch<React.SetStateAction<PreviewState | null>>
+  regenerateIdeaInPlace: (position: number, dividerIndex: number, composedPrompt: string) => Promise<void>
+  previewMeasuredHeight: number
+  setPreviewMeasuredHeight: React.Dispatch<React.SetStateAction<number>>
+  gapSnapMode: boolean
+  setGapSnapMode: React.Dispatch<React.SetStateAction<boolean>>
   insertedSections: Array<{ id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string; providedSchema?: TabbedComponentSchema }>
   setInsertedSections: React.Dispatch<React.SetStateAction<Array<{ id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string; providedSchema?: TabbedComponentSchema }>>>
   onInsertSection: (sid: string, rawHtml: string, title: string, dividerIndex: number, schema?: TabbedComponentSchema) => void
@@ -2018,6 +2110,8 @@ function SiteCanvas({
   sectionRefs: React.MutableRefObject<Map<string, HTMLDivElement | null>>
   onSectionVisibility?: (sectionId: string, isVisible: boolean) => void
   onSectionSelect?: (sectionId: string) => void
+  onSectionAskFollowUp?: (sectionId: string) => void
+  onSectionRemove?: (sectionId: string) => void
   isCarouselExiting?: boolean
   onCarouselExitComplete?: () => void
   activePrompt?: string
@@ -2388,6 +2482,239 @@ function SiteCanvas({
     (activeDividerIndex === idx && (isGenerating || ideas.length > 0 || ideaError != null))
   const splitMode0 = isGenAt(0)
   const splitMode1 = isGenAt(1)
+
+  // Sorted, defined positions of the current ideas. Used by Prev/Next so
+  // navigation follows the intended variant order (1 → 2 → 3) regardless of
+  // the order ideas streamed into state.
+  const sortedIdeaPositions = ideas
+    .map(i => i.position)
+    .filter((p): p is number => p !== undefined)
+    .sort((a, b) => a - b)
+
+  // While Preview Mode is active, disable pointer-events on every existing
+  // section wrapper (hero, split, inserted sections, divider 0) so the user
+  // can't accidentally click into surrounding sections — only the preview
+  // iframe + bottom chrome are interactive. The preview iframe lives inside
+  // [data-divider="1"] (no [data-section-id] of its own), and the bottom
+  // chrome / comment modal / pins are portaled to <body>, so they're outside
+  // the disabled tree.
+  useEffect(() => {
+    if (previewState && !previewState.exiting) {
+      document.body.setAttribute('data-preview-active', 'true')
+    } else {
+      document.body.removeAttribute('data-preview-active')
+    }
+    return () => {
+      document.body.removeAttribute('data-preview-active')
+    }
+  }, [previewState])
+
+  // Reset measured height when leaving preview entirely so the next entry
+  // doesn't briefly inherit the previous section's height. On Prev/Next we
+  // intentionally keep the previous height — the new section's measurement
+  // will land within a frame or two and the gap transitions to it smoothly,
+  // which feels nicer than collapsing to a placeholder mid-swap.
+  useEffect(() => {
+    if (!previewState) setPreviewMeasuredHeight(0)
+  }, [previewState, setPreviewMeasuredHeight])
+
+  // Scroll the canvas so the preview slot's top is near the viewport top with
+  // a sliver of the previous section visible above. Mirrors the post-commit
+  // scrollToCenter pattern but anchors at the start of the preview rather
+  // than its center, since the user wants to read the previewed section
+  // top-down.
+  const previewScrollFiredRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!previewState || previewState.exiting) {
+      previewScrollFiredRef.current = null
+      return
+    }
+    const key = `${previewState.dividerIndex}:${previewState.position}`
+    if (previewScrollFiredRef.current === key) return
+    previewScrollFiredRef.current = key
+    const wrapper = dividerWrapperRefs.current[previewState.dividerIndex]
+    const scroller = canvasRef.current
+    if (!wrapper || !scroller) return
+    // Defer to allow the gap-div height transition + morph to begin.
+    const t = window.setTimeout(() => {
+      const wr = wrapper.getBoundingClientRect()
+      const sr = scroller.getBoundingClientRect()
+      const elTop = wr.top - sr.top + scroller.scrollTop
+      // 80px sliver above for context.
+      scroller.scrollTo({ top: Math.max(0, elTop - 80), behavior: 'smooth' })
+    }, 60)
+    return () => window.clearTimeout(t)
+  }, [previewState])
+
+  // Esc while previewing = full dismiss (gap collapses to 0). The top-level
+  // App Esc handler also dismisses ideas; we null previewState immediately
+  // so the gap height drops out of the previewGapHeight branch and the
+  // existing height transition collapses it. (All Variants — distinct UX —
+  // still routes through the reverse morph.)
+  useEffect(() => {
+    if (!previewState) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT')) return
+      setPreviewState(null)
+      setPreviewMeasuredHeight(0)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [previewState, setPreviewState, setPreviewMeasuredHeight])
+
+  // Safety net: if anything else clears `ideas` while a preview is open
+  // (Esc was the path that exposed this, but other dismiss paths could
+  // hit it too), the previewed idea no longer exists → PreviewMode would
+  // unmount before its reverse morph could fire onExitComplete, leaving
+  // previewState non-null and the gap stuck at preview height. Catch
+  // that case and collapse cleanly.
+  useEffect(() => {
+    if (previewState && ideas.length === 0 && !previewState.injectedIdea) {
+      setPreviewState(null)
+      setPreviewMeasuredHeight(0)
+    }
+  }, [ideas.length, previewState, setPreviewState, setPreviewMeasuredHeight])
+
+  // ── Preview Mode helpers ──────────────────────────────────────────────────
+  // Placeholder height while the preview iframe is loading and hasn't yet
+  // reported its measured content height. Once measured, the gap matches
+  // the section's natural height for a flush, gap-free layout.
+  const PREVIEW_PLACEHOLDER_HEIGHT = 600
+  const isPreviewingAt = (dividerIndex: number) =>
+    previewState !== null && previewState.dividerIndex === dividerIndex
+  const previewIdeaForActive = previewState
+    ? (previewState.injectedIdea ?? ideas.find(i => i.position === previewState.position) ?? null)
+    : null
+  const previewGapHeight = previewMeasuredHeight > 0
+    ? previewMeasuredHeight
+    : PREVIEW_PLACEHOLDER_HEIGHT
+  // Gap target during preview. When exiting, immediately collapse to the
+  // carousel size (350) so the section below starts moving up in PARALLEL
+  // with the reverse morph — not after it. The PreviewMode overlay holds
+  // its own size during exit (see its outer container) so the morph
+  // doesn't get squeezed by the shrinking gap.
+  const previewModeGapTarget = previewState && previewState.exiting
+    ? 350
+    : previewGapHeight
+
+  // Commit the previewed (or directly-tapped) idea to the page. Runs the
+  // existing scroll-to-section animation so the user lands at section top
+  // with a sliver of context above. Same UX as committing today; lifted out
+  // so both the legacy direct-tap path and the Preview Mode "Add to Page"
+  // button reuse it.
+  const commitIdeaToPage = (idea: import('./hooks/useIdeaGeneration').IdeaItem, dividerIndex: number) => {
+    if (!idea.htmlContent) return
+    // If this idea was wrapped from an existing committed section (the
+    // Ask Follow Up path stamps idea.id with the section's id), update
+    // that section in place rather than inserting a duplicate.
+    const existing = idea.id ? insertedSections.find(s => s.id === idea.id) : null
+    if (existing) {
+      const canonical = canonicalizeImageUrls(idea.htmlContent)
+      const sanitized = sanitizeSectionBackground(canonical, existing.id)
+      const parsedTheme = parseSectionTheme(sanitized)
+      const themeId = parsedTheme ?? sectionThemeIds[existing.id] ?? assignDefaultTheme(0)
+      const html = ensureSectionThemeAttr(sanitized, themeId)
+      _setInsertedSections(prev => prev.map(s =>
+        s.id === existing.id
+          ? { ...s, html, providedSchema: idea.schema, schemaValues: {}, title: truncateTitle(idea.title || s.title) }
+          : s
+      ))
+      onDismissIdeas(dividerIndex)
+      return
+    }
+    const sid = `idea-${Date.now()}`
+    const title = truncateTitle(idea.title || 'Section')
+    const wrapper = dividerWrapperRefs.current[dividerIndex]
+    const scroller = canvasRef.current
+    let carouselViewportCenterY = 0
+    if (wrapper && scroller) {
+      const wr = wrapper.getBoundingClientRect()
+      const sr = scroller.getBoundingClientRect()
+      carouselViewportCenterY = wr.top + wr.height / 2 - sr.top
+    }
+    onInsertSection(sid, idea.htmlContent!, title, dividerIndex, idea.schema)
+    onDismissIdeas(dividerIndex)
+    onIdeaTransform?.(idea.htmlContent!, title, sid)
+    const scrollToCenter = (attempt = 0) => {
+      const el = sectionRefs.current.get(sid)
+      if (!el || !scroller) {
+        if (attempt < 30) setTimeout(() => scrollToCenter(attempt + 1), 100)
+        return
+      }
+      const iframe = el.querySelector('iframe')
+      let contentH = 0
+      try {
+        const doc = iframe?.contentDocument
+        if (doc) contentH = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0)
+      } catch {}
+      if (contentH < 10 && attempt < 30) {
+        setTimeout(() => scrollToCenter(attempt + 1), 100)
+        return
+      }
+      const elTop = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+      const sectionCenterOffset = contentH / 2
+      const scrollTarget = elTop + sectionCenterOffset - carouselViewportCenterY
+      scroller.scrollTo({ top: Math.max(0, scrollTarget), behavior: 'smooth' })
+    }
+    scrollToCenter()
+  }
+
+  // Compose the LLM refinement prompt for in-place regen. The model is
+  // given the existing HTML + schema as the baseline and instructed to
+  // re-emit them with ONLY the commented changes applied — everything
+  // else stays byte-identical. Without the existing HTML as context the
+  // model has nothing to "preserve" and regenerates from scratch
+  // (different layout, different copy, different palette), which is
+  // exactly what users don't want when they're iterating on a chosen
+  // variant. Free-text follow-ups can still request broader changes,
+  // but only when explicit.
+  const composeRefinementPrompt = (
+    idea: import('./hooks/useIdeaGeneration').IdeaItem,
+    annotations: Annotation[],
+    followUp: string,
+  ): string => {
+    const lines: string[] = []
+    lines.push(`Refine the existing "${idea.title ?? 'section'}" section in place.`)
+    lines.push('')
+    lines.push('CRITICAL — preserve the section as-is:')
+    lines.push('1. Use the EXISTING HTML below as the baseline. Re-emit it nearly verbatim.')
+    lines.push('2. Layout, structure, typography, color palette, spacing, imagery, animations, scripts, and interactive behavior MUST remain identical.')
+    lines.push('3. Apply ONLY the changes explicitly requested below (annotations + the follow-up note, if any).')
+    lines.push('4. Re-emit the schema with the same field names, types, bindings, and tab assignments. Update only values referenced by the requested changes.')
+    lines.push('5. Do NOT redesign, restyle, restructure, swap copy, or substitute imagery beyond the requested changes — even if you think a different choice would be "better".')
+    lines.push('')
+    if (idea.htmlContent) {
+      lines.push('EXISTING HTML (the baseline — preserve verbatim except where the requested changes apply):')
+      lines.push('```html')
+      lines.push(idea.htmlContent)
+      lines.push('```')
+      lines.push('')
+    }
+    if (idea.schema) {
+      lines.push('EXISTING SCHEMA (preserve fields, types, bindings, tabs):')
+      lines.push('```json')
+      lines.push(JSON.stringify(idea.schema))
+      lines.push('```')
+      lines.push('')
+    }
+    if (annotations.length > 0) {
+      lines.push('Requested changes — element-specific comments. Apply ONLY these to the listed elements:')
+      for (const a of annotations) {
+        const schemaSuffix = a.target.schemaField ? ` (schema field: ${a.target.schemaField})` : ''
+        lines.push(`- <${a.target.tagName}>${schemaSuffix} "${a.target.label}": ${a.comment}`)
+      }
+      lines.push('')
+    }
+    if (followUp) {
+      lines.push(`Additional follow-up note (apply only if it explicitly requests a change; do NOT use it as license to redesign unrelated parts of the section): ${followUp}`)
+    }
+    if (annotations.length === 0 && !followUp) {
+      lines.push('No specific changes requested — re-emit the section unchanged.')
+    }
+    return lines.join('\n')
+  }
   const floatWrapStyle = (split: boolean): CSSProperties => split
     ? { position: 'relative' as const }
     : { position: 'relative' as const, height: 0, overflow: 'visible' as const, zIndex: 50 }
@@ -2481,6 +2808,76 @@ function SiteCanvas({
       }
       [data-divider][data-state="idle"] [style*="height: 1px"][style*="background: rgba(255"] {
         opacity: 0 !important;
+      }
+      /* Preview Mode: lock down every section wrapper outside the preview
+         slot. The preview iframe lives inside [data-divider="1"] without a
+         [data-section-id] of its own, and the bottom chrome / comment
+         modal / pins are portaled to <body>, so neither matches these
+         selectors. Surrounding sections (hero, split, inserted) all carry
+         data-section-id; divider 0 carries data-divider="0".
+
+         The :has(> [data-section-id]) selector also disables vendor's
+         SectionWrapper outer div — it owns the section-level hover state
+         that surfaces the Add Block toolbar + outline border. Without
+         this, pointer-events:none on the inner [data-section-id] still
+         leaves the vendor wrapper hot. */
+      body[data-preview-active="true"] [data-section-id],
+      body[data-preview-active="true"] :has(> [data-section-id]),
+      body[data-preview-active="true"] [data-divider="0"] {
+        pointer-events: none !important;
+        user-select: none !important;
+      }
+      /* Re-enable pointer-events for the divider 1 subtree — :has(>
+         [data-section-id]) will also match the canvas scroller (since
+         InsertedSection wrappers carry data-section-id directly), which
+         would otherwise cascade pointer-events:none into the preview
+         iframe. The carve-out restores interactivity for the preview
+         and its descendants. */
+      body[data-preview-active="true"] [data-divider="1"],
+      body[data-preview-active="true"] [data-divider="1"] * {
+        pointer-events: auto !important;
+        user-select: auto !important;
+      }
+      /* Hide the GenerateSectionDivider's chat pill (and its glow) during
+         preview — BottomChrome takes over with the same component. The
+         FLIP morph anchored to the captured rect makes it feel like a
+         single pill traveling from the seam to the docked position. The
+         carve-out via [data-bottom-chrome="1"] keeps BottomChrome's pill
+         visible. */
+      body[data-preview-active="true"] .chat-glow-wrap {
+        opacity: 0 !important;
+        pointer-events: none !important;
+        transition: opacity 200ms ease !important;
+      }
+      body[data-preview-active="true"] [data-bottom-chrome="1"] .chat-glow-wrap {
+        opacity: 1 !important;
+        pointer-events: auto !important;
+      }
+      /* Hide section-hover affordances (Edit Section FAB) on every
+         surrounding section in Preview Mode. The pointer-events lockdown
+         above already prevents :hover from firing, but be explicit so any
+         JS-driven hover state can't show the FAB either. */
+      body[data-preview-active="true"] .edit-section-fab,
+      body[data-preview-active="true"] .edit-section-fab-sticky {
+        display: none !important;
+      }
+      /* Hide GenerateSectionDivider's closed-state row (AddSectionButton
+         + orb slot) and its PersistentOrb, anchored at the section seam.
+         Targeted via :has + aria-label to avoid an invasive prop refactor.
+         The orb is restored when previewState clears. */
+      body[data-preview-active="true"] div:has(> [data-orb-slot]),
+      body[data-preview-active="true"] [aria-label="Open generate-section chat"],
+      body[data-preview-active="true"] [aria-label="Submit prompt"],
+      body[data-preview-active="true"] [aria-label="Generating sections"] {
+        opacity: 0 !important;
+        pointer-events: none !important;
+        transition: opacity 200ms ease !important;
+      }
+      /* Carve-out: BottomChrome's submit orb shares the "Submit prompt"
+         label, so re-enable it inside the bottom-chrome region. */
+      body[data-preview-active="true"] [data-bottom-chrome="1"] [aria-label="Submit"] {
+        opacity: 1 !important;
+        pointer-events: auto !important;
       }
       /* While a chip-hover ghost-type is in progress, render the textarea's
          characters in secondary gray. Committing (tap) clears data-ghosted so
@@ -2942,7 +3339,14 @@ function SiteCanvas({
           seam — natural "add another section" position. New sections
           insert into the array, which (via JSX order) places them
           ABOVE the divider wrapper. */}
-      {insertedSections.filter(s => s.dividerIndex === 1).map(s => (
+      {insertedSections
+        .filter(s => s.dividerIndex === 1)
+        // Hide the source section while it's being previewed via "Ask
+        // Follow Up" — PreviewMode renders the same content as an
+        // overlay in the divider 1 gap, so leaving the InsertedSection
+        // visible would duplicate it on screen.
+        .filter(s => previewState?.injectedIdea?.id !== s.id)
+        .map(s => (
         <InsertedSection
           key={s.id}
           sectionId={s.id}
@@ -2954,6 +3358,8 @@ function SiteCanvas({
           wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
           onVisibilityChange={onSectionVisibility}
           onSelect={onSectionSelect}
+          onAskFollowUp={onSectionAskFollowUp}
+          onRemove={onSectionRemove}
           isPanelOpen={isPanelOpen}
           chatOpen={divider1ChatOpen}
           palette={palette}
@@ -2983,51 +3389,114 @@ function SiteCanvas({
         {/* Generation gap — height-transitions 0 ↔ 350 over 400ms so
             the section split is animated rather than snapping. */}
         <div style={{
-          height: splitMode1 ? 350 : 0,
+          height: isPreviewingAt(1) ? previewModeGapTarget : (splitMode1 ? 350 : 0),
           overflow: 'hidden',
-          transition: 'height 400ms cubic-bezier(0.25, 0.1, 0.25, 1)',
+          position: 'relative',
+          // Snap (no animation) during a Prev/Next swap so the section
+          // below repositions instantly. Initial thumb-to-preview entry,
+          // exit, and carousel show/hide all keep the smooth transition.
+          transition: gapSnapMode ? 'none' : 'height 400ms cubic-bezier(0.25, 0.1, 0.25, 1)',
         }}>
+          {/* Carousel layer — stays mounted while in split mode so its
+              entry animation (cards staggering in with the pink scrim)
+              only runs once on initial generation. Returning from a
+              preview no longer remounts/restages it. */}
           {splitMode1 && (
             keepDividerOpen === 1
               ? <KeepOpenPlaceholder />
-              : buildGenerationContent(1, <IdeaCarousel palette={palette} buttonPack={buttonPack} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea) => {
-                  if (!idea.htmlContent) return
-                  const sid = `idea-${Date.now()}`
-                  const title = truncateTitle(idea.title || 'Section')
-                  const wrapper = dividerWrapperRefs.current[1]
-                  const scroller = canvasRef.current
-                  let carouselViewportCenterY = 0
-                  if (wrapper && scroller) {
-                    const wr = wrapper.getBoundingClientRect()
-                    const sr = scroller.getBoundingClientRect()
-                    carouselViewportCenterY = wr.top + wr.height / 2 - sr.top
-                  }
-                  onInsertSection(sid, idea.htmlContent!, title, 1, idea.schema)
-                  onDismissIdeas(1)
-                  onIdeaTransform?.(idea.htmlContent!, title, sid)
-                  const scrollToCenter = (attempt = 0) => {
-                    const el = sectionRefs.current.get(sid)
-                    if (!el || !scroller) {
-                      if (attempt < 30) setTimeout(() => scrollToCenter(attempt + 1), 100)
-                      return
-                    }
-                    const iframe = el.querySelector('iframe')
-                    let contentH = 0
-                    try {
-                      const doc = iframe?.contentDocument
-                      if (doc) contentH = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0)
-                    } catch {}
-                    if (contentH < 10 && attempt < 30) {
-                      setTimeout(() => scrollToCenter(attempt + 1), 100)
-                      return
-                    }
-                    const elTop = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
-                    const sectionCenterOffset = contentH / 2
-                    const scrollTarget = elTop + sectionCenterOffset - carouselViewportCenterY
-                    scroller.scrollTo({ top: Math.max(0, scrollTarget), behavior: 'smooth' })
-                  }
-                  scrollToCenter()
+              : buildGenerationContent(1, <IdeaCarousel palette={palette} buttonPack={buttonPack} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea, cardRect) => {
+                  if (!idea.htmlContent || idea.position === undefined) return
+                  // Capture the GSD chat-pill's current rect so BottomChrome
+                  // can FLIP-morph from there to its docked position — same
+                  // pill component, continuous spatial path.
+                  const pillEl = document.querySelector<HTMLElement>('.chat-glow-wrap')
+                  const pr = pillEl?.getBoundingClientRect() ?? null
+                  const pillStartRect = pr
+                    ? { top: pr.top, left: pr.left, width: pr.width, height: pr.height }
+                    : null
+                  setPreviewState({
+                    dividerIndex: 1,
+                    position: idea.position,
+                    annotations: [],
+                    cardRect: { top: cardRect.top, left: cardRect.left, width: cardRect.width, height: cardRect.height },
+                    pillStartRect,
+                    exiting: false,
+                  })
                 }} />)
+          )}
+
+          {/* Preview overlay — absolute-positioned cover. Carousel stays
+              behind (its root has zIndex:10 for the pink scrim — overlay
+              must sit above that). When this unmounts on exit the
+              carousel is already visible (no flash, no re-staggered
+              entry). The overlay's height holds at previewGapHeight
+              (not the shrinking gap) during exit so the reverse morph
+              isn't squeezed; the bottom extends past the gap and clips
+              via overflow:hidden. */}
+          {isPreviewingAt(1) && previewIdeaForActive && (
+            <div style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: previewGapHeight,
+              zIndex: 20,
+            }}>
+              <PreviewMode
+                idea={previewIdeaForActive}
+                position={previewState!.position}
+                totalVariants={ideas.length}
+                palette={palette}
+                buttonPack={buttonPack}
+                isRegenerating={previewIdeaForActive?._partial === true}
+                annotations={previewState!.annotations}
+                cardRect={previewState!.cardRect}
+                pillStartRect={previewState!.pillStartRect}
+                exiting={previewState!.exiting}
+                onExitComplete={() => setPreviewState(null)}
+                onHeightChange={setPreviewMeasuredHeight}
+                onAnnotationsChange={(annotations) =>
+                  setPreviewState(prev => prev ? { ...prev, annotations } : prev)
+                }
+                onAllVariants={() => setPreviewState(prev => prev ? { ...prev, exiting: true } : prev)}
+                onPrev={() => {
+                  if (sortedIdeaPositions.length < 2) return
+                  const idx = sortedIdeaPositions.indexOf(previewState!.position)
+                  if (idx === -1) return
+                  const prevPos = sortedIdeaPositions[(idx - 1 + sortedIdeaPositions.length) % sortedIdeaPositions.length]
+                  setGapSnapMode(true)
+                  setPreviewState(prev => prev ? { ...prev, position: prevPos, annotations: [] } : prev)
+                }}
+                onNext={() => {
+                  if (sortedIdeaPositions.length < 2) return
+                  const idx = sortedIdeaPositions.indexOf(previewState!.position)
+                  if (idx === -1) return
+                  const nextPos = sortedIdeaPositions[(idx + 1) % sortedIdeaPositions.length]
+                  setGapSnapMode(true)
+                  setPreviewState(prev => prev ? { ...prev, position: nextPos, annotations: [] } : prev)
+                }}
+                onAddToPage={() => {
+                  // Skip the reverse morph on commit; the new section appears
+                  // in flow above the divider, which is the visual destination
+                  // anyway. Going through exit-morph would feel wrong (the
+                  // user is committing, not abandoning).
+                  const idea = previewIdeaForActive
+                  setPreviewState(null)
+                  if (idea) commitIdeaToPage(idea, 1)
+                }}
+                onRegenerate={(followUp) => {
+                  if (!previewIdeaForActive) return
+                  const composed = composeRefinementPrompt(
+                    previewIdeaForActive,
+                    previewState!.annotations,
+                    followUp,
+                  )
+                  regenerateIdeaInPlace(previewState!.position, 1, composed).then(() => {
+                    setPreviewState(prev => prev ? { ...prev, annotations: [] } : prev)
+                  })
+                }}
+              />
+            </div>
           )}
         </div>
         <GenerateSectionDivider
@@ -3388,7 +3857,7 @@ function EditSectionFab({ onClick }: { onClick: (e: React.MouseEvent) => void })
   )
 }
 
-function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelOpen = false, chatOpen = false, schema, schemaValues, containerStyles, wrapperRef, onVisibilityChange, onSelect, palette, buttonPack, themeBg, sectionThemeId }: {
+function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelOpen = false, chatOpen = false, schema, schemaValues, containerStyles, wrapperRef, onVisibilityChange, onSelect, onAskFollowUp, onRemove, palette, buttonPack, themeBg, sectionThemeId }: {
   sectionId: string
   html: string
   activeSectionId?: string | null
@@ -3403,6 +3872,8 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
   wrapperRef?: (el: HTMLDivElement | null) => void
   onVisibilityChange?: (sectionId: string, isVisible: boolean) => void
   onSelect?: (sectionId: string) => void
+  onAskFollowUp?: (sectionId: string) => void
+  onRemove?: (sectionId: string) => void
   palette?: string[]
   buttonPack?: ButtonPack
   /** Resolved background color for the section's current color theme. Drives
@@ -3983,9 +4454,20 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      {/* Edit Section FAB — sticky top-right, pins within section bounds on scroll */}
+      {/* Section toolbar — sticky top-right, surfaces Edit Section,
+          Ask Follow Up (re-enters Preview Mode), the placeholder tools,
+          and Remove (deletes the section). Pinned within section bounds
+          on scroll via the same .edit-section-fab-sticky CSS hook. */}
       {!isEditorOpen && !chatOpen && (
-        <EditSectionFab onClick={() => { onSelect?.(sectionId) }} />
+        <SectionToolbar
+          onEditSection={() => { onSelect?.(sectionId) }}
+          onAskFollowUp={() => { onAskFollowUp?.(sectionId) }}
+          onDuplicate={(e) => spawnBlackConfetti(e)}
+          onLike={(e) => spawnBlackConfetti(e)}
+          onMoveUp={(e) => spawnBlackConfetti(e)}
+          onMoveDown={(e) => spawnBlackConfetti(e)}
+          onRemove={() => { onRemove?.(sectionId) }}
+        />
       )}
       <iframe
         ref={ref}

@@ -84,6 +84,10 @@ interface PillChromeProps {
    *  it tracks the pill's bottom-right corner as the pill expands,
    *  matching the in-pill `+` button which is anchored at bottom:6. */
   onPillHeightChange?: (height: number) => void
+  /** Suppresses the in-pill VariantsCounter. Used by Preview Mode where
+   *  the user is refining a single chosen variant — variant count isn't
+   *  a meaningful control there. */
+  hideVariantsCounter?: boolean
 }
 
 /** Default sample items shown in the test page when no `attachMenuItems`
@@ -127,6 +131,7 @@ const PillChrome = forwardRef<PillChromeHandle, PillChromeProps>(function PillCh
     attachMenuItems,
     onEffectiveSubmitActiveChange,
     onPillHeightChange,
+    hideVariantsCounter = false,
   },
   ref,
 ) {
@@ -449,15 +454,17 @@ const PillChrome = forwardRef<PillChromeHandle, PillChromeProps>(function PillCh
             and renders above it (zIndex set on the counter directly).
             The CSS rules drive visibility from the wrap's
             `:has([data-submit-state="active"])` selector. */}
-        <div style={{ position: 'absolute', inset: 0, zIndex: 3, pointerEvents: 'none' }}>
-          <div style={{ pointerEvents: 'auto' }}>
-            <VariantsCounter
-              count={variantCount}
-              onChange={(n) => onVariantCountChange?.(n)}
-              onHoverChange={onCounterHoverChange}
-            />
+        {!hideVariantsCounter && (
+          <div style={{ position: 'absolute', inset: 0, zIndex: 3, pointerEvents: 'none' }}>
+            <div style={{ pointerEvents: 'auto' }}>
+              <VariantsCounter
+                count={variantCount}
+                onChange={(n) => onVariantCountChange?.(n)}
+                onHoverChange={onCounterHoverChange}
+              />
+            </div>
           </div>
-        </div>
+        )}
       </div>
       {/* Attach-context dropdown — rendered as a sibling of the inner
           pill so it isn't clipped by `overflow: hidden`. Positioned
@@ -502,8 +509,12 @@ const PillChrome = forwardRef<PillChromeHandle, PillChromeProps>(function PillCh
       {/* SubmitTooltip — abs-positioned with left:100% off the wrap's
           right edge. Visible while the orb (data-submit-hovered) OR
           the counter is hovered (existing CSS rule handles the latter,
-          our injected bridge rule handles the former). */}
-      <SubmitTooltip credits={variantCount * CREDITS_PER_VARIANT} label={null} />
+          our injected bridge rule handles the former). Hidden in Preview
+          Mode (hideVariantsCounter) since the credit calculation is
+          anchored to variantCount, which isn't meaningful there. */}
+      {!hideVariantsCounter && (
+        <SubmitTooltip credits={variantCount * CREDITS_PER_VARIANT} label={null} />
+      )}
     </div>
   )
 })

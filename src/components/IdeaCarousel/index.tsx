@@ -7,6 +7,7 @@ import {
   type ButtonPack,
 } from 'site-builder-foundation'
 import { canonicalizeImageUrls } from '../../utils/canonicalizeImageUrls'
+import { IFRAME_ELEMENT_INTERACTION } from '../../utils/iframeElementInteraction'
 
 // Default palette matches the clarkson_pink ThemePack for when no live
 // palette is passed (e.g. address-bar section thumbnails that don't have
@@ -175,7 +176,7 @@ export function wrapSrcdoc(
   // Button pack CSS last so it can reference the `--theme-button-bg` /
   // `--theme-button-text` custom properties set up by themeStyle above.
   const buttonStyle = emitButtonPackStyleTag(buttonPack)
-  const shims = IFRAME_JS_SHIMS + IFRAME_SCHEMA_SHIM + IFRAME_BRAND_CSS + themeStyle + buttonStyle
+  const shims = IFRAME_JS_SHIMS + IFRAME_SCHEMA_SHIM + IFRAME_ELEMENT_INTERACTION + IFRAME_BRAND_CSS + themeStyle + buttonStyle
   if (patched.includes('<head>')) {
     return patched.replace('<head>', '<head>' + shims)
   }
@@ -253,11 +254,13 @@ function IdeaCard({ idea, onSelect, index = 0, exiting = false, palette, buttonP
       }}
       onMouseEnter={e => {
         e.currentTarget.style.boxShadow = '0px 12px 28px 0px rgba(0,0,0,0.1), 0px 4px 10px 0px rgba(0,0,0,0.06)'
-        e.currentTarget.style.transform = 'translateY(-2px)'
+        e.currentTarget.style.transform = 'scale(1.02)'
+        e.currentTarget.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease'
       }}
       onMouseLeave={e => {
         e.currentTarget.style.boxShadow = cardStyle.boxShadow as string
-        e.currentTarget.style.transform = 'translateY(0)'
+        e.currentTarget.style.transform = 'scale(1)'
+        e.currentTarget.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease'
       }}
     >
       {previewReady && idea.htmlContent ? (

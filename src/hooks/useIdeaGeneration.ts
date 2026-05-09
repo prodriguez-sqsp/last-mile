@@ -266,5 +266,125 @@ export function useIdeaGeneration(apiKey: string) {
     }
   }, [apiKey, imageCatalog])
 
-  return { ideas, isGenerating, error, generate, dismiss, activeDividerIndex, status }
+  // Refine a single variant in place. Used by Preview Mode when the user
+  // submits comments / a follow-up. Skips intent preflight; the caller has
+  // already composed the refinement prompt (typically with annotation text
+  // and the load-bearing "Keep ALL elements that are NOT listed below…"
+  // sentence). Streams into the existing position slot, leaving the other
+  // variants untouched.
+  const regenerateIdeaInPlace = useCallback(async (
+    position: number,
+    dividerIndex: number,
+    composedPrompt: string,
+  ) => {
+    if (!apiKey) {
+      setError('Set your Anthropic API key in the toolbar first')
+      return
+    }
+
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+
+    setActiveDividerIndex(dividerIndex)
+    setIsGenerating(true)
+    setError(null)
+    setStatus({ phase: 'streaming', briefCount: 1 })
+
+    try {
+      const systemPrompt = buildSystemPrompt(
+        context.llmContext,
+        context.cssVariables,
+        imageCatalog,
+      )
+
+      const positionConfig =
+        DEFAULT_POSITIONS.find(p => p.position === position) ?? DEFAULT_POSITIONS[0]
+
+      const requests = buildGenerateIdeaRequests({
+        prompt: composedPrompt,
+        systemPrompt,
+        apiKey,
+        intentBriefs: [composedPrompt],
+        config: { positions: [positionConfig] },
+      })
+
+      for (const req of requests) {
+        const headers = req.init.headers as Record<string, string>
+        headers['anthropic-dangerous-direct-browser-access'] = 'true'
+        req.init.signal = controller.signal
+      }
+
+      // Mark the slot in-flight so the preview iframe can show a loading
+      // state if it wants. We keep the existing title/description so the
+      // chrome doesn't flash empty.
+      setIdeas(prev => prev.map(i =>
+        i.position === position
+          ? { ...i, _partial: true, htmlContent: '' }
+          : i,
+      ))
+
+      const req = requests[0]
+      const response = await fetchWithRetry(req.url, req.init)
+      if (!response.ok) {
+        const text = await response.text()
+        throw new Error(`API error ${response.status}: ${text}`)
+      }
+
+      const reader = response.body!.getReader()
+      const decoder = new TextDecoder()
+      let sseBuffer = ''
+      let contentText = ''
+      let parsePos = 0
+
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        sseBuffer += decoder.decode(value, { stream: true })
+        const chunks = sseBuffer.split('\n\n')
+        sseBuffer = chunks.pop()!
+        for (const chunk of chunks) {
+          const trimmed = chunk.trim()
+          const dataLine = trimmed.split('\n').find(l => l.startsWith('data: '))
+          if (!dataLine) continue
+          const data = dataLine.slice(6)
+          if (data === '[DONE]') continue
+          try {
+            const event = JSON.parse(data)
+            if (event.type === 'error') {
+              throw new Error(event.error?.message || 'Stream error')
+            }
+            if (event.type === 'content_block_delta' && event.delta?.text) {
+              contentText += event.delta.text
+              extractAndEmitIdeas(contentText, parsePos, (idea: IdeaItem, newPos: number) => {
+                parsePos = newPos
+                if (idea.position === undefined) idea.position = req.position
+                setIdeas(prev => prev.map(i =>
+                  i.position === idea.position ? idea : i,
+                ))
+              })
+            }
+          } catch (e) {
+            if (!(e instanceof SyntaxError)) throw e
+          }
+        }
+      }
+
+      if (controller.signal.aborted) return
+      setStatus({ phase: 'complete', briefCount: 1 })
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        const msg = err instanceof Error ? err.message : 'Regeneration failed'
+        console.error('[pipeline] Regenerate error:', msg)
+        setError(msg)
+        setStatus(s => ({ ...s, phase: 'error' }))
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsGenerating(false)
+      }
+    }
+  }, [apiKey, imageCatalog])
+
+  return { ideas, isGenerating, error, generate, regenerateIdeaInPlace, dismiss, activeDividerIndex, status }
 }
