@@ -125,6 +125,19 @@ function FluidStyles() {
         line-height: 1.55;
         margin: 0;
       }
+      /* Value-prop paragraphs and similar editorial captions use Geist Mono
+         (matches the demo's monospace body voice in section 2). */
+      .river-body--mono {
+        font-family: ${GEIST_MONO};
+        font-weight: 400;
+        font-size: 14px;
+        line-height: 1.7;
+        letter-spacing: 0;
+        margin: 0;
+        text-align: justify;
+        hyphens: auto;
+        -webkit-hyphens: auto;
+      }
       .river-stat-big {
         font-family: ${GEIST};
         font-weight: 300;
@@ -141,17 +154,25 @@ function FluidStyles() {
         opacity: 0.55;
         margin: 0;
       }
+      /* All images on River pages get a soft, consistent corner radius
+         that matches the demo's photography treatment. */
+      .river-image {
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      /* Pill button — fully rounded corners per River template style. */
       .river-btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        padding: 14px 24px;
+        padding: 14px 26px;
         font-family: ${GEIST};
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 500;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
+        letter-spacing: 0;
+        text-transform: none;
         border: 1px solid currentColor;
+        border-radius: 9999px;
         background: transparent;
         color: currentColor;
         cursor: default;
@@ -163,6 +184,14 @@ function FluidStyles() {
         border-color: currentColor;
       }
       .river-btn--fill > span { color: var(--river-btn-text, ${NEAR_BLACK}); }
+      .river-btn--sm {
+        padding: 11px 20px;
+        font-size: 12px;
+      }
+      .river-btn--lg {
+        padding: 18px 32px;
+        font-size: 15px;
+      }
     `}</style>
   )
 }
@@ -282,6 +311,29 @@ function Shape({ area, color = CREAM }: { area: string; color?: string }) {
   return <div style={{ gridArea: area, background: color }} />
 }
 
+// Value-section icon — 88px line-art glyph darkened with a CSS filter so the
+// pale PNG renders as confident dark stroke on cream. The icon sits in a
+// fixed-size cell; the bottom edge aligns with the paragraph below it.
+function ValueIcon({ area, src }: { area: string; src: string }) {
+  return (
+    <Block area={area} vAlign="flex-end" hAlign="flex-start">
+      <img
+        src={ASSET(src)}
+        alt=""
+        style={{
+          width: 88,
+          height: 88,
+          objectFit: 'contain',
+          display: 'block',
+          // Force the pale line-art to render as near-black on the cream bg.
+          filter: 'brightness(0)',
+          opacity: 0.92,
+        }}
+      />
+    </Block>
+  )
+}
+
 // ── §1 HERO ──────────────────────────────────────────────────────────────────
 // Background image (River_S9). 19 rows. H1 at 12/2/16/19, HR at 16/2/17/26,
 // eyebrow at 17/2/18/12. White text over photo with light tint.
@@ -333,45 +385,37 @@ function Value({ disabled, onSectionPicked }: { disabled: boolean; onSectionPick
       {/* Cream backdrop covers top half */}
       <Shape area="1 / 1 / 25 / 27" color={CREAM} />
 
-      {/* 2×2 value-prop grid — icon-1 + icon-2 top row, icon-4 + icon-3 bottom row */}
-      <Block area="2 / 2 / 5 / 5" vAlign="center">
-        <img src={ASSET('icon-2.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain', filter: 'brightness(0.25) contrast(1.5)' }} />
-      </Block>
-      <Block area="5 / 2 / 7 / 7">
-        <p className="river-body" style={{ color: DARK_FOREST }}>
-          For golfers at every stage — welcoming new players, returning players, and seasoned competitors alike.
+      {/* 2×2 value-prop grid. Larger ~88px icons + mono caption per demo. */}
+      <ValueIcon area="2 / 2 / 5 / 6" src="icon-2.png" />
+      <Block area="6 / 2 / 9 / 7">
+        <p className="river-body--mono" style={{ color: NEAR_BLACK }}>
+          For golfers at every stage — welcoming new players, returning players, and seasoned competitors seeking sharper perspective.
         </p>
       </Block>
 
-      <Block area="2 / 8 / 5 / 11" vAlign="center">
-        <img src={ASSET('icon-1.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain', filter: 'brightness(0.25) contrast(1.5)' }} />
-      </Block>
-      <Block area="5 / 8 / 7 / 13">
-        <p className="river-body" style={{ color: DARK_FOREST }}>
-          Purposeful coaching focused on the highest-impact refinements you can make this season.
+      <ValueIcon area="2 / 8 / 5 / 12" src="icon-1.png" />
+      <Block area="6 / 8 / 9 / 13">
+        <p className="river-body--mono" style={{ color: NEAR_BLACK }}>
+          Purposeful coaching focused on high-impact refinements that translate directly to better performance.
         </p>
       </Block>
 
-      <Block area="13 / 2 / 16 / 5" vAlign="center">
-        <img src={ASSET('icon-4.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain', filter: 'brightness(0.25) contrast(1.5)' }} />
-      </Block>
-      <Block area="16 / 2 / 18 / 7">
-        <p className="river-body" style={{ color: DARK_FOREST }}>
-          Training built around a diagnostic, long-term approach to swing, contact, and short game.
+      <ValueIcon area="13 / 2 / 16 / 6" src="icon-4.png" />
+      <Block area="17 / 2 / 20 / 7">
+        <p className="river-body--mono" style={{ color: NEAR_BLACK }}>
+          Training with a diagnostic, long-term approach focused on decision-making, evaluation, and sustainable development.
         </p>
       </Block>
 
-      <Block area="18 / 8 / 21 / 11" vAlign="center">
-        <img src={ASSET('icon-3.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain', filter: 'brightness(0.25) contrast(1.5)' }} />
-      </Block>
-      <Block area="21 / 8 / 23 / 13">
-        <p className="river-body" style={{ color: DARK_FOREST }}>
-          Lasting results — clarity, confidence, and measurable improvement season after season.
+      <ValueIcon area="13 / 8 / 16 / 12" src="icon-3.png" />
+      <Block area="17 / 8 / 20 / 13">
+        <p className="river-body--mono" style={{ color: NEAR_BLACK }}>
+          Lasting results that build clarity, confidence, and a game designed to hold up over time.
         </p>
       </Block>
 
-      {/* Tall right-column aerial photograph */}
-      <Block area="2 / 14 / 23 / 26" vAlign="stretch" hAlign="stretch">
+      {/* Tall right-column aerial photograph — rounded corners */}
+      <Block area="2 / 14 / 24 / 26" vAlign="stretch" hAlign="stretch" className="river-image">
         <img
           src={ASSET('support-aerial.jpg')}
           alt=""
@@ -379,8 +423,8 @@ function Value({ disabled, onSectionPicked }: { disabled: boolean; onSectionPick
         />
       </Block>
 
-      {/* Bottom-half testimonial */}
-      <Block area="27 / 2 / 45 / 11" vAlign="stretch" hAlign="stretch">
+      {/* Bottom-half testimonial — rounded corners */}
+      <Block area="27 / 2 / 45 / 11" vAlign="stretch" hAlign="stretch" className="river-image">
         <img
           src={ASSET('testimonial-trevor.jpg')}
           alt=""
@@ -453,7 +497,7 @@ function Programs({ disabled, onSectionPicked }: { disabled: boolean; onSectionP
       onSectionPicked={onSectionPicked}
     >
       {/* Feature image right half, top — sits behind/alongside the upper card row */}
-      <Block area="1 / 14 / 27 / 27" vAlign="stretch" hAlign="stretch" style={{ zIndex: 0 }}>
+      <Block area="1 / 14 / 27 / 26" vAlign="stretch" hAlign="stretch" style={{ zIndex: 0 }} className="river-image">
         <img
           src={ASSET('program-feature.jpg')}
           alt=""
@@ -484,8 +528,8 @@ function Programs({ disabled, onSectionPicked }: { disabled: boolean; onSectionP
 function ProgramCard({ area, name, image, price, description }: { area: string; name: string; image: string; price: string; description: string }) {
   return (
     <Block area={area} style={{ zIndex: 1 }}>
-      <div className="river-block-content" style={{ gap: 14, height: '100%' }}>
-        <div style={{ width: '100%', aspectRatio: '4 / 3', overflow: 'hidden', background: CREAM }}>
+      <div className="river-block-content" style={{ gap: 16, height: '100%' }}>
+        <div className="river-image" style={{ width: '100%', aspectRatio: '4 / 3', background: CREAM }}>
           <img
             src={ASSET(image)}
             alt={name}
@@ -493,23 +537,18 @@ function ProgramCard({ area, name, image, price, description }: { area: string; 
           />
         </div>
         <h3 className="river-h4" style={{ color: NEAR_BLACK, fontSize: 19, fontWeight: 500 }}>{name}</h3>
-        <p className="river-body" style={{ color: DARK_FOREST, fontSize: 14, lineHeight: 1.5, flexGrow: 1 }}>
+        <p className="river-body" style={{ color: DARK_FOREST, fontSize: 14, lineHeight: 1.55, flexGrow: 1 }}>
           {description}
         </p>
         <div style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          borderTop: '1px solid rgba(11,11,11,0.12)',
-          paddingTop: 12,
+          paddingTop: 10,
           marginTop: 'auto',
         }}>
-          <span className="river-eyebrow" style={{ color: NEAR_BLACK }}>{price}</span>
-          <button className="river-btn" style={{
-            color: NEAR_BLACK,
-            padding: '10px 18px',
-            fontSize: 11,
-          }}>Add to Cart</button>
+          <span className="river-eyebrow" style={{ color: NEAR_BLACK, fontSize: 13, letterSpacing: 0, textTransform: 'none' }}>{price}</span>
+          <button className="river-btn river-btn--sm" style={{ color: NEAR_BLACK }}>Add to Cart</button>
         </div>
       </div>
     </Block>
@@ -531,7 +570,7 @@ function Instructor({ disabled, onSectionPicked }: { disabled: boolean; onSectio
       disabled={disabled}
       onSectionPicked={onSectionPicked}
     >
-      <Block area="2 / 2 / 24 / 12" vAlign="stretch" hAlign="stretch">
+      <Block area="2 / 2 / 24 / 12" vAlign="stretch" hAlign="stretch" className="river-image">
         <img
           src={ASSET('instructor-portrait.png')}
           alt=""
@@ -635,7 +674,7 @@ function Stories({ disabled, onSectionPicked }: { disabled: boolean; onSectionPi
 
       {/* Right portrait with 78% overlay — the demo's River_A10.jpg, which
           (in our /public/river/) is the file named client-camille.jpg. */}
-      <Block area="1 / 14 / 19 / 27" vAlign="stretch" hAlign="stretch" style={{ position: 'relative', overflow: 'hidden' }}>
+      <Block area="1 / 14 / 19 / 26" vAlign="stretch" hAlign="stretch" className="river-image" style={{ position: 'relative' }}>
         <img
           src={ASSET('client-camille.jpg')}
           alt=""
@@ -684,7 +723,7 @@ function ClientRow({ client, rowStart, hrRow }: { client: typeof clients[number]
       <Block area={`${rowStart} / 2 / ${rowStart + 1} / 5`} vAlign="center">
         <h4 className="river-h4" style={{ color: NEAR_BLACK }}>{client.name}</h4>
       </Block>
-      <Block area={`${rowStart - 1} / 5 / ${rowStart + 2} / 7`} vAlign="stretch" hAlign="stretch">
+      <Block area={`${rowStart - 1} / 5 / ${rowStart + 2} / 7`} vAlign="stretch" hAlign="stretch" className="river-image">
         <img src={ASSET(client.image)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
       </Block>
       <Block area={`${rowStart} / 8 / ${rowStart + 1} / 12`} vAlign="center">
@@ -729,7 +768,7 @@ function Offer({ disabled, onSectionPicked }: { disabled: boolean; onSectionPick
       </Block>
       {/* Image fills lower portion of section with a hard max-height so it
           doesn't stretch tall when other rows auto-expand. */}
-      <Block area="8 / 2 / 16 / 26" vAlign="stretch" hAlign="stretch">
+      <Block area="8 / 2 / 16 / 26" vAlign="stretch" hAlign="stretch" className="river-image">
         <img
           src={ASSET('cta-bg.jpg')}
           alt=""

@@ -3221,7 +3221,7 @@ function SiteCanvas({
                   background: 'transparent',
                   color: '#FFFFFF',
                   border: '1px solid #FFFFFF',
-                  borderRadius: 0,
+                  borderRadius: 9999,
                   fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
                   fontSize: 13,
                   fontWeight: 500,

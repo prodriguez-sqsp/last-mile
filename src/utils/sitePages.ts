@@ -104,22 +104,24 @@ export const RIVER_THEME_PACK: ThemePack = {
   },
   buttons: {
     packs: ['custom'],
+    // River uses fully-rounded pill buttons (Squarespace "pill" shape with
+    // a 9999px corner radius). Sentence-case (not uppercase) per demo style.
     primary: {
       fill: true,
-      shape: 'square',
-      borderRadius: ['0em', '0em', '0em', '0em'],
-      padding: { x: '1.75em', y: '1em' },
+      shape: 'pill',
+      borderRadius: ['9999px', '9999px', '9999px', '9999px'],
+      padding: { x: '1.6em', y: '0.95em' },
       outline: '0px',
-      textTransform: 'uppercase',
+      textTransform: 'none',
       fontWeight: 500,
     },
     secondary: {
       fill: false,
-      shape: 'square',
-      borderRadius: ['0em', '0em', '0em', '0em'],
-      padding: { x: '1.75em', y: '1em' },
+      shape: 'pill',
+      borderRadius: ['9999px', '9999px', '9999px', '9999px'],
+      padding: { x: '1.6em', y: '0.95em' },
       outline: '1px',
-      textTransform: 'uppercase',
+      textTransform: 'none',
       fontWeight: 500,
     },
     tertiary: {
@@ -128,7 +130,7 @@ export const RIVER_THEME_PACK: ThemePack = {
       borderRadius: ['0em', '0em', '0em', '0em'],
       padding: { x: '0em', y: '0.5em' },
       outline: '1px',
-      textTransform: 'uppercase',
+      textTransform: 'none',
       fontWeight: 500,
     },
   },
