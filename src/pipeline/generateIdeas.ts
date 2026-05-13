@@ -32,6 +32,18 @@ export function buildGenerateIdeaRequests(params: {
       userMessage += `\n\nPOSITION BRIEF (execute this intent faithfully):\n${params.intentBriefs[index]}`
     }
 
+    // Position 0 (Quiet) hard constraint: content-driven height only.
+    // This position runs on Haiku (per DEFAULT_POSITIONS) which has
+    // consistently misapplied viewport-tall layouts to sparse content —
+    // a short quote in a min-height:100vh section produces awkward dead
+    // space. The system prompt's "Vertical Scale Must Justify Height"
+    // rule covers this in principle, but Haiku deprioritizes long
+    // system rules; pinning a directive constraint immediately before
+    // the work is the reliable channel for slot-specific behavior.
+    if (group.position === 0) {
+      userMessage += `\n\nPOSITION 0 HARD CONSTRAINT: content-driven height only. Do NOT apply min-height: 100vh, min-height: 80vh, or any viewport-relative min-height on this section. Let the content alone determine the section's natural height. Quiet sections are at their best with tight, intentional proportions — a short quote should produce a short section, not a viewport-tall section with dead space.`
+    }
+
     return {
       url: ANTHROPIC_API_URL,
       position: group.position,
@@ -45,7 +57,7 @@ export function buildGenerateIdeaRequests(params: {
           'anthropic-beta': 'prompt-caching-2024-07-31',
         },
         body: JSON.stringify({
-          model: config.model,
+          model: group.model ?? config.model,
           max_tokens: group.maxTokens,
           stream: true,
           system: [{ type: 'text', text: params.systemPrompt, cache_control: { type: 'ephemeral' } }],

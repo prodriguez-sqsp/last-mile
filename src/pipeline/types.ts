@@ -21,6 +21,10 @@ export interface PositionConfig {
   position: number
   label: string
   maxTokens: number
+  /** Optional model override for this position; falls back to
+   *  GenerationConfig.model when undefined. Used to run cheaper /
+   *  faster models on lower-craft positions (e.g., Haiku for Quiet). */
+  model?: string
 }
 
 /** Configuration for the idea generation pipeline. */
@@ -44,17 +48,26 @@ export interface StreamHandle {
   cancel: () => void
 }
 
-/** Default position configurations for the 3-idea spectrum. */
+/** Default position configurations for the 3-idea spectrum.
+ *  Position 0 (Quiet) uses Haiku — the design brief is the least
+ *  demanding (minimal layout, restrained typography), so Haiku's
+ *  speed advantage (~2-3× faster TTFT vs Sonnet) lets the leading
+ *  variant card land first. The other two positions stay on the
+ *  generation model (typically Sonnet) where craft matters more. */
 export const DEFAULT_POSITIONS: PositionConfig[] = [
-  { position: 0, label: 'POSITION 0 (Quiet)', maxTokens: 8000 },
+  { position: 0, label: 'POSITION 0 (Quiet)', maxTokens: 8000, model: 'claude-haiku-4-5-20251001' },
   { position: 1, label: 'POSITION 1 (Confident)', maxTokens: 8000 },
   { position: 2, label: 'POSITION 2 (Ambitious)', maxTokens: 12000 },
 ]
 
 /** Default generation configuration. */
 export const DEFAULT_CONFIG: GenerationConfig = {
-  model: 'claude-sonnet-4-5-20250929',
+  model: 'claude-sonnet-4-6',
   positions: DEFAULT_POSITIONS,
-  staggerDelayMs: 500,
+  // 200ms is enough for position 0's request to write to the prompt
+  // cache before positions 1 & 2 fire — they then read from the warm
+  // cache instead of triggering parallel writes. Was 500ms; the extra
+  // 300ms was conservative headroom.
+  staggerDelayMs: 200,
   timeoutMs: 90_000,
 }
