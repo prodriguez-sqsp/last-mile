@@ -48,6 +48,11 @@ export interface ElementClickPayload {
   selector: string
   label: string
   schemaField: string | null
+  // Click coordinates in iframe-internal viewport space. Used by the
+  // host to position the comment modal near the cursor instead of
+  // uniformly below the element's bounding rect.
+  clickX: number
+  clickY: number
 }
 
 export const IFRAME_ELEMENT_INTERACTION = `<script>
@@ -188,6 +193,8 @@ export const IFRAME_ELEMENT_INTERACTION = `<script>
       selector: selector,
       label: deriveLabel(el),
       schemaField: deriveSchemaField(el),
+      clickX: e.clientX,
+      clickY: e.clientY,
     }, '*');
   }
 
@@ -292,10 +299,19 @@ export const IFRAME_ELEMENT_INTERACTION = `<script>
     var maxHeight = 0;
     for (var i = 0; i < sections.length; i++) {
       var s = sections[i];
+      // Resolve the section's designed min-height in px BEFORE zeroing.
+      // When the LLM uses min-height:100vh as a layout primitive — e.g.,
+      // a hero with bottom-pinned decorations via flex space-between or
+      // absolute bottom:0 — collapsing the section to its intrinsic flow
+      // height strips those decorations off-screen. Taking the max of
+      // (intrinsic, computed min-height) respects designed-for-viewport
+      // sections while still catching overflow content (intrinsic > min).
+      var computedMinH = parseFloat(window.getComputedStyle(s).minHeight) || 0;
       var origMinHeight = s.style.minHeight;
       s.style.minHeight = '0';
-      var h = Math.max(s.scrollHeight, s.getBoundingClientRect().height);
+      var intrinsicH = Math.max(s.scrollHeight, s.getBoundingClientRect().height);
       s.style.minHeight = origMinHeight;
+      var h = Math.max(intrinsicH, computedMinH);
       if (h > maxHeight) maxHeight = h;
     }
     if (maxHeight === 0) {

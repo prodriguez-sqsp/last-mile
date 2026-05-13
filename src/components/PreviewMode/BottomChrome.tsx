@@ -14,8 +14,11 @@ interface BottomChromeProps {
   annotations: Annotation[]
   onChipRemove: (id: string) => void
   isRegenerating: boolean
-  // True when a comment modal is open. Prev/Next disabled (would discard
-  // the in-flight comment selector); All Variants & Add to Page allowed.
+  // True when a comment modal is open. All bottom-chrome buttons stay
+  // active; tapping any of them dismisses the modal (via the modal's
+  // own mousedown-outside listener) and proceeds with the action. The
+  // center chat cluster (chips + pill + orb) is animated out to give
+  // the modal spatial focus.
   hasActiveCommentTarget: boolean
   // True when only a single variant exists (no Prev/Next).
   hasMultipleVariants: boolean
@@ -114,8 +117,7 @@ export default function BottomChrome({
     if (!visible) setText('')
   }, [visible])
 
-  const navDisabled = hasActiveCommentTarget || isRegenerating
-  const prevNextDisabled = navDisabled || !hasMultipleVariants
+  const prevNextDisabled = isRegenerating || !hasMultipleVariants
   const commitDisabled = isRegenerating
   const submitActive = !isRegenerating && (text.trim().length > 0 || annotations.length > 0)
 
@@ -198,7 +200,9 @@ export default function BottomChrome({
       </div>
 
       {/* Center: PillChrome + submit orb (same chat pill used during variant
-          generation, with the variants counter suppressed). */}
+          generation, with the variants counter suppressed). Dissolves in
+          place when an annotation modal is open so the modal owns the
+          spatial focus; reverses on dismiss. */}
       <div
         style={{
           display: 'flex',
@@ -206,8 +210,10 @@ export default function BottomChrome({
           flex: '0 0 auto',
           minWidth: 0,
           justifyContent: 'center',
-          pointerEvents: 'auto',
+          pointerEvents: hasActiveCommentTarget ? 'none' : 'auto',
           position: 'relative',
+          opacity: hasActiveCommentTarget ? 0 : 1,
+          transition: 'opacity 220ms ease',
         }}
       >
         <div

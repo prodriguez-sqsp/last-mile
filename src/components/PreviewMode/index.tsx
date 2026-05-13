@@ -296,6 +296,14 @@ export default function PreviewMode({
       if (e.source !== iframe.contentWindow) return
       const payload = e.data as ElementClickPayload
       const viewportRect = rectInViewport(iframe, payload.rect)
+      // Translate the cursor's iframe-internal viewport coords to HOST
+      // viewport coords by adding the iframe's offset in the host. The
+      // comment modal is `position: fixed` at the host document level,
+      // so it needs host-space coordinates.
+      const ifrRect = iframe.getBoundingClientRect()
+      const clickPoint = typeof payload.clickX === 'number' && typeof payload.clickY === 'number'
+        ? { x: ifrRect.left + payload.clickX, y: ifrRect.top + payload.clickY }
+        : undefined
       const target: CommentTarget = {
         selector: payload.selector,
         rect: viewportRect,
@@ -310,6 +318,7 @@ export default function PreviewMode({
         className: payload.className,
         label: payload.label,
         schemaField: payload.schemaField,
+        clickPoint,
       }
       setActiveTarget(target)
       setActiveRect(viewportRect)
@@ -623,7 +632,7 @@ export default function PreviewMode({
                 position: 'absolute',
                 inset: 0,
                 background:
-                  'linear-gradient(110deg, transparent 0%, rgba(255,255,255,0.6) 45%, rgba(255,255,255,0.95) 50%, rgba(255,255,255,0.6) 55%, transparent 100%)',
+                  'linear-gradient(110deg, transparent 0%, rgba(255,248,248,0.6) 45%, rgba(255,248,248,0.95) 50%, rgba(255,248,248,0.6) 55%, transparent 100%)',
                 backgroundSize: '300% 100%',
                 animation: 'preview-section-shimmer-sweep 1.6s linear infinite',
               }}
@@ -638,7 +647,7 @@ export default function PreviewMode({
           pre-fills with the existing comment). */}
       {activeTarget && (
         <CommentModal
-          key={editingAnnotationId ?? 'new'}
+          key={`${activeTarget.selector}:${editingAnnotationId ?? 'new'}`}
           target={activeTarget}
           rect={activeRect}
           iframe={iframeRef.current}

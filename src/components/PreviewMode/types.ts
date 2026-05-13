@@ -17,6 +17,13 @@ export interface CommentTarget {
   className: string
   label: string
   schemaField: string | null
+  // Cursor position at the moment of element-click, in HOST viewport
+  // coords (iframe-internal coords + iframe.getBoundingClientRect()
+  // offset). Comment modal positions near this point so it feels
+  // attached to the cursor rather than to the element's center.
+  // Optional so edit-existing-annotation paths (which re-open the
+  // modal from a pin tap, not a fresh click) still work.
+  clickPoint?: { x: number; y: number }
 }
 
 export interface Annotation {
