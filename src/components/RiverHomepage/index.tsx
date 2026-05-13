@@ -1,768 +1,747 @@
-import { type CSSProperties } from 'react'
+import { type CSSProperties, type ReactNode } from 'react'
 import { SectionWrapper } from 'site-builder-foundation'
 
-// ── River homepage ───────────────────────────────────────────────────────────
+// ── River homepage — faithful clone ──────────────────────────────────────────
 //
-// A faithful clone of the Squarespace River template's golf-instruction demo
-// (river-fluid-demo.squarespace.com), rebuilt as a stack of 7 SectionWrapper-
-// hosted sections that participate in the prototype's section editor + AI
-// generation machinery.
+// Mirrors the Squarespace River Golf Training demo's "fluid-engine" 24-column
+// grid layout exactly. Each section sets its own row count + block positions
+// (grid-area: row/col/row/col on the 26-track grid: 1 gutter + 24 content + 1
+// gutter). Row height scales with container width × 0.0215 (Squarespace's
+// scaling factor). 11px row+column gaps everywhere.
 //
-// Sections (top → bottom):
-//   1. Hero            — full-bleed image, dark theme
-//   2. Value + Story   — 4-icon feature row over a testimonial card
-//   3. Programs grid   — dark theme, headline + 4 product tiles
-//   4. Instructor      — light theme, split portrait + bio + credentials
-//   5. Client Stories  — dark theme, lead testimonial + 78% stat + 3 client cards
-//   6. Offer CTA       — full-bleed image, headline + filled button
-//   7. Footer          — black theme, 4-column site footer
-//
-// Each section wraps its content in `data-section-theme` so the foundation's
-// emitSectionThemeCSS rules drive the bg/text colors and the Section Theme
-// dropdown can re-assign them per-section. Heading uses Geist; eyebrow labels
-// use Geist Mono.
-
-const ASSET = (name: string) => `/river/${name}`
-
-// SectionWrapper.onBlockPicked is required, so each inner section defaults
-// to this no-op when the optional prop isn't provided.
-const noop = () => {}
+// Body copy is original — written to fit each section's structural function.
+// Short factual labels (program names, location, credentials) match the demo
+// since they're functional, not creative content.
 
 const GEIST = "'Geist', 'Helvetica Neue', Helvetica, Arial, sans-serif"
 const GEIST_MONO = "'Geist Mono', 'SF Mono', Menlo, monospace"
+const ASSET = (name: string) => `/river/${name}`
+
+// Palette (matches RIVER_THEME_PACK):
+//   white #FFFFFF  light-accent #F1ECE3  accent #475C46  dark-accent #26342A  black #0B0B0B
+const CREAM = '#F1ECE3'
+const FOREST = '#475C46'
+const DARK_FOREST = '#26342A'
+const NEAR_BLACK = '#0B0B0B'
+const PALE_TEXT = '#C9D0BD'
 
 interface RiverHomepageProps {
   disabled?: boolean
   onSectionPicked?: (sectionId: string, blockName: string) => void
 }
 
-export default function RiverHomepage({ disabled = false, onSectionPicked }: RiverHomepageProps) {
+export default function RiverHomepage({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
   return (
     <>
+      <FluidStyles />
       <Hero disabled={disabled} onSectionPicked={onSectionPicked} />
-      <ValueAndStory disabled={disabled} onSectionPicked={onSectionPicked} />
-      <ProgramsGrid disabled={disabled} onSectionPicked={onSectionPicked} />
+      <Value disabled={disabled} onSectionPicked={onSectionPicked} />
+      <Programs disabled={disabled} onSectionPicked={onSectionPicked} />
       <Instructor disabled={disabled} onSectionPicked={onSectionPicked} />
-      <ClientStories disabled={disabled} onSectionPicked={onSectionPicked} />
-      <OfferCta disabled={disabled} onSectionPicked={onSectionPicked} />
-      <Footer disabled={disabled} onSectionPicked={onSectionPicked} />
+      <Stories disabled={disabled} onSectionPicked={onSectionPicked} />
+      <Offer disabled={disabled} onSectionPicked={onSectionPicked} />
+      <FooterSection disabled={disabled} onSectionPicked={onSectionPicked} />
     </>
   )
 }
 
-// ── Shared building blocks ───────────────────────────────────────────────────
+const noop = () => {}
 
-const Eyebrow = ({ children, color = 'currentColor' }: { children: React.ReactNode; color?: string }) => (
-  <span
-    style={{
-      fontFamily: GEIST_MONO,
-      fontSize: 12,
-      fontWeight: 400,
-      letterSpacing: '0.12em',
-      textTransform: 'uppercase',
-      color,
-      display: 'inline-block',
-    }}
-  >
-    {children}
-  </span>
-)
+// ── Fluid-engine primitives ──────────────────────────────────────────────────
+//
+// CSS variables let each section override its own row count + theme colors.
+// Grid columns: minmax(gutter,1fr) + repeat(24, cell) + minmax(gutter,1fr).
+// Row height: container-width × 0.0215 (Squarespace's scaling factor).
 
-const PrimaryButton = ({ label, invert = false }: { label: string; invert?: boolean }) => (
-  <button
-    type="button"
-    style={{
-      fontFamily: GEIST,
-      fontSize: 13,
-      fontWeight: 500,
-      letterSpacing: '0.08em',
-      textTransform: 'uppercase',
-      padding: '16px 28px',
-      background: invert ? '#FFFFFF' : '#0B0B0B',
-      color: invert ? '#0B0B0B' : '#FFFFFF',
-      border: 'none',
-      borderRadius: 0,
-      cursor: 'default',
-      whiteSpace: 'nowrap',
-    }}
-  >
-    {label}
-  </button>
-)
-
-// Container that mirrors the foundation section model: max-width content
-// inside a section with consistent gutters. The demo uses ~1500px content
-// width with ~64px horizontal padding.
-const SectionInner = ({ children, style }: { children: React.ReactNode; style?: CSSProperties }) => (
-  <div style={{
-    maxWidth: 1500,
-    margin: '0 auto',
-    padding: '120px 64px',
-    boxSizing: 'border-box',
-    width: '100%',
-    ...style,
-  }}>{children}</div>
-)
-
-// ── Section 1: Hero ──────────────────────────────────────────────────────────
-
-function Hero({ disabled, onSectionPicked = noop }: { disabled: boolean; onSectionPicked?: (sectionId: string, blockName: string) => void }) {
+function FluidStyles() {
   return (
-    <SectionWrapper sectionId="river-hero" sectionLabel="Hero" disabled={disabled} onBlockPicked={onSectionPicked}>
+    <style>{`
+      .river-fluid {
+        --river-gutter: 4vw;
+        --river-max: 1500px;
+        --river-container: min(var(--river-max), calc(100vw - var(--river-gutter) * 2));
+        --river-cell: calc((var(--river-container) - 11px * 23) / 24);
+        --river-row: calc(var(--river-container) * 0.0215);
+
+        display: grid;
+        position: relative;
+        grid-template-columns:
+          minmax(calc(var(--river-gutter) - 11px), 1fr)
+          repeat(24, minmax(0, var(--river-cell)))
+          minmax(calc(var(--river-gutter) - 11px), 1fr);
+        row-gap: 11px;
+        column-gap: 11px;
+        width: 100%;
+        box-sizing: border-box;
+        font-family: ${GEIST};
+      }
+      .river-block { display: flex; box-sizing: border-box; }
+      .river-block-content { display: flex; flex-direction: column; width: 100%; }
+      .river-h1 {
+        font-family: ${GEIST};
+        font-weight: 400;
+        font-size: clamp(48px, 6vw, 96px);
+        line-height: 1.05;
+        letter-spacing: -0.018em;
+        margin: 0;
+      }
+      .river-h2 {
+        font-family: ${GEIST};
+        font-weight: 400;
+        font-size: clamp(34px, 3.8vw, 56px);
+        line-height: 1.1;
+        letter-spacing: -0.012em;
+        margin: 0;
+      }
+      .river-h3 {
+        font-family: ${GEIST};
+        font-weight: 400;
+        font-size: clamp(24px, 2.2vw, 32px);
+        line-height: 1.22;
+        letter-spacing: -0.008em;
+        margin: 0;
+      }
+      .river-h4 {
+        font-family: ${GEIST};
+        font-weight: 500;
+        font-size: 18px;
+        line-height: 1.4;
+        letter-spacing: 0.01em;
+        margin: 0;
+      }
+      .river-eyebrow {
+        font-family: ${GEIST_MONO};
+        font-weight: 400;
+        font-size: 12px;
+        line-height: 1.5;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin: 0;
+      }
+      .river-body {
+        font-family: ${GEIST};
+        font-weight: 400;
+        font-size: 15px;
+        line-height: 1.55;
+        margin: 0;
+      }
+      .river-stat-big {
+        font-family: ${GEIST};
+        font-weight: 300;
+        font-size: clamp(120px, 14vw, 220px);
+        line-height: 0.95;
+        letter-spacing: -0.045em;
+        margin: 0;
+      }
+      .river-hr {
+        width: 100%;
+        height: 0;
+        border: 0;
+        border-top: 1px solid currentColor;
+        opacity: 0.55;
+        margin: 0;
+      }
+      .river-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 14px 24px;
+        font-family: ${GEIST};
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        border: 1px solid currentColor;
+        background: transparent;
+        color: currentColor;
+        cursor: default;
+        white-space: nowrap;
+        line-height: 1;
+      }
+      .river-btn--fill {
+        background: currentColor;
+        border-color: currentColor;
+      }
+      .river-btn--fill > span { color: var(--river-btn-text, ${NEAR_BLACK}); }
+    `}</style>
+  )
+}
+
+function Section({
+  id,
+  label,
+  theme,
+  rows,
+  disabled,
+  onSectionPicked,
+  bg,
+  color,
+  bgImage,
+  children,
+}: {
+  id: string
+  label: string
+  theme: 'black' | 'bright' | 'dark' | 'light'
+  rows: number
+  disabled: boolean
+  onSectionPicked: (sectionId: string, blockName: string) => void
+  bg: string
+  color: string
+  bgImage?: string
+  children: ReactNode
+}) {
+  return (
+    <SectionWrapper sectionId={id} sectionLabel={label} disabled={disabled} onBlockPicked={onSectionPicked}>
       <section
-        data-section-theme="black"
+        data-section-theme={theme}
         style={{
           position: 'relative',
           width: '100%',
-          minHeight: '92vh',
-          color: '#FFFFFF',
-          fontFamily: GEIST,
-          background: '#0B0B0B',
+          background: bg,
+          color,
           overflow: 'hidden',
         }}
       >
-        <img
-          src={ASSET('hero-bg.jpg')}
-          alt=""
+        {bgImage && (
+          <img
+            src={bgImage}
+            alt=""
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: 'center 50%',
+              zIndex: 0,
+            }}
+          />
+        )}
+        <div
+          className="river-fluid"
           style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            objectPosition: 'center 55%',
-            display: 'block',
-          }}
-        />
-        {/* Subtle bottom gradient to anchor the headline */}
-        <div style={{
-          position: 'absolute',
-          inset: 0,
-          background: 'linear-gradient(180deg, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.0) 30%, rgba(0,0,0,0.45) 100%)',
-        }} />
-        <div style={{
-          position: 'absolute',
-          inset: 0,
-          display: 'flex',
-          alignItems: 'flex-end',
-        }}>
-          <div style={{ width: '100%', padding: '0 64px 88px' }}>
-            <h1 style={{
-              fontFamily: GEIST,
-              fontWeight: 400,
-              fontSize: 'clamp(48px, 6.2vw, 96px)',
-              lineHeight: 1.04,
-              letterSpacing: '-0.015em',
-              maxWidth: '15ch',
-              margin: 0,
-              color: '#FFFFFF',
-            }}>
-              Premier golf instruction, grounded in steady, deliberate progress.
-            </h1>
-          </div>
+            position: 'relative',
+            zIndex: 1,
+            gridTemplateRows: `repeat(${rows}, minmax(var(--river-row), auto))`,
+          } as CSSProperties}
+        >
+          {children}
         </div>
       </section>
     </SectionWrapper>
   )
 }
 
-// ── Section 2: Value props row + testimonial card ────────────────────────────
-
-const valueProps = [
-  { icon: 'icon-1.png', text: 'For golfers at every stage of their game, from new players to seasoned competitors.' },
-  { icon: 'icon-2.png', text: 'Training built around a diagnostic, long-term approach to swing and short game.' },
-  { icon: 'icon-3.png', text: 'Purposeful instruction focused on the highest-impact refinements you can make.' },
-  { icon: 'icon-4.png', text: 'Lasting results — measurable, repeatable improvement, season after season.' },
-]
-
-function ValueAndStory({ disabled, onSectionPicked = noop }: { disabled: boolean; onSectionPicked?: (sectionId: string, blockName: string) => void }) {
+function Block({
+  area,
+  hAlign = 'flex-start',
+  vAlign = 'flex-start',
+  children,
+  style,
+  className,
+}: {
+  area: string // "row/col/row/col" — fed straight to grid-area
+  hAlign?: 'flex-start' | 'center' | 'flex-end' | 'stretch'
+  vAlign?: 'flex-start' | 'center' | 'flex-end' | 'stretch'
+  children: ReactNode
+  style?: CSSProperties
+  className?: string
+}) {
   return (
-    <SectionWrapper sectionId="river-value" sectionLabel="Value & Story" disabled={disabled} onBlockPicked={onSectionPicked}>
-      <section
-        data-section-theme="bright"
-        style={{
-          background: '#F1ECE3',
-          color: '#0B0B0B',
-          fontFamily: GEIST,
-          width: '100%',
-        }}
-      >
-        <SectionInner>
-          {/* 4-icon value-prop row */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(4, 1fr)',
-            gap: 48,
-            paddingBottom: 96,
-            borderBottom: '1px solid rgba(11,11,11,0.12)',
-          }}>
-            {valueProps.map((vp, i) => (
-              <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                <img src={ASSET(vp.icon)} alt="" style={{ width: 44, height: 44, display: 'block', objectFit: 'contain' }} />
-                <p style={{
-                  fontSize: 15,
-                  lineHeight: 1.5,
-                  color: '#26342A',
-                  margin: 0,
-                  maxWidth: '28ch',
-                }}>{vp.text}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Testimonial card */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1.15fr',
-            gap: 64,
-            paddingTop: 96,
-            alignItems: 'center',
-          }}>
-            <div style={{
-              aspectRatio: '4 / 5',
-              overflow: 'hidden',
-              background: '#0B0B0B',
-            }}>
-              <img
-                src={ASSET('testimonial-trevor.jpg')}
-                alt="Trevor C., returning player"
-                style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 30%', display: 'block' }}
-              />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
-              <Eyebrow color="#475C46">Player Story</Eyebrow>
-              <blockquote style={{
-                fontFamily: GEIST,
-                fontSize: 'clamp(22px, 2.1vw, 32px)',
-                fontWeight: 400,
-                lineHeight: 1.32,
-                letterSpacing: '-0.005em',
-                color: '#0B0B0B',
-                margin: 0,
-                maxWidth: '22ch',
-              }}>
-                The work we do in lessons actually shows up on the course now. My ball flight is cleaner and my scores are
-                trending in the right direction.
-              </blockquote>
-              <div style={{ fontSize: 14, color: '#475C46', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                — Trevor C., Returning Player
-              </div>
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: 24,
-                paddingTop: 16,
-                borderTop: '1px solid rgba(11,11,11,0.12)',
-              }}>
-                <StatChip label="Handicap" before="14" after="9" />
-                <StatChip label="Avg. Score" before="92" after="85" />
-              </div>
-            </div>
-          </div>
-        </SectionInner>
-      </section>
-    </SectionWrapper>
-  )
-}
-
-function StatChip({ label, before, after }: { label: string; before: string; after: string }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <Eyebrow color="#475C46">{label}</Eyebrow>
-      <div style={{
-        fontFamily: GEIST_MONO,
-        fontSize: 18,
-        color: '#0B0B0B',
-        letterSpacing: '0.02em',
-      }}>
-        <span style={{ opacity: 0.5 }}>{before}</span>
-        <span style={{ margin: '0 10px', opacity: 0.5 }}>→</span>
-        <span>{after}</span>
-      </div>
+    <div
+      className={`river-block ${className ?? ''}`}
+      style={{
+        gridArea: area,
+        alignItems: vAlign,
+        justifyContent: hAlign,
+        ...style,
+      }}
+    >
+      {children}
     </div>
   )
 }
 
-// ── Section 3: Programs grid ─────────────────────────────────────────────────
+// Shape backdrop (Squarespace's "rectangle" block — used as cream panel under
+// the value-prop grid in §2 and the lead testimonial in §5).
+function Shape({ area, color = CREAM }: { area: string; color?: string }) {
+  return <div style={{ gridArea: area, background: color, zIndex: 0 }} />
+}
+
+// ── §1 HERO ──────────────────────────────────────────────────────────────────
+// Background image (River_S9). 19 rows. H1 at 12/2/16/19, HR at 16/2/17/26,
+// eyebrow at 17/2/18/12. White text over photo with light tint.
+
+function Hero({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void }) {
+  return (
+    <Section
+      id="river-hero"
+      label="Hero"
+      theme="black"
+      rows={19}
+      disabled={disabled}
+      onSectionPicked={onSectionPicked}
+      bg={NEAR_BLACK}
+      color="#FFFFFF"
+      bgImage={ASSET('hero-bg.jpg')}
+    >
+      <Block area="12 / 2 / 16 / 19" vAlign="flex-end">
+        <h1 className="river-h1" style={{ color: '#FFFFFF' }}>
+          Premier golf instruction, grounded in patient, deliberate practice.
+        </h1>
+      </Block>
+      <Block area="16 / 2 / 17 / 26" vAlign="center">
+        <hr className="river-hr" style={{ color: '#FFFFFF' }} />
+      </Block>
+      <Block area="17 / 2 / 18 / 12" vAlign="center">
+        <p className="river-eyebrow" style={{ color: '#FFFFFF' }}>
+          ● Private &amp; small-group lessons, decades of teaching experience
+        </p>
+      </Block>
+    </Section>
+  )
+}
+
+// ── §2 VALUE + TESTIMONIAL ───────────────────────────────────────────────────
+// 46 rows. Top half: cream backdrop (1-25 × 1-27) holding 2×2 icons + paragraphs
+// (left half cols 2-12) + tall aerial photo on the right (cols 14-26). Bottom
+// half: portrait left (cols 2-10) + testimonial quote + attribution + stat
+// eyebrows right (cols 13-26).
+
+function Value({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void }) {
+  return (
+    <Section
+      id="river-value"
+      label="Value & Story"
+      theme="bright"
+      rows={46}
+      disabled={disabled}
+      onSectionPicked={onSectionPicked}
+      bg="#FFFFFF"
+      color={NEAR_BLACK}
+    >
+      {/* Cream backdrop covers top half */}
+      <Shape area="1 / 1 / 25 / 27" color={CREAM} />
+
+      {/* 2×2 value-prop grid — icon-1 + icon-2 top row, icon-4 + icon-3 bottom row */}
+      <Block area="2 / 2 / 5 / 5" vAlign="center">
+        <img src={ASSET('icon-2.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain' }} />
+      </Block>
+      <Block area="5 / 2 / 7 / 7">
+        <p className="river-body" style={{ color: DARK_FOREST }}>
+          For golfers at every stage — welcoming new players, returning players, and seasoned competitors alike.
+        </p>
+      </Block>
+
+      <Block area="2 / 8 / 5 / 11" vAlign="center">
+        <img src={ASSET('icon-1.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain' }} />
+      </Block>
+      <Block area="5 / 8 / 7 / 13">
+        <p className="river-body" style={{ color: DARK_FOREST }}>
+          Purposeful coaching focused on the highest-impact refinements you can make this season.
+        </p>
+      </Block>
+
+      <Block area="13 / 2 / 16 / 5" vAlign="center">
+        <img src={ASSET('icon-4.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain' }} />
+      </Block>
+      <Block area="16 / 2 / 18 / 7">
+        <p className="river-body" style={{ color: DARK_FOREST }}>
+          Training built around a diagnostic, long-term approach to swing, contact, and short game.
+        </p>
+      </Block>
+
+      <Block area="18 / 8 / 21 / 11" vAlign="center">
+        <img src={ASSET('icon-3.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain' }} />
+      </Block>
+      <Block area="21 / 8 / 23 / 13">
+        <p className="river-body" style={{ color: DARK_FOREST }}>
+          Lasting results — clarity, confidence, and measurable improvement season after season.
+        </p>
+      </Block>
+
+      {/* Tall right-column aerial photograph */}
+      <Block area="2 / 14 / 23 / 26" vAlign="stretch" hAlign="stretch">
+        <img
+          src={ASSET('support-aerial.jpg')}
+          alt=""
+          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+        />
+      </Block>
+
+      {/* Bottom-half testimonial */}
+      <Block area="27 / 2 / 45 / 11" vAlign="stretch" hAlign="stretch">
+        <img
+          src={ASSET('testimonial-trevor.jpg')}
+          alt=""
+          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 30%', display: 'block' }}
+        />
+      </Block>
+      <Block area="27 / 13 / 34 / 26" vAlign="flex-end">
+        <h2 className="river-h2" style={{ color: NEAR_BLACK }}>
+          What we work on in lessons actually shows up on the course now. Ball flight is cleaner, and my scores keep
+          trending in the right direction.
+        </h2>
+      </Block>
+      <Block area="35 / 13 / 36 / 20">
+        <p className="river-eyebrow" style={{ color: FOREST }}>— Trevor C., Returning Player</p>
+      </Block>
+      <Block area="43 / 13 / 45 / 17">
+        <p className="river-eyebrow" style={{ color: NEAR_BLACK }}>
+          ▸ Handicap 14 → 9 &nbsp; · &nbsp; Index 18 → 12
+        </p>
+      </Block>
+      <Block area="43 / 20 / 45 / 26">
+        <p className="river-eyebrow" style={{ color: NEAR_BLACK }}>
+          ▸ Avg. score 92 → 85 &nbsp; · &nbsp; Scoring low-90s → mid-80s
+        </p>
+      </Block>
+    </Section>
+  )
+}
+
+// ── §3 PROGRAMS ──────────────────────────────────────────────────────────────
+// 34 rows. Top-left intro: eyebrow (2/2/3/5), H2 (3/2/6/8), View All button
+// (2/10/4/14). Right-side feature image spans 1/14/27/27 — tall, sits behind
+// the upper card row. Left-half: 2×2 product cards.
 
 const programs = [
-  { name: 'Private Lesson', image: 'program-private.jpg', price: 'From $180' },
-  { name: 'Group Lesson', image: 'program-group.jpg', price: 'From $90' },
-  { name: 'New Student Assessment', image: 'program-assessment.jpg', price: '$150' },
-  { name: '9-Hole Game Assessment', image: 'program-9hole.jpg', price: '$240' },
+  { name: 'Private Lesson',          image: 'program-private.jpg',     price: 'From $200' },
+  { name: 'Group Lesson',            image: 'program-group.jpg',       price: 'From $140' },
+  { name: 'New Student Assessment',  image: 'program-assessment.jpg',  price: '$150' },
+  { name: '9-Hole Game Assessment',  image: 'program-9hole.jpg',       price: '$240' },
 ]
 
-function ProgramsGrid({ disabled, onSectionPicked = noop }: { disabled: boolean; onSectionPicked?: (sectionId: string, blockName: string) => void }) {
+function Programs({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void }) {
   return (
-    <SectionWrapper sectionId="river-programs" sectionLabel="Programs" disabled={disabled} onBlockPicked={onSectionPicked}>
-      <section
-        data-section-theme="dark"
-        style={{
-          background: '#26342A',
-          color: '#F1ECE3',
-          fontFamily: GEIST,
-          width: '100%',
-        }}
-      >
-        <SectionInner>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1.6fr',
-            gap: 96,
-            alignItems: 'flex-start',
-          }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 24, position: 'sticky', top: 120 }}>
-              <Eyebrow color="#C9D0BD">Training Programs</Eyebrow>
-              <h2 style={{
-                fontFamily: GEIST,
-                fontWeight: 400,
-                fontSize: 'clamp(36px, 4vw, 60px)',
-                lineHeight: 1.1,
-                letterSpacing: '-0.01em',
-                margin: 0,
-                color: '#FFFFFF',
-                maxWidth: '14ch',
-              }}>
-                Begin your work on the game.
-              </h2>
-              <p style={{
-                fontSize: 15,
-                lineHeight: 1.55,
-                color: '#C9D0BD',
-                margin: 0,
-                maxWidth: '38ch',
-              }}>
-                Programs are open to every skill level. Each starts with a diagnostic and is shaped around the changes that
-                will move your scores the most — verified on video and on the course.
-              </p>
-            </div>
+    <Section
+      id="river-programs"
+      label="Programs"
+      theme="light"
+      rows={34}
+      disabled={disabled}
+      onSectionPicked={onSectionPicked}
+      bg="#FFFFFF"
+      color={NEAR_BLACK}
+    >
+      {/* Feature image right half, top — sits behind/alongside the upper card row */}
+      <Block area="1 / 14 / 27 / 27" vAlign="stretch" hAlign="stretch" style={{ zIndex: 0 }}>
+        <img
+          src={ASSET('program-feature.jpg')}
+          alt=""
+          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+        />
+      </Block>
 
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: 24,
-            }}>
-              {programs.map((p) => (
-                <article key={p.name} style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 16,
-                }}>
-                  <div style={{
-                    aspectRatio: '4 / 3',
-                    overflow: 'hidden',
-                    background: '#0B0B0B',
-                  }}>
-                    <img
-                      src={ASSET(p.image)}
-                      alt={p.name}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                    />
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                    <h3 style={{
-                      fontFamily: GEIST,
-                      fontWeight: 500,
-                      fontSize: 19,
-                      letterSpacing: '-0.005em',
-                      margin: 0,
-                      color: '#FFFFFF',
-                    }}>{p.name}</h3>
-                    <span style={{
-                      fontFamily: GEIST_MONO,
-                      fontSize: 12,
-                      color: '#C9D0BD',
-                      letterSpacing: '0.04em',
-                    }}>{p.price}</span>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </SectionInner>
-      </section>
-    </SectionWrapper>
+      {/* Intro */}
+      <Block area="2 / 2 / 3 / 5">
+        <p className="river-eyebrow" style={{ color: FOREST }}>Training Programs</p>
+      </Block>
+      <Block area="3 / 2 / 6 / 9">
+        <h2 className="river-h2" style={{ color: NEAR_BLACK }}>Begin your work on the game.</h2>
+      </Block>
+      <Block area="2 / 10 / 4 / 14" vAlign="center" hAlign="flex-end">
+        <button className="river-btn" style={{ color: NEAR_BLACK }}>View All Programs</button>
+      </Block>
+
+      {/* 2×2 product cards (left half) */}
+      <ProgramCard area="7 / 2 / 21 / 8"   {...programs[0]} />
+      <ProgramCard area="7 / 8 / 21 / 14"  {...programs[1]} />
+      <ProgramCard area="22 / 2 / 33 / 8"  {...programs[2]} />
+      <ProgramCard area="22 / 8 / 33 / 14" {...programs[3]} />
+    </Section>
   )
 }
 
-// ── Section 4: Instructor bio ────────────────────────────────────────────────
-
-const credentials = [
-  'Master-Level Certified Teaching Professional',
-  'Senior Certified Instructor, Swing Analysis',
-  'Certified Short-Game Instruction Specialist',
-  'Certified Equipment & Fitting Advisor',
-]
-
-function Instructor({ disabled, onSectionPicked = noop }: { disabled: boolean; onSectionPicked?: (sectionId: string, blockName: string) => void }) {
+function ProgramCard({ area, name, image, price }: { area: string; name: string; image: string; price: string }) {
   return (
-    <SectionWrapper sectionId="river-instructor" sectionLabel="Instructor" disabled={disabled} onBlockPicked={onSectionPicked}>
-      <section
-        data-section-theme="light"
-        style={{
-          background: '#FFFFFF',
-          color: '#0B0B0B',
-          fontFamily: GEIST,
-          width: '100%',
-        }}
-      >
-        <SectionInner>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '0.85fr 1fr',
-            gap: 96,
-            alignItems: 'center',
-          }}>
-            <div style={{
-              aspectRatio: '4 / 5',
-              overflow: 'hidden',
-              background: '#F1ECE3',
-            }}>
-              <img
-                src={ASSET('instructor-portrait.png')}
-                alt="River's instructor portrait"
-                style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center top', display: 'block' }}
-              />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
-              <Eyebrow color="#475C46">Your Instructor</Eyebrow>
-              <h2 style={{
-                fontFamily: GEIST,
-                fontWeight: 400,
-                fontSize: 'clamp(32px, 3.4vw, 48px)',
-                lineHeight: 1.14,
-                letterSpacing: '-0.01em',
-                margin: 0,
-                maxWidth: '18ch',
-              }}>
-                Two decades of teaching, calmly applied.
-              </h2>
-              <p style={{
-                fontSize: 16,
-                lineHeight: 1.6,
-                color: '#26342A',
-                margin: 0,
-                maxWidth: '52ch',
-              }}>
-                Over 15,000 teaching hours across new and returning players. The method is fundamentals first: ball flight,
-                contact, and mechanics, evaluated with video and on-course observation. The goal is durable change, not
-                quick fixes.
-              </p>
-              <ul style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 12,
-                padding: 0,
-                margin: '12px 0 0',
-                listStyle: 'none',
-                borderTop: '1px solid rgba(11,11,11,0.12)',
-                paddingTop: 24,
-              }}>
-                {credentials.map((c) => (
-                  <li key={c} style={{
-                    display: 'flex',
-                    alignItems: 'baseline',
-                    gap: 16,
-                    fontFamily: GEIST_MONO,
-                    fontSize: 13,
-                    color: '#0B0B0B',
-                    letterSpacing: '0.02em',
-                  }}>
-                    <span style={{ color: '#475C46' }}>►</span>
-                    <span>{c}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </SectionInner>
-      </section>
-    </SectionWrapper>
+    <Block area={area} style={{ zIndex: 1 }}>
+      <div className="river-block-content" style={{ gap: 14 }}>
+        <div style={{ width: '100%', aspectRatio: '4 / 3', overflow: 'hidden', background: CREAM }}>
+          <img
+            src={ASSET(image)}
+            alt={name}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+          />
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <h3 className="river-h4" style={{ color: NEAR_BLACK }}>{name}</h3>
+          <span className="river-eyebrow" style={{ color: FOREST }}>{price}</span>
+        </div>
+      </div>
+    </Block>
   )
 }
 
-// ── Section 5: Client stories ────────────────────────────────────────────────
+// ── §4 INSTRUCTOR ────────────────────────────────────────────────────────────
+// 24 rows. Left: portrait full-height (2/2/24/12). Right column staggered:
+// eyebrow inner-edge (2/14/3/17), bio outer-right (2/19/11/26), button
+// (11/19/13/26), credentials bottom-right (21/19/23/25).
+
+function Instructor({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void }) {
+  return (
+    <Section
+      id="river-instructor"
+      label="Instructor"
+      theme="dark"
+      rows={24}
+      disabled={disabled}
+      onSectionPicked={onSectionPicked}
+      bg={DARK_FOREST}
+      color="#FFFFFF"
+    >
+      <Block area="2 / 2 / 24 / 12" vAlign="stretch" hAlign="stretch">
+        <img
+          src={ASSET('instructor-portrait.png')}
+          alt=""
+          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center top', display: 'block' }}
+        />
+      </Block>
+
+      <Block area="2 / 14 / 3 / 17">
+        <p className="river-eyebrow" style={{ color: PALE_TEXT }}>Your Instructor</p>
+      </Block>
+
+      <Block area="3 / 14 / 11 / 26">
+        <div className="river-block-content" style={{ gap: 24 }}>
+          <h2 className="river-h2" style={{ color: '#FFFFFF' }}>Two decades of teaching, calmly applied.</h2>
+          <p className="river-body" style={{ color: PALE_TEXT, maxWidth: '52ch' }}>
+            More than 15,000 teaching hours across new and returning players. The method is fundamentals-first — ball
+            flight, contact, mechanics — evaluated with video and on-course observation. The goal is durable change,
+            not quick fixes.
+          </p>
+        </div>
+      </Block>
+
+      <Block area="11 / 14 / 13 / 26">
+        <button className="river-btn" style={{ color: '#FFFFFF' }}>Learn More</button>
+      </Block>
+
+      <Block area="15 / 14 / 17 / 26">
+        <hr className="river-hr" style={{ color: '#FFFFFF' }} />
+      </Block>
+
+      <Block area="17 / 14 / 23 / 26">
+        <ul style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 0, margin: 0, listStyle: 'none', width: '100%' }}>
+          {[
+            'Master-Level Certified Teaching Professional',
+            'Senior Certified Instructor in Swing Analysis',
+            'Certified Short-Game Instruction Specialist',
+            'Certified Equipment & Fitting Advisor',
+          ].map((c) => (
+            <li
+              key={c}
+              className="river-eyebrow"
+              style={{ color: '#FFFFFF', display: 'flex', gap: 14, alignItems: 'center' }}
+            >
+              <span style={{ color: PALE_TEXT }}>▸</span>
+              <span>{c}</span>
+            </li>
+          ))}
+        </ul>
+      </Block>
+    </Section>
+  )
+}
+
+// ── §5 CLIENT STORIES ────────────────────────────────────────────────────────
+// 37 rows. Top region: cream card on left (1/2/19/14) with eyebrow, large H3
+// pull-quote, attribution + stats. Right: tall portrait (1/14/19/26) with
+// "78%" overlay H1 white + caption underneath. Then full-width HR. Then 3
+// client rows: name (h4) + small portrait + 3 stat eyebrows + trailing HR.
+// Final CTA: full-width "Begin Your Training" button.
 
 const clients = [
-  { name: 'Camille E.', image: 'client-camille.jpg', stats: [['HCI', '23.1 → 16.2'], ['Avg.', 'High-90s → low-80s']] as const },
-  { name: 'Pierce A.', image: 'client-pierce.jpg', stats: [['HCP', '18 → 12'], ['Avg.', 'Mid-90s → low-80s']] as const },
-  { name: 'Jenny W.', image: 'client-jenny.jpg', stats: [['HCP', '10 → 6'], ['Avg.', 'High-80s → low-80s']] as const },
+  { name: 'Camille E.', image: 'client-camille.jpg', stats: ['Handicap 22 → 15', 'Index 23.1 → 16.2', 'Avg. score High-90s → Low-80s'] },
+  { name: 'Pierce A.',  image: 'client-pierce.jpg',  stats: ['Handicap 18 → 12', 'Index 19.5 → 13.4', 'Avg. score Mid-90s → Low-80s'] },
+  { name: 'Jenny W.',   image: 'client-jenny.jpg',   stats: ['Handicap 10 → 6',  'Index 11.2 → 6.8',  'Avg. score High-80s → Low-80s'] },
 ]
 
-function ClientStories({ disabled, onSectionPicked = noop }: { disabled: boolean; onSectionPicked?: (sectionId: string, blockName: string) => void }) {
+function Stories({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void }) {
+  // Each client row is 4 rows tall: row 21-23 / 25-27 / 29-31, HR at 23/27/31.
   return (
-    <SectionWrapper sectionId="river-stories" sectionLabel="Client Stories" disabled={disabled} onBlockPicked={onSectionPicked}>
-      <section
-        data-section-theme="black"
-        style={{
-          background: '#0B0B0B',
-          color: '#FFFFFF',
-          fontFamily: GEIST,
-          width: '100%',
-        }}
-      >
-        <SectionInner>
-          <Eyebrow color="#C9D0BD">Client Stories &amp; Performance</Eyebrow>
+    <Section
+      id="river-stories"
+      label="Client Stories"
+      theme="light"
+      rows={37}
+      disabled={disabled}
+      onSectionPicked={onSectionPicked}
+      bg="#FFFFFF"
+      color={NEAR_BLACK}
+    >
+      {/* Left cream card */}
+      <Shape area="1 / 2 / 19 / 14" color={CREAM} />
 
-          {/* Lead testimonial */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '0.9fr 1.3fr',
-            gap: 96,
-            alignItems: 'center',
-            marginTop: 32,
-            paddingBottom: 96,
-            borderBottom: '1px solid rgba(255,255,255,0.12)',
-          }}>
-            <div style={{
-              aspectRatio: '4 / 5',
-              overflow: 'hidden',
-              background: '#26342A',
-            }}>
-              <img src={ASSET('client-paloma.jpg')} alt="Paloma R." style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-              <blockquote style={{
-                fontFamily: GEIST,
-                fontWeight: 400,
-                fontSize: 'clamp(26px, 2.6vw, 40px)',
-                lineHeight: 1.28,
-                letterSpacing: '-0.005em',
-                margin: 0,
-                color: '#FFFFFF',
-                maxWidth: '22ch',
-              }}>
-                River's coaching tightened my swing and dropped my handicap by several strokes. The improvement in scoring
-                and confidence has been immediate.
-              </blockquote>
-              <div style={{ fontSize: 13, color: '#C9D0BD', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                — Paloma R.
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, paddingTop: 16 }}>
-                <DarkStat label="Handicap" value="22 → 15" />
-                <DarkStat label="Avg. Scoring" value="Low-90s → high-80s" />
-              </div>
-            </div>
-          </div>
+      <Block area="2 / 4 / 3 / 13">
+        <p className="river-eyebrow" style={{ color: FOREST }}>Client Stories &amp; Performance</p>
+      </Block>
+      <Block area="5 / 4 / 14 / 13">
+        <h3 className="river-h3" style={{ color: NEAR_BLACK, fontSize: 'clamp(28px, 2.6vw, 40px)', lineHeight: 1.18, fontWeight: 400 }}>
+          River's coaching tightened my swing and dropped my handicap by several strokes. The improvement in scoring and
+          confidence has been immediate.
+        </h3>
+      </Block>
+      <Block area="16 / 4 / 17 / 9">
+        <p className="river-eyebrow" style={{ color: NEAR_BLACK }}>— Paloma R.</p>
+      </Block>
+      <Block area="16 / 9 / 17 / 13">
+        <p className="river-eyebrow" style={{ color: NEAR_BLACK }}>▸ Scoring Low-90s → High-80s</p>
+      </Block>
 
-          {/* 78% stat strip */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '0.8fr 1fr',
-            gap: 64,
-            alignItems: 'center',
-            padding: '96px 0',
-            borderBottom: '1px solid rgba(255,255,255,0.12)',
-          }}>
-            <div style={{
-              fontFamily: GEIST,
-              fontSize: 'clamp(96px, 14vw, 220px)',
-              fontWeight: 300,
-              lineHeight: 1,
-              letterSpacing: '-0.04em',
-              color: '#FFFFFF',
-            }}>78%</div>
-            <p style={{
-              fontSize: 18,
-              lineHeight: 1.5,
-              color: '#C9D0BD',
-              margin: 0,
-              maxWidth: '34ch',
-            }}>
-              of returning players measurably lowered their scoring average within one season of training.
-            </p>
-          </div>
+      {/* Right portrait with 78% overlay */}
+      <Block area="1 / 14 / 19 / 27" vAlign="stretch" hAlign="stretch" style={{ position: 'relative' }}>
+        <img src={ASSET('client-paloma.jpg')} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+        <div style={{ position: 'absolute', inset: 0, padding: '6%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
+          <span className="river-stat-big" style={{ color: '#FFFFFF', mixBlendMode: 'difference' }}>78%</span>
+        </div>
+        <div style={{ position: 'absolute', left: '6%', right: '6%', bottom: '8%' }}>
+          <p className="river-body" style={{ color: '#FFFFFF', maxWidth: '34ch' }}>
+            of returning players measurably lowered their scoring average within one season of training.
+          </p>
+        </div>
+      </Block>
 
-          {/* 3-card client row */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: 32,
-            paddingTop: 96,
-          }}>
-            {clients.map((c) => (
-              <article key={c.name} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                <div style={{
-                  aspectRatio: '4 / 5',
-                  overflow: 'hidden',
-                  background: '#26342A',
-                }}>
-                  <img src={ASSET(c.image)} alt={c.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                </div>
-                <h4 style={{
-                  fontFamily: GEIST,
-                  fontWeight: 500,
-                  fontSize: 18,
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase',
-                  color: '#FFFFFF',
-                  margin: 0,
-                }}>{c.name}</h4>
-                <dl style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                  margin: 0,
-                  paddingTop: 8,
-                  borderTop: '1px solid rgba(255,255,255,0.12)',
-                }}>
-                  {c.stats.map(([k, v]) => (
-                    <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontFamily: GEIST_MONO, fontSize: 13 }}>
-                      <dt style={{ color: '#C9D0BD' }}>{k}</dt>
-                      <dd style={{ color: '#FFFFFF', margin: 0 }}>{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </article>
-            ))}
-          </div>
-        </SectionInner>
-      </section>
-    </SectionWrapper>
+      {/* Full-width divider */}
+      <Block area="19 / 2 / 20 / 27" vAlign="center">
+        <hr className="river-hr" style={{ color: NEAR_BLACK }} />
+      </Block>
+
+      {/* 3 client rows */}
+      {clients.map((c, i) => {
+        const rowStart = 21 + i * 4 // 21, 25, 29
+        const hrRow = rowStart + 2  // 23, 27, 31
+        return (
+          <ClientRow key={c.name} client={c} rowStart={rowStart} hrRow={hrRow} />
+        )
+      })}
+
+      {/* CTA */}
+      <Block area="33 / 2 / 35 / 27" vAlign="center" hAlign="center">
+        <button
+          className="river-btn river-btn--fill"
+          style={{ color: NEAR_BLACK, width: '100%', maxWidth: 'none', padding: '20px 24px' } as CSSProperties & { '--river-btn-text'?: string }}
+        >
+          <span style={{ color: '#FFFFFF' }}>Begin Your Training</span>
+        </button>
+      </Block>
+    </Section>
   )
 }
 
-function DarkStat({ label, value }: { label: string; value: string }) {
+function ClientRow({ client, rowStart, hrRow }: { client: typeof clients[number]; rowStart: number; hrRow: number }) {
+  const [s1, s2, s3] = client.stats
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <Eyebrow color="#C9D0BD">{label}</Eyebrow>
-      <div style={{ fontFamily: GEIST_MONO, fontSize: 16, color: '#FFFFFF' }}>{value}</div>
-    </div>
+    <>
+      <Block area={`${rowStart} / 2 / ${rowStart + 1} / 5`} vAlign="center">
+        <h4 className="river-h4" style={{ color: NEAR_BLACK }}>{client.name}</h4>
+      </Block>
+      <Block area={`${rowStart - 1} / 5 / ${rowStart + 2} / 7`} vAlign="stretch" hAlign="stretch">
+        <img src={ASSET(client.image)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+      </Block>
+      <Block area={`${rowStart} / 8 / ${rowStart + 1} / 12`} vAlign="center">
+        <p className="river-eyebrow" style={{ color: NEAR_BLACK }}>▸ {s1}</p>
+      </Block>
+      <Block area={`${rowStart} / 13 / ${rowStart + 1} / 19`} vAlign="center">
+        <p className="river-eyebrow" style={{ color: NEAR_BLACK }}>▸ {s2}</p>
+      </Block>
+      <Block area={`${rowStart} / 20 / ${rowStart + 1} / 27`} vAlign="center">
+        <p className="river-eyebrow" style={{ color: NEAR_BLACK }}>▸ {s3}</p>
+      </Block>
+      <Block area={`${hrRow} / 2 / ${hrRow + 1} / 27`} vAlign="center">
+        <hr className="river-hr" style={{ color: NEAR_BLACK }} />
+      </Block>
+    </>
   )
 }
 
-// ── Section 6: Offer CTA ─────────────────────────────────────────────────────
+// ── §6 OFFER ─────────────────────────────────────────────────────────────────
+// 15 rows. H2 left (2/2/5/14), button top-right (2/21/4/26), full-width photo
+// fills lower 2/3 (8/2/16/26).
 
-function OfferCta({ disabled, onSectionPicked = noop }: { disabled: boolean; onSectionPicked?: (sectionId: string, blockName: string) => void }) {
+function Offer({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void }) {
   return (
-    <SectionWrapper sectionId="river-offer" sectionLabel="Offer" disabled={disabled} onBlockPicked={onSectionPicked}>
-      <section
-        data-section-theme="black"
-        style={{
-          position: 'relative',
-          width: '100%',
-          minHeight: 420,
-          color: '#FFFFFF',
-          fontFamily: GEIST,
-          background: '#0B0B0B',
-          overflow: 'hidden',
-        }}
-      >
+    <Section
+      id="river-offer"
+      label="Offer"
+      theme="black"
+      rows={15}
+      disabled={disabled}
+      onSectionPicked={onSectionPicked}
+      bg={NEAR_BLACK}
+      color="#FFFFFF"
+    >
+      <Block area="2 / 2 / 6 / 16" vAlign="center">
+        <h2 className="river-h2" style={{ color: '#FFFFFF' }}>
+          Free club fitting with the purchase of any 3-lesson private package.
+        </h2>
+      </Block>
+      <Block area="2 / 21 / 4 / 26" vAlign="center" hAlign="flex-end">
+        <button className="river-btn river-btn--fill" style={{ color: '#FFFFFF' }}>
+          <span style={{ color: NEAR_BLACK }}>Book Private Lessons</span>
+        </button>
+      </Block>
+      <Block area="8 / 2 / 16 / 27" vAlign="stretch" hAlign="stretch">
         <img
           src={ASSET('cta-bg.jpg')}
           alt=""
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            objectPosition: 'center 40%',
-            opacity: 0.85,
-            display: 'block',
-          }}
+          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 45%', display: 'block' }}
         />
-        <div style={{
-          position: 'absolute',
-          inset: 0,
-          background: 'linear-gradient(90deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.2) 100%)',
-        }} />
-        <div style={{ position: 'relative' }}>
-          <SectionInner style={{ padding: '120px 64px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 64, alignItems: 'center' }}>
-              <h2 style={{
-                fontFamily: GEIST,
-                fontWeight: 400,
-                fontSize: 'clamp(32px, 3.4vw, 52px)',
-                lineHeight: 1.14,
-                letterSpacing: '-0.01em',
-                margin: 0,
-                color: '#FFFFFF',
-                maxWidth: '20ch',
-              }}>
-                Free club fitting with the purchase of any 3-lesson private package.
-              </h2>
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <PrimaryButton label="Book Private Lessons" invert />
-              </div>
-            </div>
-          </SectionInner>
+      </Block>
+    </Section>
+  )
+}
+
+// ── §7 FOOTER ────────────────────────────────────────────────────────────────
+// 11 rows. Top: brand wordmark (2/2/4/8) + contact tagline (2/16/5/26).
+// Bottom: 4 small text columns on row 8-10.
+
+function FooterSection({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void }) {
+  return (
+    <Section
+      id="river-footer"
+      label="Footer"
+      theme="black"
+      rows={11}
+      disabled={disabled}
+      onSectionPicked={onSectionPicked}
+      bg={NEAR_BLACK}
+      color="#FFFFFF"
+    >
+      <Block area="2 / 2 / 4 / 9">
+        <h4 className="river-h2" style={{ color: '#FFFFFF', fontSize: 'clamp(28px, 2.4vw, 36px)' }}>
+          River Golf Training
+        </h4>
+      </Block>
+      <Block area="2 / 16 / 5 / 26">
+        <p className="river-h4" style={{ color: '#FFFFFF', fontSize: 'clamp(18px, 1.6vw, 22px)', lineHeight: 1.4, fontWeight: 400, maxWidth: '40ch' }}>
+          For questions on lessons, packages, or selecting the right place to start, get in touch:{' '}
+          <span style={{ textDecoration: 'underline', textUnderlineOffset: 4 }}>info@example.com</span>
+        </p>
+      </Block>
+
+      <Block area="6 / 2 / 7 / 27">
+        <hr className="river-hr" style={{ color: '#FFFFFF' }} />
+      </Block>
+
+      <Block area="8 / 2 / 10 / 6">
+        <p className="river-eyebrow" style={{ color: PALE_TEXT }}>Bandon, Oregon</p>
+      </Block>
+      <Block area="8 / 9 / 10 / 14">
+        <p className="river-eyebrow" style={{ color: PALE_TEXT }}>Master-Level Certified Golf Instructor</p>
+      </Block>
+      <Block area="8 / 16 / 10 / 20">
+        <div style={{ display: 'flex', gap: 24 }}>
+          <span className="river-eyebrow" style={{ color: '#FFFFFF' }}>Book a Lesson</span>
+          <span className="river-eyebrow" style={{ color: '#FFFFFF' }}>Contact</span>
         </div>
-      </section>
-    </SectionWrapper>
-  )
-}
-
-// ── Section 7: Footer ────────────────────────────────────────────────────────
-
-function Footer({ disabled, onSectionPicked = noop }: { disabled: boolean; onSectionPicked?: (sectionId: string, blockName: string) => void }) {
-  return (
-    <SectionWrapper sectionId="river-footer" sectionLabel="Footer" disabled={disabled} onBlockPicked={onSectionPicked}>
-      <footer
-        data-section-theme="black"
-        style={{
-          background: '#0B0B0B',
-          color: '#FFFFFF',
-          fontFamily: GEIST,
-          width: '100%',
-        }}
-      >
-        <SectionInner style={{ padding: '96px 64px 64px' }}>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1.4fr 1fr 1fr 1fr',
-            gap: 48,
-            alignItems: 'flex-start',
-            paddingBottom: 64,
-            borderBottom: '1px solid rgba(255,255,255,0.12)',
-          }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <h4 style={{
-                fontFamily: GEIST,
-                fontWeight: 500,
-                fontSize: 22,
-                letterSpacing: '0.02em',
-                margin: 0,
-                color: '#FFFFFF',
-              }}>River Golf Training</h4>
-              <div style={{ fontSize: 14, color: '#C9D0BD', lineHeight: 1.6 }}>
-                Bandon, Oregon
-                <br />
-                Master-Level Certified Golf Instructor
-              </div>
-            </div>
-            <FooterColumn title="Contact" items={['info@example.com']} />
-            <FooterColumn title="Visit" items={['Book a Lesson', 'Contact']} />
-            <FooterColumn title="Follow" items={['Instagram', 'LinkedIn']} />
-          </div>
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingTop: 32,
-            fontFamily: GEIST_MONO,
-            fontSize: 12,
-            color: '#7A8377',
-            letterSpacing: '0.04em',
-          }}>
-            <span>© River Golf Training</span>
-            <span>Designed with River — a Squarespace template</span>
-          </div>
-        </SectionInner>
-      </footer>
-    </SectionWrapper>
-  )
-}
-
-function FooterColumn({ title, items }: { title: string; items: string[] }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <Eyebrow color="#C9D0BD">{title}</Eyebrow>
-      <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {items.map((it) => (
-          <li key={it} style={{ fontSize: 15, color: '#FFFFFF', lineHeight: 1.5 }}>{it}</li>
-        ))}
-      </ul>
-    </div>
+      </Block>
+      <Block area="8 / 23 / 10 / 27" hAlign="flex-end">
+        <div style={{ display: 'flex', gap: 24 }}>
+          <span className="river-eyebrow" style={{ color: '#FFFFFF' }}>Instagram</span>
+          <span className="river-eyebrow" style={{ color: '#FFFFFF' }}>LinkedIn</span>
+        </div>
+      </Block>
+    </Section>
   )
 }
