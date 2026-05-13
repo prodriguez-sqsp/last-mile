@@ -138,4 +138,6 @@ This project is designed to be built iteratively with Claude Code. Key context f
 
 - `DESIGN_SPEC.md` — Visual spec captured from Figma screenshots
 - `README.md` — This file (architecture + concepts)
+- `GENERATE_SECTION_DIVIDER.md` — Architecture guide for the chat/orb/split-mode experience between sections
+- `TOPBAR_HOVER_SNAP.md` — Implementation guide for the panel hover/drag/snap behavior
 - Rosetta docs — Open in a browser tab and reference via Claude Code's web context

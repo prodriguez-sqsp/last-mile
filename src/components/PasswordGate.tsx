@@ -1,114 +1,106 @@
-import React, { useState, useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
+const STORAGE_KEY = 'lm-unlocked'
 const PASSWORD = 'bunny'
-const STORAGE_KEY = 'ccp:unlocked'
 
-interface PasswordGateProps {
-  children: React.ReactNode
+interface Props {
+  children: ReactNode
 }
 
-export default function PasswordGate({ children }: PasswordGateProps) {
+export default function PasswordGate({ children }: Props) {
   const [unlocked, setUnlocked] = useState(() => {
     try {
-      return sessionStorage.getItem(STORAGE_KEY) === '1'
+      return localStorage.getItem(STORAGE_KEY) === '1'
     } catch {
       return false
     }
   })
-  const [value, setValue] = useState('')
+  const [pw, setPw] = useState('')
   const [shake, setShake] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (!unlocked) inputRef.current?.focus()
+    if (!unlocked) {
+      // Slight delay so the input is focused after the overlay paints
+      const t = setTimeout(() => inputRef.current?.focus(), 60)
+      return () => clearTimeout(t)
+    }
   }, [unlocked])
 
-  if (unlocked) return <>{children}</>
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (value === PASSWORD) {
-      try { sessionStorage.setItem(STORAGE_KEY, '1') } catch {}
+  const tryUnlock = () => {
+    if (pw === PASSWORD) {
+      try { localStorage.setItem(STORAGE_KEY, '1') } catch { /* ignore */ }
       setUnlocked(true)
-      return
+      setPw('')
+    } else {
+      setShake(true)
+      setTimeout(() => setShake(false), 420)
+      setPw('')
     }
-    setShake(true)
-    setValue('')
-    setTimeout(() => setShake(false), 420)
   }
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: '#0E0E0E',
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif',
-        zIndex: 2147483647,
-      }}
-    >
-      <form
-        onSubmit={submit}
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 20,
-          transform: shake ? 'translateX(0)' : undefined,
-          animation: shake ? 'pw-shake 420ms cubic-bezier(.36,.07,.19,.97)' : undefined,
-        }}
-      >
+    <>
+      {children}
+      {!unlocked && (
         <div
+          aria-modal="true"
+          role="dialog"
           style={{
-            color: '#E8E8E8',
-            fontSize: 13,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
-            fontWeight: 500,
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(8, 8, 8, 0.78)',
+            backdropFilter: 'blur(22px)',
+            WebkitBackdropFilter: 'blur(22px)',
+            zIndex: 2147483647,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0 24px',
           }}
         >
-          Enter password
+          <style>{`
+            @keyframes lmGateShake {
+              0%, 100% { transform: translateX(0); }
+              20%      { transform: translateX(-10px); }
+              40%      { transform: translateX(10px); }
+              60%      { transform: translateX(-6px); }
+              80%      { transform: translateX(6px); }
+            }
+            .lm-gate-input::placeholder {
+              color: rgba(255, 255, 255, 0.32);
+              font-weight: 400;
+            }
+          `}</style>
+          <input
+            ref={inputRef}
+            type="password"
+            value={pw}
+            onChange={(e) => setPw(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') tryUnlock() }}
+            placeholder="password"
+            autoComplete="off"
+            spellCheck={false}
+            className="lm-gate-input"
+            style={{
+              width: 'min(520px, 84vw)',
+              fontSize: 32,
+              fontWeight: 400,
+              fontFamily: 'Clarkson, "Helvetica Neue", Helvetica, Arial, sans-serif',
+              padding: '14px 4px',
+              border: 'none',
+              borderBottom: '1px solid rgba(255, 255, 255, 0.55)',
+              background: 'transparent',
+              color: '#fff',
+              outline: 'none',
+              textAlign: 'center',
+              caretColor: '#fff',
+              letterSpacing: '0.04em',
+              animation: shake ? 'lmGateShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97)' : 'none',
+            }}
+          />
         </div>
-        <input
-          ref={inputRef}
-          type="password"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          autoFocus
-          spellCheck={false}
-          autoComplete="off"
-          style={{
-            width: 260,
-            background: 'transparent',
-            border: 'none',
-            borderBottom: '1px solid #3A3A3A',
-            color: '#F5F5F5',
-            fontSize: 16,
-            padding: '10px 4px',
-            outline: 'none',
-            textAlign: 'center',
-            letterSpacing: '0.3em',
-            caretColor: '#F5F5F5',
-          }}
-          onFocus={(e) => {
-            e.currentTarget.style.borderBottomColor = '#F5F5F5'
-          }}
-          onBlur={(e) => {
-            e.currentTarget.style.borderBottomColor = '#3A3A3A'
-          }}
-        />
-      </form>
-      <style>{`
-        @keyframes pw-shake {
-          10%, 90% { transform: translateX(-2px); }
-          20%, 80% { transform: translateX(4px); }
-          30%, 50%, 70% { transform: translateX(-8px); }
-          40%, 60% { transform: translateX(8px); }
-        }
-      `}</style>
-    </div>
+      )}
+    </>
   )
 }

@@ -7,6 +7,7 @@ import {
   type ButtonPack,
 } from 'site-builder-foundation'
 import { canonicalizeImageUrls } from '../../utils/canonicalizeImageUrls'
+import { IFRAME_ELEMENT_INTERACTION } from '../../utils/iframeElementInteraction'
 
 // Default palette matches the clarkson_pink ThemePack for when no live
 // palette is passed (e.g. address-bar section thumbnails that don't have
@@ -105,6 +106,25 @@ html, body {
   color: var(--theme-text, var(--palette-black));
   margin: 0;
 }
+
+/* Typography runtime guard — enforces the prompts/design.md rules for
+   display-sized typography (line-height 0.9–0.95, negative tracking at
+   large sizes) regardless of whether the LLM emits them inline. Caps
+   line-height + tracking on the headline levels most likely to be
+   used at display sizes. h3+ is left alone since those are often used
+   at subhead sizes where these tight values would be wrong. */
+h1, h2 {
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+
+/* Same guard for elements that opt into "display" treatment via class
+   or inline style hints. The :is() selector keeps the rule cheap even
+   though it touches a lot of potential markup shapes. */
+:is(.display, .hero-title, [class*="display-"], [class*="hero-title"]) {
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
 </style>`
 
 // Schema update listener — receives postMessage from parent to update CSS
@@ -175,7 +195,7 @@ export function wrapSrcdoc(
   // Button pack CSS last so it can reference the `--theme-button-bg` /
   // `--theme-button-text` custom properties set up by themeStyle above.
   const buttonStyle = emitButtonPackStyleTag(buttonPack)
-  const shims = IFRAME_JS_SHIMS + IFRAME_SCHEMA_SHIM + IFRAME_BRAND_CSS + themeStyle + buttonStyle
+  const shims = IFRAME_JS_SHIMS + IFRAME_SCHEMA_SHIM + IFRAME_ELEMENT_INTERACTION + IFRAME_BRAND_CSS + themeStyle + buttonStyle
   if (patched.includes('<head>')) {
     return patched.replace('<head>', '<head>' + shims)
   }
@@ -191,12 +211,15 @@ function SkeletonCard({ index = 0 }: { index?: number }) {
     <div style={{
       ...cardStyle,
       ...shimmerBlock,
+      position: 'relative',
       aspectRatio: '16/9',
       opacity: entered ? 1 : 0,
       transform: entered ? 'scale(1)' : 'scale(0.95)',
       transformOrigin: 'center',
       transition: `opacity 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms, transform 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms`,
-    }} />
+    }}>
+      <InnerRing />
+    </div>
   )
 }
 
@@ -204,7 +227,13 @@ function SkeletonCard({ index = 0 }: { index?: number }) {
 
 function IdeaCard({ idea, onSelect, index = 0, exiting = false, palette, buttonPack }: { idea: IdeaItem; onSelect: (rect: DOMRect) => void; index?: number; exiting?: boolean; palette?: string[]; buttonPack?: ButtonPack }) {
   const [previewReady, setPreviewReady] = useState(false)
-  const [entered, setEntered] = useState(false)
+  // Skip the entry fade when this IdeaCard is replacing an in-flight
+  // SkeletonCard (i.e., mounts mid-stream with _partial: true). The
+  // skeleton was already at opacity 1, so the swap should be a seamless
+  // shimmer→shimmer handoff with no opacity dip. Fresh mounts (e.g., a
+  // non-partial idea appearing without a prior skeleton) keep the
+  // staggered entry animation.
+  const [entered, setEntered] = useState<boolean>(() => idea._partial === true)
   const cardRef = useRef<HTMLDivElement>(null)
   const [cardW, setCardW] = useState(0)
 
@@ -253,11 +282,13 @@ function IdeaCard({ idea, onSelect, index = 0, exiting = false, palette, buttonP
       }}
       onMouseEnter={e => {
         e.currentTarget.style.boxShadow = '0px 12px 28px 0px rgba(0,0,0,0.1), 0px 4px 10px 0px rgba(0,0,0,0.06)'
-        e.currentTarget.style.transform = 'translateY(-2px)'
+        e.currentTarget.style.transform = 'scale(1.02)'
+        e.currentTarget.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease'
       }}
       onMouseLeave={e => {
         e.currentTarget.style.boxShadow = cardStyle.boxShadow as string
-        e.currentTarget.style.transform = 'translateY(0)'
+        e.currentTarget.style.transform = 'scale(1)'
+        e.currentTarget.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease'
       }}
     >
       {previewReady && idea.htmlContent ? (
@@ -280,6 +311,76 @@ function IdeaCard({ idea, onSelect, index = 0, exiting = false, palette, buttonP
       ) : (
         <div style={{ ...shimmerBlock, width: '100%', height: '100%', borderRadius: 8 }} />
       )}
+      <InnerRing />
+    </div>
+  )
+}
+
+// ── Failed Card ──────────────────────────────────────────────────────────────
+
+// Persistent "this slot couldn't generate" state. Replaces the silent
+// empty slot that the carousel used to render when a position's intent
+// preflight or idea-gen call failed. Carries an inline Try Again
+// affordance so the user can re-roll just this slot without re-running
+// the whole pipeline.
+function FailedCard({ index = 0, onRetry }: { index?: number; onRetry: () => void }) {
+  const [entered, setEntered] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  useEffect(() => { requestAnimationFrame(() => setEntered(true)) }, [])
+  return (
+    <div style={{
+      ...cardStyle,
+      ...shimmerBlock,
+      position: 'relative',
+      aspectRatio: '16/9',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+      opacity: entered ? 1 : 0,
+      transform: entered ? 'scale(1)' : 'scale(0.95)',
+      transformOrigin: 'center',
+      transition: `opacity 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms, transform 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms`,
+    }}>
+      <div style={{
+        fontFamily: CLARKSON,
+        fontSize: 12,
+        color: '#767676',
+        letterSpacing: 0.2,
+        position: 'relative',
+        zIndex: 1,
+      }}>
+        Couldn't generate this variant
+      </div>
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onRetry() }}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        style={{
+          position: 'relative',
+          zIndex: 1,
+          display: 'inline-flex',
+          alignItems: 'center',
+          height: 32,
+          padding: '0 14px',
+          borderRadius: 999,
+          border: 'none',
+          background: hovered ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.55)',
+          color: '#0E0E0E',
+          fontFamily: CLARKSON,
+          fontSize: 12,
+          fontWeight: 500,
+          letterSpacing: 0.4,
+          textTransform: 'uppercase',
+          cursor: 'pointer',
+          transition: 'background 160ms ease',
+        }}
+      >
+        Try Again
+      </button>
+      <InnerRing />
     </div>
   )
 }
@@ -295,9 +396,15 @@ interface IdeaCarouselProps {
   onSelectIdea?: (idea: IdeaItem, cardRect: DOMRect) => void
   palette?: string[]
   buttonPack?: ButtonPack
+  // Positions whose initial generation failed; rendered as FailedCards.
+  failedPositions?: Set<number>
+  // Positions currently in a retry cycle; rendered as SkeletonCards.
+  retryingPositions?: Set<number>
+  // Handler for a Try Again tap. No-op if undefined (retry feature off).
+  onRetryPosition?: (position: number) => void
 }
 
-export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: exitingProp = false, onSelectIdea, onDismiss, palette, buttonPack }: IdeaCarouselProps) {
+export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: exitingProp = false, onSelectIdea, onDismiss, palette, buttonPack, failedPositions, retryingPositions, onRetryPosition }: IdeaCarouselProps) {
   const hasFiredDismiss = useRef(false)
 
   // When isExiting becomes true: cards fade out, then call onDismiss
@@ -315,20 +422,14 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
       position: 'relative',
       width: '100%',
       height: '100%',
-      background: '#E7E7E7',
+      // Pale warm-pink scrim per Figma node 30:3587 (was the gray #E7E7E7).
+      background: '#fdf6f6',
       zIndex: 10,
     }}>
-      {/* Inner shadow at top */}
-      <div style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: 40,
-        background: 'linear-gradient(to bottom, rgba(0,0,0,0.06) 0%, rgba(0,0,0,0.02) 30%, transparent 100%)',
-        pointerEvents: 'none',
-        zIndex: 1,
-      }} />
+      {/* Top inner shadow — replaced the old linear-gradient with the
+          Figma-specified inset box-shadow (inset 0 4px 27.1px rgba(0,0,0,0.11))
+          which is applied as a top-level overlay in buildGenerationContent
+          so it spans the whole scrim, not just the carousel. */}
 
       {/* Error message */}
       {error && (
@@ -350,7 +451,7 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
         <div style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(3, 1fr)',
-          gap: 12,
+          gap: 22,
           maxWidth: 1200,
           margin: '0 auto',
           padding: '0 24px',
@@ -361,7 +462,8 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
           {[0, 1, 2].map((pos, i) => {
             const idea = ideas.find(item => item.position === pos)
             if (idea) return <IdeaCard key={`idea-${pos}`} idea={idea} onSelect={(rect) => onSelectIdea?.(idea, rect)} index={i} exiting={exiting} palette={palette} buttonPack={buttonPack} />
-            if (isGenerating) return <SkeletonCard key={`skel-${i}`} index={i} />
+            if (isGenerating || retryingPositions?.has(pos)) return <SkeletonCard key={`skel-${i}`} index={i} />
+            if (failedPositions?.has(pos) && onRetryPosition) return <FailedCard key={`failed-${pos}`} index={i} onRetry={() => onRetryPosition(pos)} />
             return null
           })}
         </div>
@@ -381,9 +483,29 @@ const cardStyle: CSSProperties = {
   overflow: 'hidden',
 }
 
+// Inner white ring — painted as an absolutely-positioned overlay child
+// instead of an inset box-shadow on the card, because inset shadows render
+// BELOW child elements (per CSS spec). Once the card's iframe / shimmer
+// fills the box, an inset shadow gets occluded. Render this LAST inside
+// the card so it paints on top of everything.
+function InnerRing() {
+  return (
+    <div
+      aria-hidden
+      style={{
+        position: 'absolute',
+        inset: 0,
+        borderRadius: 8,
+        boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.22)',
+        pointerEvents: 'none',
+      }}
+    />
+  )
+}
+
 const shimmerBlock: CSSProperties = {
   borderRadius: 8,
-  background: 'linear-gradient(90deg, #E7E7E7 25%, #F0F0F0 50%, #E7E7E7 75%)',
+  background: 'linear-gradient(90deg, #EBE3E3 25%, #F4ECEC 50%, #EBE3E3 75%)',
   backgroundSize: '200% 100%',
   animation: 'shimmer 1.5s ease-in-out infinite',
 }

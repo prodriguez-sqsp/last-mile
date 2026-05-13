@@ -4,6 +4,11 @@ import { DEFAULT_POSITIONS } from './types'
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages'
 
+// Tracks positions that have already consumed their one-shot
+// `?failpos=N` debug failure. Resets on full page reload (module-
+// level state). See fetchPositionBrief for the consumption logic.
+const consumedForcedFailures = new Set<number>()
+
 /** Valid section types for intent briefs. */
 export type SectionType = 'Singleton' | 'Paired' | 'Hybrid' | 'Index' | 'Narrative'
 
@@ -113,6 +118,12 @@ export async function generateIntent(params: {
   imageCatalog: string
   apiKey: string
   signal?: AbortSignal
+  /** Fired once per brief AS SOON AS that brief resolves — used by the
+   *  generate pipeline to begin idea generation for that position
+   *  without waiting for the slowest brief. Errors in onBrief are
+   *  swallowed (logged) so a downstream consumer can't block the
+   *  preflight from completing. */
+  onBrief?: (brief: PositionBrief) => void
 }): Promise<PositionBrief[]> {
   const varLines = Object.entries(params.cssVars)
     .map(([k, v]) => `- var(${k}): ${v}`)
@@ -124,62 +135,14 @@ export async function generateIntent(params: {
 
   // Fire 3 parallel calls — one per position, each isolated
   const briefPromises = positions.map(async (pos) => {
-    const userMessage = `${params.prompt}
+    const brief = await fetchPositionBrief(pos, params.prompt, siteSnapshot, params.apiKey, params.signal)
 
----
-
-Produce a brief for **${pos.label}** (position ${pos.position}) only.
-
-${siteSnapshot}`
-
-    const response = await fetchWithRetry(ANTHROPIC_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': params.apiKey,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true',
-      },
-      body: JSON.stringify({
-        model: 'claude-haiku-4-5-20251001',
-        max_tokens: 4096,
-        system: intentPrompt,
-        messages: [{ role: 'user', content: userMessage }],
-        output_config: { format: SINGLE_BRIEF_SCHEMA },
-      }),
-      signal: params.signal,
-    })
-
-    if (!response.ok) {
-      const text = await response.text()
-      throw new Error(`Intent preflight error for ${pos.label}: ${response.status}: ${text}`)
-    }
-
-    const data = await response.json() as {
-      content: Array<{ type: string; text: string }>
-      stop_reason: string
-    }
-
-    if (data.stop_reason === 'refusal') {
-      throw new Error(`Intent preflight refused for ${pos.label}`)
-    }
-
-    const text = data.content?.[0]?.text
-    if (!text) throw new Error(`Empty intent response for ${pos.label}`)
-
-    const brief = JSON.parse(text) as PositionBrief
-    // Ensure position matches the request
-    brief.position = pos.position
-    brief.label = pos.label.replace(/^POSITION \d+ \(/, '').replace(/\)$/, '')
-
-    // Index section_type reliability: if the brief describes a repeated list
-    // of items but wasn't classified as Index, override it.
-    if (brief.section_type !== 'Index') {
-      const combined = `${brief.compositionalIdea} ${JSON.stringify(brief.contentHierarchy)}`.toLowerCase()
-      const listSignals = /\b(portfolio|clients?|projects?|team\s*members?|articles?|products?|gallery|grid\s*of|list\s*of|index\s*of|repeated|each\s*item)\b/
-      if (listSignals.test(combined)) {
-        brief.section_type = 'Index'
-        brief.suggested_min_height = suggestedMinHeight('Index')
+    // Notify the caller this brief is ready — they can kick off idea
+    // generation for this position immediately, without waiting for
+    // the other briefs.
+    if (params.onBrief) {
+      try { params.onBrief(brief) } catch (e) {
+        console.warn(`[intent] onBrief callback threw for ${pos.label}:`, e)
       }
     }
 
@@ -203,4 +166,110 @@ ${siteSnapshot}`
   }
 
   return briefs
+}
+
+// Inner per-position fetch — extracted from generateIntent's parallel
+// loop so the same logic can be reused for single-position retries
+// (see retryPosition in useIdeaGeneration).
+async function fetchPositionBrief(
+  pos: typeof DEFAULT_POSITIONS[0],
+  prompt: string,
+  siteSnapshot: string,
+  apiKey: string,
+  signal?: AbortSignal,
+): Promise<PositionBrief> {
+  // Dev-only failure injection. Append `?failpos=N` to the URL to
+  // force intent preflight to fail for position N on the next call —
+  // ONE-SHOT, so the subsequent retry succeeds without needing to
+  // remove the URL param. Reset on full page reload.
+  if (typeof window !== 'undefined') {
+    const fail = new URLSearchParams(window.location.search).get('failpos')
+    if (fail !== null && Number(fail) === pos.position && !consumedForcedFailures.has(pos.position)) {
+      consumedForcedFailures.add(pos.position)
+      throw new Error(`[debug] forced intent failure for position ${pos.position} via ?failpos (one-shot, consumed)`)
+    }
+  }
+
+  const userMessage = `${prompt}
+
+---
+
+Produce a brief for **${pos.label}** (position ${pos.position}) only.
+
+${siteSnapshot}`
+
+  const response = await fetchWithRetry(ANTHROPIC_API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: 4096,
+      system: intentPrompt,
+      messages: [{ role: 'user', content: userMessage }],
+      output_config: { format: SINGLE_BRIEF_SCHEMA },
+    }),
+    signal,
+  })
+
+  if (!response.ok) {
+    const text = await response.text()
+    throw new Error(`Intent preflight error for ${pos.label}: ${response.status}: ${text}`)
+  }
+
+  const data = await response.json() as {
+    content: Array<{ type: string; text: string }>
+    stop_reason: string
+  }
+
+  if (data.stop_reason === 'refusal') {
+    throw new Error(`Intent preflight refused for ${pos.label}`)
+  }
+
+  const text = data.content?.[0]?.text
+  if (!text) throw new Error(`Empty intent response for ${pos.label}`)
+
+  const brief = JSON.parse(text) as PositionBrief
+  brief.position = pos.position
+  brief.label = pos.label.replace(/^POSITION \d+ \(/, '').replace(/\)$/, '')
+
+  if (brief.section_type !== 'Index') {
+    const combined = `${brief.compositionalIdea} ${JSON.stringify(brief.contentHierarchy)}`.toLowerCase()
+    const listSignals = /\b(portfolio|clients?|projects?|team\s*members?|articles?|products?|gallery|grid\s*of|list\s*of|index\s*of|repeated|each\s*item)\b/
+    if (listSignals.test(combined)) {
+      brief.section_type = 'Index'
+      brief.suggested_min_height = suggestedMinHeight('Index')
+    }
+  }
+
+  return brief
+}
+
+// Single-position intent fetch — used for the per-slot retry flow.
+// Falls back to a deterministic, generic brief if Haiku fails again,
+// so the retry can always proceed to idea-gen with SOMETHING to work
+// from. Mirrors the parallel-loop's error surface so the caller can
+// catch and surface failure to the UI.
+export async function generateIntentForPosition(params: {
+  prompt: string
+  siteContext: string
+  cssVars: Record<string, string>
+  imageCatalog: string
+  apiKey: string
+  position: number
+  signal?: AbortSignal
+}): Promise<PositionBrief> {
+  const pos = DEFAULT_POSITIONS.find(p => p.position === params.position)
+  if (!pos) throw new Error(`Unknown position ${params.position}`)
+
+  const varLines = Object.entries(params.cssVars)
+    .map(([k, v]) => `- var(${k}): ${v}`)
+    .join('\n')
+  const siteSnapshot = `SITE CONTEXT:\n${params.siteContext}\n\nCSS CUSTOM PROPERTIES:\n${varLines}\n\nIMAGE CATALOG:\n${params.imageCatalog}`
+
+  return fetchPositionBrief(pos, params.prompt, siteSnapshot, params.apiKey, params.signal)
 }
