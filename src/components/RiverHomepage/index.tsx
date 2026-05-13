@@ -167,6 +167,16 @@ function FluidStyles() {
   )
 }
 
+// Map data-section-theme to the foreground/background pair so the section
+// inherits the demo's intended palette role without callers needing to pass
+// hex values manually (and accidentally passing the wrong one).
+const THEME_COLORS: Record<'black' | 'bright' | 'dark' | 'light', { bg: string; color: string }> = {
+  black:  { bg: NEAR_BLACK, color: '#FFFFFF' },
+  bright: { bg: CREAM,      color: NEAR_BLACK },
+  dark:   { bg: DARK_FOREST, color: '#FFFFFF' },
+  light:  { bg: '#FFFFFF',   color: NEAR_BLACK },
+}
+
 function Section({
   id,
   label,
@@ -174,10 +184,10 @@ function Section({
   rows,
   disabled,
   onSectionPicked,
-  bg,
-  color,
   bgImage,
   children,
+  bg,
+  color,
 }: {
   id: string
   label: string
@@ -185,11 +195,14 @@ function Section({
   rows: number
   disabled: boolean
   onSectionPicked: (sectionId: string, blockName: string) => void
-  bg: string
-  color: string
   bgImage?: string
   children: ReactNode
+  bg?: string
+  color?: string
 }) {
+  const resolved = THEME_COLORS[theme]
+  const fg = color ?? resolved.color
+  const sectionBg = bg ?? resolved.bg
   return (
     <SectionWrapper sectionId={id} sectionLabel={label} disabled={disabled} onBlockPicked={onSectionPicked}>
       <section
@@ -197,8 +210,8 @@ function Section({
         style={{
           position: 'relative',
           width: '100%',
-          background: bg,
-          color,
+          background: sectionBg,
+          color: fg,
           overflow: 'hidden',
         }}
       >
@@ -263,9 +276,10 @@ function Block({
 }
 
 // Shape backdrop (Squarespace's "rectangle" block — used as cream panel under
-// the value-prop grid in §2 and the lead testimonial in §5).
+// the value-prop grid in §2 and the lead testimonial in §5). Renders first in
+// DOM order so subsequent content siblings paint on top via natural stacking.
 function Shape({ area, color = CREAM }: { area: string; color?: string }) {
-  return <div style={{ gridArea: area, background: color, zIndex: 0 }} />
+  return <div style={{ gridArea: area, background: color }} />
 }
 
 // ── §1 HERO ──────────────────────────────────────────────────────────────────
@@ -281,8 +295,6 @@ function Hero({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicke
       rows={19}
       disabled={disabled}
       onSectionPicked={onSectionPicked}
-      bg={NEAR_BLACK}
-      color="#FFFFFF"
       bgImage={ASSET('hero-bg.jpg')}
     >
       <Block area="12 / 2 / 16 / 19" vAlign="flex-end">
@@ -317,15 +329,13 @@ function Value({ disabled, onSectionPicked }: { disabled: boolean; onSectionPick
       rows={46}
       disabled={disabled}
       onSectionPicked={onSectionPicked}
-      bg="#FFFFFF"
-      color={NEAR_BLACK}
     >
       {/* Cream backdrop covers top half */}
       <Shape area="1 / 1 / 25 / 27" color={CREAM} />
 
       {/* 2×2 value-prop grid — icon-1 + icon-2 top row, icon-4 + icon-3 bottom row */}
       <Block area="2 / 2 / 5 / 5" vAlign="center">
-        <img src={ASSET('icon-2.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain' }} />
+        <img src={ASSET('icon-2.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain', filter: 'brightness(0.25) contrast(1.5)' }} />
       </Block>
       <Block area="5 / 2 / 7 / 7">
         <p className="river-body" style={{ color: DARK_FOREST }}>
@@ -334,7 +344,7 @@ function Value({ disabled, onSectionPicked }: { disabled: boolean; onSectionPick
       </Block>
 
       <Block area="2 / 8 / 5 / 11" vAlign="center">
-        <img src={ASSET('icon-1.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain' }} />
+        <img src={ASSET('icon-1.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain', filter: 'brightness(0.25) contrast(1.5)' }} />
       </Block>
       <Block area="5 / 8 / 7 / 13">
         <p className="river-body" style={{ color: DARK_FOREST }}>
@@ -343,7 +353,7 @@ function Value({ disabled, onSectionPicked }: { disabled: boolean; onSectionPick
       </Block>
 
       <Block area="13 / 2 / 16 / 5" vAlign="center">
-        <img src={ASSET('icon-4.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain' }} />
+        <img src={ASSET('icon-4.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain', filter: 'brightness(0.25) contrast(1.5)' }} />
       </Block>
       <Block area="16 / 2 / 18 / 7">
         <p className="river-body" style={{ color: DARK_FOREST }}>
@@ -352,7 +362,7 @@ function Value({ disabled, onSectionPicked }: { disabled: boolean; onSectionPick
       </Block>
 
       <Block area="18 / 8 / 21 / 11" vAlign="center">
-        <img src={ASSET('icon-3.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain' }} />
+        <img src={ASSET('icon-3.png')} alt="" style={{ width: 44, height: 44, objectFit: 'contain', filter: 'brightness(0.25) contrast(1.5)' }} />
       </Block>
       <Block area="21 / 8 / 23 / 13">
         <p className="river-body" style={{ color: DARK_FOREST }}>
@@ -406,10 +416,30 @@ function Value({ disabled, onSectionPicked }: { disabled: boolean; onSectionPick
 // the upper card row. Left-half: 2×2 product cards.
 
 const programs = [
-  { name: 'Private Lesson',          image: 'program-private.jpg',     price: 'From $200' },
-  { name: 'Group Lesson',            image: 'program-group.jpg',       price: 'From $140' },
-  { name: 'New Student Assessment',  image: 'program-assessment.jpg',  price: '$150' },
-  { name: '9-Hole Game Assessment',  image: 'program-9hole.jpg',       price: '$240' },
+  {
+    name: 'Private Lesson',
+    image: 'program-private.jpg',
+    price: 'From $200',
+    description: 'One-on-one coaching tailored to your swing, your goals, and the changes most likely to lower your scores.',
+  },
+  {
+    name: 'Group Lesson',
+    image: 'program-group.jpg',
+    price: 'From $140',
+    description: 'Small-group sessions (3-4 players) focused on shared fundamentals with individual feedback on each swing.',
+  },
+  {
+    name: 'New Student Assessment',
+    image: 'program-assessment.jpg',
+    price: '$150',
+    description: 'Diagnostic intake covering ball flight, contact, mechanics, and goals. Forms the basis of every plan.',
+  },
+  {
+    name: '9-Hole Game Assessment',
+    image: 'program-9hole.jpg',
+    price: '$240',
+    description: 'A guided 9-hole evaluation on course — strategic, mental, and shot-making review in real conditions.',
+  },
 ]
 
 function Programs({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void }) {
@@ -417,12 +447,10 @@ function Programs({ disabled, onSectionPicked }: { disabled: boolean; onSectionP
     <Section
       id="river-programs"
       label="Programs"
-      theme="light"
+      theme="bright"
       rows={34}
       disabled={disabled}
       onSectionPicked={onSectionPicked}
-      bg="#FFFFFF"
-      color={NEAR_BLACK}
     >
       {/* Feature image right half, top — sits behind/alongside the upper card row */}
       <Block area="1 / 14 / 27 / 27" vAlign="stretch" hAlign="stretch" style={{ zIndex: 0 }}>
@@ -453,10 +481,10 @@ function Programs({ disabled, onSectionPicked }: { disabled: boolean; onSectionP
   )
 }
 
-function ProgramCard({ area, name, image, price }: { area: string; name: string; image: string; price: string }) {
+function ProgramCard({ area, name, image, price, description }: { area: string; name: string; image: string; price: string; description: string }) {
   return (
     <Block area={area} style={{ zIndex: 1 }}>
-      <div className="river-block-content" style={{ gap: 14 }}>
+      <div className="river-block-content" style={{ gap: 14, height: '100%' }}>
         <div style={{ width: '100%', aspectRatio: '4 / 3', overflow: 'hidden', background: CREAM }}>
           <img
             src={ASSET(image)}
@@ -464,9 +492,24 @@ function ProgramCard({ area, name, image, price }: { area: string; name: string;
             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
           />
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <h3 className="river-h4" style={{ color: NEAR_BLACK }}>{name}</h3>
-          <span className="river-eyebrow" style={{ color: FOREST }}>{price}</span>
+        <h3 className="river-h4" style={{ color: NEAR_BLACK, fontSize: 19, fontWeight: 500 }}>{name}</h3>
+        <p className="river-body" style={{ color: DARK_FOREST, fontSize: 14, lineHeight: 1.5, flexGrow: 1 }}>
+          {description}
+        </p>
+        <div style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          borderTop: '1px solid rgba(11,11,11,0.12)',
+          paddingTop: 12,
+          marginTop: 'auto',
+        }}>
+          <span className="river-eyebrow" style={{ color: NEAR_BLACK }}>{price}</span>
+          <button className="river-btn" style={{
+            color: NEAR_BLACK,
+            padding: '10px 18px',
+            fontSize: 11,
+          }}>Add to Cart</button>
         </div>
       </div>
     </Block>
@@ -487,8 +530,6 @@ function Instructor({ disabled, onSectionPicked }: { disabled: boolean; onSectio
       rows={24}
       disabled={disabled}
       onSectionPicked={onSectionPicked}
-      bg={DARK_FOREST}
-      color="#FFFFFF"
     >
       <Block area="2 / 2 / 24 / 12" vAlign="stretch" hAlign="stretch">
         <img
@@ -551,10 +592,15 @@ function Instructor({ disabled, onSectionPicked }: { disabled: boolean; onSectio
 // client rows: name (h4) + small portrait + 3 stat eyebrows + trailing HR.
 // Final CTA: full-width "Begin Your Training" button.
 
+// Note: filenames here reflect what each file actually contains in the demo:
+//   - `client-paloma.jpg` (downloaded from River-A8) = Camille E.'s portrait
+//   - `client-camille.jpg` (downloaded from River_A10) = the lead-quote
+//     portrait used as the big right-column hero in §5
+// The names are kept because they match the original /public/river/ paths.
 const clients = [
-  { name: 'Camille E.', image: 'client-camille.jpg', stats: ['Handicap 22 → 15', 'Index 23.1 → 16.2', 'Avg. score High-90s → Low-80s'] },
-  { name: 'Pierce A.',  image: 'client-pierce.jpg',  stats: ['Handicap 18 → 12', 'Index 19.5 → 13.4', 'Avg. score Mid-90s → Low-80s'] },
-  { name: 'Jenny W.',   image: 'client-jenny.jpg',   stats: ['Handicap 10 → 6',  'Index 11.2 → 6.8',  'Avg. score High-80s → Low-80s'] },
+  { name: 'Camille E.', image: 'client-paloma.jpg', stats: ['Handicap 22 → 15', 'Index 23.1 → 16.2', 'Avg. score High-90s → Low-80s'] },
+  { name: 'Pierce A.',  image: 'client-pierce.jpg', stats: ['Handicap 18 → 12', 'Index 19.5 → 13.4', 'Avg. score Mid-90s → Low-80s'] },
+  { name: 'Jenny W.',   image: 'client-jenny.jpg',  stats: ['Handicap 10 → 6',  'Index 11.2 → 6.8',  'Avg. score High-80s → Low-80s'] },
 ]
 
 function Stories({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void }) {
@@ -567,8 +613,6 @@ function Stories({ disabled, onSectionPicked }: { disabled: boolean; onSectionPi
       rows={37}
       disabled={disabled}
       onSectionPicked={onSectionPicked}
-      bg="#FFFFFF"
-      color={NEAR_BLACK}
     >
       {/* Left cream card */}
       <Shape area="1 / 2 / 19 / 14" color={CREAM} />
@@ -589,14 +633,17 @@ function Stories({ disabled, onSectionPicked }: { disabled: boolean; onSectionPi
         <p className="river-eyebrow" style={{ color: NEAR_BLACK }}>▸ Scoring Low-90s → High-80s</p>
       </Block>
 
-      {/* Right portrait with 78% overlay */}
-      <Block area="1 / 14 / 19 / 27" vAlign="stretch" hAlign="stretch" style={{ position: 'relative' }}>
-        <img src={ASSET('client-paloma.jpg')} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-        <div style={{ position: 'absolute', inset: 0, padding: '6%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
-          <span className="river-stat-big" style={{ color: '#FFFFFF', mixBlendMode: 'difference' }}>78%</span>
-        </div>
-        <div style={{ position: 'absolute', left: '6%', right: '6%', bottom: '8%' }}>
-          <p className="river-body" style={{ color: '#FFFFFF', maxWidth: '34ch' }}>
+      {/* Right portrait with 78% overlay — the demo's River_A10.jpg, which
+          (in our /public/river/) is the file named client-camille.jpg. */}
+      <Block area="1 / 14 / 19 / 27" vAlign="stretch" hAlign="stretch" style={{ position: 'relative', overflow: 'hidden' }}>
+        <img
+          src={ASSET('client-camille.jpg')}
+          alt=""
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+        />
+        <div style={{ position: 'absolute', inset: 0, padding: '6% 8%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', color: '#FFFFFF' }}>
+          <span className="river-stat-big" style={{ color: '#FFFFFF', textShadow: '0 2px 18px rgba(0,0,0,0.25)' }}>78%</span>
+          <p className="river-body" style={{ color: '#FFFFFF', maxWidth: '34ch', textShadow: '0 1px 8px rgba(0,0,0,0.35)' }}>
             of returning players measurably lowered their scoring average within one season of training.
           </p>
         </div>
@@ -616,8 +663,9 @@ function Stories({ disabled, onSectionPicked }: { disabled: boolean; onSectionPi
         )
       })}
 
-      {/* CTA */}
-      <Block area="33 / 2 / 35 / 27" vAlign="center" hAlign="center">
+      {/* CTA — stops at col 26 to respect the right gutter, matching the
+          rest of the section's content alignment. */}
+      <Block area="33 / 2 / 35 / 26" vAlign="center" hAlign="center">
         <button
           className="river-btn river-btn--fill"
           style={{ color: NEAR_BLACK, width: '100%', maxWidth: 'none', padding: '20px 24px' } as CSSProperties & { '--river-btn-text'?: string }}
@@ -668,24 +716,31 @@ function Offer({ disabled, onSectionPicked }: { disabled: boolean; onSectionPick
       rows={15}
       disabled={disabled}
       onSectionPicked={onSectionPicked}
-      bg={NEAR_BLACK}
-      color="#FFFFFF"
     >
       <Block area="2 / 2 / 6 / 16" vAlign="center">
         <h2 className="river-h2" style={{ color: '#FFFFFF' }}>
           Free club fitting with the purchase of any 3-lesson private package.
         </h2>
       </Block>
-      <Block area="2 / 21 / 4 / 26" vAlign="center" hAlign="flex-end">
+      <Block area="2 / 20 / 4 / 26" vAlign="center" hAlign="flex-end">
         <button className="river-btn river-btn--fill" style={{ color: '#FFFFFF' }}>
           <span style={{ color: NEAR_BLACK }}>Book Private Lessons</span>
         </button>
       </Block>
-      <Block area="8 / 2 / 16 / 27" vAlign="stretch" hAlign="stretch">
+      {/* Image fills lower portion of section with a hard max-height so it
+          doesn't stretch tall when other rows auto-expand. */}
+      <Block area="8 / 2 / 16 / 26" vAlign="stretch" hAlign="stretch">
         <img
           src={ASSET('cta-bg.jpg')}
           alt=""
-          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 45%', display: 'block' }}
+          style={{
+            width: '100%',
+            height: '100%',
+            maxHeight: 420,
+            objectFit: 'cover',
+            objectPosition: 'center 45%',
+            display: 'block',
+          }}
         />
       </Block>
     </Section>
@@ -705,8 +760,6 @@ function FooterSection({ disabled, onSectionPicked }: { disabled: boolean; onSec
       rows={11}
       disabled={disabled}
       onSectionPicked={onSectionPicked}
-      bg={NEAR_BLACK}
-      color="#FFFFFF"
     >
       <Block area="2 / 2 / 4 / 9">
         <h4 className="river-h2" style={{ color: '#FFFFFF', fontSize: 'clamp(28px, 2.4vw, 36px)' }}>

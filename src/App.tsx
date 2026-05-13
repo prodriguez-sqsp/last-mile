@@ -98,24 +98,24 @@ function SudospaceLogo({ fill = 'white' }: { fill?: string }) {
   )
 }
 
-// River wordmark — editorial serif-feeling sans, set in Tenor Sans tracking
-// to match the template's hero typographic voice. Fills with currentColor so
+// River wordmark — matches the demo's plain-text "River Golf Training" header
+// (Geist 400, no letter-spacing, sentence case). Fills with currentColor so
 // the in-canvas nav can theme it via var(--color-heading).
 function RiverWordmark({ fill = 'currentColor' }: { fill?: string }) {
   return (
     <span
       style={{
-        fontFamily: "'Tenor Sans', 'Helvetica Neue', sans-serif",
-        fontSize: 22,
-        fontWeight: 400,
-        letterSpacing: '0.32em',
-        textTransform: 'uppercase',
+        fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
+        fontSize: 18,
+        fontWeight: 500,
+        letterSpacing: '0.005em',
         color: fill,
         lineHeight: 1,
         userSelect: 'none',
+        whiteSpace: 'nowrap',
       }}
     >
-      River
+      River Golf Training
     </span>
   )
 }
@@ -3170,9 +3170,13 @@ function SiteCanvas({
             }}>
               {pageContent.navItems.map((item) => (
                 <span key={item} style={{
-                  fontSize: 14,
+                  fontSize: pageContent.brandWordmark === 'river' ? 14 : 14,
                   fontWeight: 500,
-                  textTransform: 'uppercase',
+                  textTransform: pageContent.brandWordmark === 'river' ? 'none' : 'uppercase',
+                  letterSpacing: pageContent.brandWordmark === 'river' ? '0' : 'normal',
+                  fontFamily: pageContent.brandWordmark === 'river'
+                    ? "'Geist', 'Helvetica Neue', sans-serif"
+                    : undefined,
                   color: 'var(--color-heading)',
                   lineHeight: '1em',
                   cursor: 'default',
@@ -3180,27 +3184,46 @@ function SiteCanvas({
               ))}
             </div>
             <div style={{ flex: '1 0 0', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 24 }}>
-              <span style={{
-                fontSize: 14,
-                fontWeight: 500,
-                textTransform: 'uppercase',
-                color: 'var(--color-heading)',
-                lineHeight: '1em',
-                cursor: 'default',
-              }}>Log In</span>
-              <div style={{
-                padding: '24px 32px',
-                background: 'var(--color-heading)',
-                color: 'var(--background-color)',
-                fontSize: 14,
-                fontWeight: 500,
-                textTransform: 'uppercase',
-                lineHeight: '1em',
-                whiteSpace: 'nowrap',
-                cursor: 'default',
-              }}>
-                Get Started
-              </div>
+              {pageContent.brandWordmark === 'river' ? (
+                <div style={{
+                  padding: '14px 24px',
+                  background: 'var(--color-heading)',
+                  color: 'var(--background-color)',
+                  fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
+                  fontSize: 13,
+                  fontWeight: 500,
+                  letterSpacing: '0.04em',
+                  lineHeight: 1,
+                  whiteSpace: 'nowrap',
+                  cursor: 'default',
+                }}>
+                  Book a Lesson
+                </div>
+              ) : (
+                <>
+                  <span style={{
+                    fontSize: 14,
+                    fontWeight: 500,
+                    textTransform: 'uppercase',
+                    color: 'var(--color-heading)',
+                    lineHeight: '1em',
+                    cursor: 'default',
+                  }}>Log In</span>
+                  <div style={{
+                    padding: '24px 32px',
+                    background: 'var(--color-heading)',
+                    color: 'var(--background-color)',
+                    fontSize: 14,
+                    fontWeight: 500,
+                    textTransform: 'uppercase',
+                    lineHeight: '1em',
+                    whiteSpace: 'nowrap',
+                    cursor: 'default',
+                  }}>
+                    Get Started
+                  </div>
+                </>
+              )}
             </div>
           </nav>
         </div>
