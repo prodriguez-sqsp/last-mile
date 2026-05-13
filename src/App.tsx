@@ -54,7 +54,6 @@ import ToolboxDrawer from './components/ToolboxDrawer'
 import { FaRegImages } from 'react-icons/fa'
 import { FiGrid } from 'react-icons/fi'
 import { CgShoppingCart } from 'react-icons/cg'
-import { Agentation } from 'agentation'
 import { Analytics } from '@vercel/analytics/react'
 
 // ── Black confetti — fires on unwired actions as a prototype affordance ───────
@@ -382,7 +381,7 @@ export default function App() {
     }
     return out
   }, [themeState.sectionAssignments, themeState.sectionThemes, themePalette])
-  const { ideas, isGenerating, error: ideaError, generate: generateIdeas, regenerateIdeaInPlace, dismiss: dismissIdeas, activeDividerIndex, status: pipelineStatus } = useIdeaGeneration(apiKey)
+  const { ideas, isGenerating, error: ideaError, generate: generateIdeas, regenerateIdeaInPlace, dismiss: dismissIdeas, activeDividerIndex, status: pipelineStatus, failedPositions, retryingPositions, retryPosition } = useIdeaGeneration(apiKey)
   const [previewState, setPreviewState] = useState<PreviewState | null>(null)
   // Iframe content height reported up by PreviewMode. Drives the gap div's
   // height so the previewed section sits flush against the section below
@@ -1006,6 +1005,9 @@ export default function App() {
           previewState={previewState}
           setPreviewState={setPreviewState}
           regenerateIdeaInPlace={regenerateIdeaInPlace}
+          failedPositions={failedPositions}
+          retryingPositions={retryingPositions}
+          retryPosition={retryPosition}
           previewMeasuredHeight={previewMeasuredHeight}
           setPreviewMeasuredHeight={setPreviewMeasuredHeight}
           gapSnapMode={gapSnapMode}
@@ -1152,7 +1154,6 @@ export default function App() {
       {/* ── Site Themes Panel (vendor) ── */}
       <SiteThemes isOpen={isSiteStylesOpen} themeState={themeState} onClose={() => setIsSiteStylesOpen(false)} />
 
-      <Agentation />
       {/* Chat plus button active state when "Add to Prompt" dropdown is open */}
       <style>{`
         [data-menu-open] .chat-glow-wrap button:first-of-type {
@@ -1815,37 +1816,82 @@ const FOLLOW_BOOST_PX = 3
 // renders the block's blue ring *over* the blur but *under* the chips.
 function FloatingBlurScrim({ visible }: { visible: boolean }) {
   const [mounted, setMounted] = useState(visible)
+  // Separate `entered` flag so the scrim can mount at opacity:0 and
+  // then transition to opacity:1 on the next frame. Without this,
+  // `mounted` and `visible` flip together on first render and the
+  // opacity:1 → 0 transition never has a chance to interpolate.
+  const [entered, setEntered] = useState(false)
   useEffect(() => {
-    if (visible) { setMounted(true); return }
-    const t = setTimeout(() => setMounted(false), 250)
+    if (visible) {
+      setMounted(true)
+      const r = requestAnimationFrame(() => setEntered(true))
+      return () => cancelAnimationFrame(r)
+    }
+    setEntered(false)
+    const t = setTimeout(() => setMounted(false), 450)
     return () => clearTimeout(t)
   }, [visible])
   if (!mounted) return null
-  return (
-    <div style={{ position: 'relative', height: 0, overflow: 'visible' }}>
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          top: 0,
-          height: 200,
-          pointerEvents: 'none',
-          // z:1 is below the section's BlockHover outline (vendor z:2) so a
-          // hovered block reads as an in-focus element layered on top of
-          // the blurred backdrop, not behind it.
-          zIndex: 1,
-          opacity: visible ? 1 : 0,
-          transition: 'opacity 250ms ease',
-          backdropFilter: 'blur(14px)',
-          WebkitBackdropFilter: 'blur(14px)',
-          maskImage: 'linear-gradient(to bottom, transparent 0%, transparent 18%, black 45%, black 65%, transparent 100%)',
-          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, transparent 18%, black 45%, black 65%, transparent 100%)',
-        }}
-      />
-    </div>
+  const layerOpacity = entered ? 1 : 0
+  const layerTransition = 'opacity 420ms cubic-bezier(0.22, 1, 0.36, 1)'
+  // Progressive blur — two stacked backdrop-filter layers compose
+  // graduated blur strength across the height. Single-layer
+  // backdrop-filter can only produce uniform blur with mask-driven
+  // visibility (which reads as "haze, less visible" in the middle
+  // rather than "less blur"). Two layers approximate the iOS-style
+  // progressive blur:
+  //
+  //   Strong layer  : blur(22px), short, masked to top region only
+  //   Soft layer    : blur(7px), longer, masked across full range
+  //
+  // Where strong's mask is opaque, both layers stack ⇒ effective
+  // heavy blur. Where strong fades out, only soft remains ⇒ medium
+  // blur. Where soft fades out, content becomes crisp.
+  //
+  // Both portaled to body so backdrop-filter reaches section
+  // content (canvas tree stacking-context isolation otherwise
+  // clips backdrop-filter's effective region).
+  const strongLayer = (
+    <div
+      aria-hidden="true"
+      style={{
+        position: 'fixed',
+        left: 0,
+        right: 0,
+        top: 'var(--gsd-d1-anchor-y, 0px)',
+        height: 200,
+        pointerEvents: 'none',
+        zIndex: 39,
+        opacity: layerOpacity,
+        transition: layerTransition,
+        backdropFilter: 'blur(22px)',
+        WebkitBackdropFilter: 'blur(22px)',
+        maskImage: 'linear-gradient(to bottom, black 0%, black 30%, transparent 100%)',
+        WebkitMaskImage: 'linear-gradient(to bottom, black 0%, black 30%, transparent 100%)',
+      }}
+    />
   )
+  const softLayer = (
+    <div
+      aria-hidden="true"
+      style={{
+        position: 'fixed',
+        left: 0,
+        right: 0,
+        top: 'var(--gsd-d1-anchor-y, 0px)',
+        height: 380,
+        pointerEvents: 'none',
+        zIndex: 40,
+        opacity: layerOpacity,
+        transition: layerTransition,
+        backdropFilter: 'blur(6px)',
+        WebkitBackdropFilter: 'blur(6px)',
+        maskImage: 'linear-gradient(to bottom, black 0%, black 30%, rgba(0,0,0,0.45) 65%, transparent 100%)',
+        WebkitMaskImage: 'linear-gradient(to bottom, black 0%, black 30%, rgba(0,0,0,0.45) 65%, transparent 100%)',
+      }}
+    />
+  )
+  return ReactDOM.createPortal(<>{strongLayer}{softLayer}</>, document.body)
 }
 
 function FloatingSuggestionRow({ visible }: { visible: boolean }) {
@@ -1951,28 +1997,33 @@ function FloatingSuggestionRow({ visible }: { visible: boolean }) {
   }, [visible])
 
   if (!mounted) return null
-  return (
+  // Portaled to body so the chip row paints above FloatingBlurScrim
+  // (both at body level, scrim z:79, chips z:80 — mirrors PreviewMode's
+  // bottom-chrome stack). Position is anchored to the seam via the
+  // `--gsd-d1-anchor-y` CSS var maintained by the rAF scroll listener.
+  const node = (
     <div
       ref={followRef}
       style={{
-        position: 'absolute',
+        position: 'fixed',
         inset: 0,
         pointerEvents: 'none',
+        // Chips above the blur scrim (z:40) and at parity with the
+        // chat pill (z:50 via GSD). Pill and chips don't overlap so
+        // z parity is fine; both paint above the scrim.
+        zIndex: 50,
         // Match the pill's transform timing so the two pieces stay glued.
         transition: 'transform 0.6s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
-      {/* Blur scrim was hoisted out to <FloatingBlurScrim /> so it can sit
-          at z:1 in the canvas root context (below the BlockHover outline at
-          z:2). The chip row that remains here lives inside the divider's
-          z:50 wrapper, above the outline — that's the layering the user
-          asked for: outline visible OVER the blur, UNDER the chips. */}
       <div
         style={{
           position: 'absolute',
           left: 0,
           right: 0,
-          top: pillHeight / 2 + SEAM_TO_CHIP_GAP,
+          // Anchored to the seam via CSS var; chip-row y = seam Y +
+          // pill bottom-half + 32px gap.
+          top: `calc(var(--gsd-d1-anchor-y, 0px) + ${pillHeight / 2 + SEAM_TO_CHIP_GAP}px)`,
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
@@ -2004,6 +2055,7 @@ function FloatingSuggestionRow({ visible }: { visible: boolean }) {
       </div>
     </div>
   )
+  return ReactDOM.createPortal(node, document.body)
 }
 
 function SiteCanvas({
@@ -2033,6 +2085,9 @@ function SiteCanvas({
   previewState,
   setPreviewState,
   regenerateIdeaInPlace,
+  failedPositions,
+  retryingPositions,
+  retryPosition,
   previewMeasuredHeight,
   setPreviewMeasuredHeight,
   gapSnapMode,
@@ -2092,6 +2147,9 @@ function SiteCanvas({
   previewState: PreviewState | null
   setPreviewState: React.Dispatch<React.SetStateAction<PreviewState | null>>
   regenerateIdeaInPlace: (position: number, dividerIndex: number, composedPrompt: string) => Promise<void>
+  failedPositions: Set<number>
+  retryingPositions: Set<number>
+  retryPosition: (position: number) => Promise<void>
   previewMeasuredHeight: number
   setPreviewMeasuredHeight: React.Dispatch<React.SetStateAction<number>>
   gapSnapMode: boolean
@@ -3404,7 +3462,7 @@ function SiteCanvas({
           {splitMode1 && (
             keepDividerOpen === 1
               ? <KeepOpenPlaceholder />
-              : buildGenerationContent(1, <IdeaCarousel palette={palette} buttonPack={buttonPack} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} onSelectIdea={(idea, cardRect) => {
+              : buildGenerationContent(1, <IdeaCarousel palette={palette} buttonPack={buttonPack} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} failedPositions={failedPositions} retryingPositions={retryingPositions} onRetryPosition={retryPosition} onSelectIdea={(idea, cardRect) => {
                   if (!idea.htmlContent || idea.position === undefined) return
                   // Capture the GSD chat-pill's current rect so BottomChrome
                   // can FLIP-morph from there to its docked position — same
