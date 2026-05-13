@@ -9,7 +9,7 @@ import { FaRegImages } from 'react-icons/fa'
 import { FiGrid } from 'react-icons/fi'
 import { CgShoppingCart } from 'react-icons/cg'
 
-const CREDITS_PER_VARIANT = 11
+export const CREDITS_PER_VARIANT = 4
 
 interface AttachMenuItem {
   label: string

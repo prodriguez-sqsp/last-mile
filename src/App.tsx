@@ -40,6 +40,7 @@ import VariantsCounter, { VARIANTS_COUNTER_CSS } from './components/VariantsCoun
 import SubmitTooltip, { SUBMIT_TOOLTIP_CSS } from './components/SubmitTooltip'
 import ThinkingStatusRow from './components/ThinkingStatusRow'
 import GenerateSectionDivider from './components/GenerateSectionDivider'
+import CreditModule from './components/CreditModule'
 import AddSectionButton from './components/GenerateSectionDivider/AddSectionButton'
 import { BeaconBgIcon } from './components/GenerateSectionDivider/icons'
 import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
@@ -1015,6 +1016,7 @@ export default function App() {
             onApiKeySave={handleApiKeySave}
             componentName={focusedCanvas ? componentName : undefined}
           />
+          <CreditModule onBlackConfetti={spawnBlackConfetti} />
 
           <div ref={containerRef} style={{ flex: 1, position: 'relative', overflow: 'hidden', pointerEvents: isSiteStylesOpen ? 'none' : undefined }}>
             <SiteCanvas

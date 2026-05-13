@@ -96,9 +96,8 @@ export const SUBMIT_TOOLTIP_CSS = `
   align-items: center;
   gap: 0;
   padding: 7px 11px;
-  /* Pill bg + 8px corners — matches the inline icon-tray tooltips so
-     all chat-pill tooltips read as a single design language. */
-  background: #0E0E0E;
+  /* Pill bg + 8px corners — custom deep navy. */
+  background: #19203B;
   border-radius: 8px;
   color: #E7E7E7;
   font-family: ${CLARKSON};

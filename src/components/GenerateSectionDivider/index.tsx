@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import type { IdeaItem, PipelinePhase } from '../../hooks/useIdeaGeneration'
 import AddSectionButton from './AddSectionButton'
 import PersistentOrb, { type OrbGlyph } from './PersistentOrb'
-import PillChrome, { type PillChromeHandle } from './PillChrome'
+import PillChrome, { type PillChromeHandle, CREDITS_PER_VARIANT } from './PillChrome'
 import { GENERATE_SECTION_DIVIDER_KEYFRAMES } from './keyframes'
 import VariantsCounter, { VARIANTS_COUNTER_CSS } from '../VariantsCounter'
 import SubmitTooltip, { SUBMIT_TOOLTIP_CSS } from '../SubmitTooltip'
@@ -408,8 +408,13 @@ export default function GenerateSectionDivider({
     if (chatState.status !== 'open' && chatState.status !== 'open-followup') return
     setChatState({ status: 'collapsing' })
     onPromptSubmit(promptValue.trim())
+    // Deduct credits for this submission — CreditModule listens for this
+    // event and tickers the toolbar balance down via SlotCounter.
+    window.dispatchEvent(new CustomEvent('credit-change', {
+      detail: { delta: -variantCount * CREDITS_PER_VARIANT },
+    }))
     setPromptValue('')
-  }, [promptValue, chatState.status, onPromptSubmit, effectiveSubmitActive])
+  }, [promptValue, chatState.status, onPromptSubmit, effectiveSubmitActive, variantCount])
 
   if (!anchor) return null
 

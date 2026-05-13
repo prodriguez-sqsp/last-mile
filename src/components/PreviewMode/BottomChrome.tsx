@@ -4,6 +4,11 @@ import PillChrome from '../GenerateSectionDivider/PillChrome'
 import { ArrowUpGlyph, BeaconBgIcon, PlusIcon } from '../GenerateSectionDivider/icons'
 import type { Annotation } from './types'
 
+// Follow-up prompts in Preview Mode are flat-priced — half the cost of an
+// initial chat-window submission. Exported so the deduction in handleSubmit
+// and the visible cost in the orb tooltip can't drift apart.
+export const FOLLOWUP_CREDITS = 2
+
 interface BottomChromeProps {
   visible: boolean
   onAllVariants: () => void
@@ -129,6 +134,10 @@ export default function BottomChrome({
   const handleSubmit = () => {
     if (!submitActive) return
     onSubmit(text.trim())
+    // Deduct the follow-up's flat cost from the toolbar wallet.
+    window.dispatchEvent(new CustomEvent('credit-change', {
+      detail: { delta: -FOLLOWUP_CREDITS },
+    }))
     setText('')
   }
 
@@ -278,7 +287,7 @@ export default function BottomChrome({
               scaled to 0.85, gray glyph, not-allowed cursor on hover.
               Thinking: pill collapses around the orb, arrow swaps for
               the thinking video — matches the initial-generation flow. */}
-          <SubmitOrb active={submitActive} onClick={handleSubmit} thinking={isRegenerating} />
+          <SubmitOrb active={submitActive} onClick={handleSubmit} thinking={isRegenerating} creditTooltip={FOLLOWUP_CREDITS} />
         </div>
       </div>
 
@@ -407,7 +416,8 @@ function SubmitOrb({
   active,
   onClick,
   thinking = false,
-}: { active: boolean; onClick: () => void; thinking?: boolean }) {
+  creditTooltip,
+}: { active: boolean; onClick: () => void; thinking?: boolean; creditTooltip?: number | null }) {
   const [hovered, setHovered] = useState(false)
   const [thinkVideoFailed, setThinkVideoFailed] = useState(false)
   const isDark = active || thinking
@@ -419,7 +429,9 @@ function SubmitOrb({
   const inactiveScale = isDark ? 1 : 0.85
   const hoverScale = hovered && active && !thinking ? 1.048 : 1
   const finalScale = inactiveScale * hoverScale
+  const tooltipVisible = creditTooltip != null && hovered && active && !thinking
   return (
+    <>
     <button
       type="button"
       onClick={() => active && !thinking && onClick()}
@@ -539,6 +551,63 @@ function SubmitOrb({
         }
       `}</style>
     </button>
+    {/* Credit-cost tooltip — sibling of the orb so it isn't clipped by the
+        button's `overflow: hidden`. Mirrors SubmitTooltip's visual treatment
+        (#0E0E0E pill, 8px radius, 12px Clarkson, 3px gap between glyph and
+        count) so the chat-pill main-window tooltip and the preview-mode
+        follow-up tooltip read as one design language. Anchored to the orb's
+        right edge with the same 11px gap. */}
+    {creditTooltip != null && (
+      <div
+        aria-hidden
+        style={{
+          position: 'absolute',
+          right: -54,
+          bottom: 12,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 3,
+          padding: '7px 11px',
+          background: '#19203B',
+          borderRadius: 8,
+          color: '#E7E7E7',
+          fontFamily: 'Clarkson, "Helvetica Neue", Helvetica, Arial, sans-serif',
+          fontSize: 12,
+          lineHeight: 'normal',
+          whiteSpace: 'nowrap',
+          userSelect: 'none',
+          pointerEvents: 'none',
+          opacity: tooltipVisible ? 1 : 0,
+          transform: tooltipVisible ? 'translateX(0)' : 'translateX(-4px)',
+          transition:
+            tooltipVisible
+              ? 'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1) 0ms, transform 250ms cubic-bezier(0.22, 1.15, 0.36, 1) 0ms'
+              : 'opacity 200ms cubic-bezier(0.22, 1, 0.36, 1) 120ms, transform 250ms cubic-bezier(0.22, 1.15, 0.36, 1) 120ms',
+          zIndex: 5,
+        }}
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+          <defs>
+            <linearGradient id="follow-credit-grad" x1="0" y1="16" x2="16" y2="4" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#88BCD8" />
+              <stop offset="0.964" stopColor="#F3FFC1" />
+            </linearGradient>
+          </defs>
+          <g transform="translate(1 1)">
+            <circle cx="7" cy="7" r="6.25" stroke="#FAFAFA" strokeWidth="1.5" />
+            <circle cx="7" cy="7" r="6.25" stroke="url(#follow-credit-grad)" strokeOpacity="0.3" strokeWidth="1.5" />
+          </g>
+          <g transform="translate(4.4143 4.4143)">
+            <path d="M3.40903 0.823091C3.50664 0.725561 3.66493 0.72556 3.76254 0.823091L6.34848 3.40903C6.44601 3.50664 6.44601 3.66493 6.34848 3.76254L3.76254 6.34848C3.66493 6.44601 3.50664 6.44601 3.40903 6.34848L0.823091 3.76254C0.725561 3.66493 0.72556 3.50664 0.823091 3.40903L3.40903 0.823091Z" stroke="#FAFAFA" strokeWidth="1.5" />
+            <path d="M3.40903 0.823091C3.50664 0.725561 3.66493 0.72556 3.76254 0.823091L6.34848 3.40903C6.44601 3.50664 6.44601 3.66493 6.34848 3.76254L3.76254 6.34848C3.66493 6.44601 3.50664 6.44601 3.40903 6.34848L0.823091 3.76254C0.725561 3.66493 0.72556 3.50664 0.823091 3.40903L3.40903 0.823091Z" stroke="url(#follow-credit-grad)" strokeOpacity="0.3" strokeWidth="1.5" />
+          </g>
+        </svg>
+        <span style={{ fontWeight: 500, fontVariantNumeric: 'tabular-nums', fontFeatureSettings: '"tnum"' }}>
+          {creditTooltip}
+        </span>
+      </div>
+    )}
+    </>
   )
 }
 
