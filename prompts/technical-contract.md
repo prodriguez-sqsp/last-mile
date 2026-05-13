@@ -177,6 +177,56 @@ The section theme controls background, text, link, and button colors simultaneou
 
 ---
 
+## Text-Over-Imagery Legibility
+
+The model does not know an image's luminance, focal subject, or busy regions. Without that information, blanket dark overlays produce flat, formulaic compositions. Placement is the primary legibility mechanism, scrim is polish, never a crutch.
+
+### Rules
+
+1. **Compose for distinct regions first.** Default to layouts where text and image occupy non-overlapping zones — a 50/50 split with image on one side and text on the other, text-below-image with proper spacing, a sidebar of metadata against a full-bleed image, or text in a flat-color band adjacent to the image.
+
+   Proportion guidance: 50/50 splits are the ergonomic default and currently in vogue. Avoid extreme imbalances (e.g., a 1/5 sliver for text) — they're weird and hard to pull off without looking accidental. If a column gets narrower than ~30% of the section width, give it enough type density (eyebrow + headline + supporting text or CTA) to earn the space, or rebalance toward 50/50.
+
+   Cards follow the same rule: a card carrying only a single string of text reads as orphaned. The card floor is headline + brief description + action (or metadata), with intentional whitespace around each. If you can't justify three meaningful elements in a card, the card isn't load-bearing enough to exist — use inline text instead.
+
+2. **When text MUST overlay imagery** (full-bleed heroes, editorial compositions), anchor the text to a corner or edge — never centered. Center placement is the highest-risk zone because portraits and figure imagery have their subject there. Treat the image's center 50% as a soft no-go for text.
+
+3. **Subtle scrim as additive polish, not load-bearing.** A 5–15% darkening gradient (e.g. `linear-gradient(rgba(0,0,0,0.1), rgba(0,0,0,0))` ramping toward where the text sits) is an acceptable supplement to good placement. Heavier opacities (>30%) signal that placement is wrong — fix placement first.
+
+4. **`mix-blend-mode: difference`** is the dramatic option for designs that want it (see design.md). Guarantees legibility but radically alters image character. Use deliberately, not defensively.
+
+### Forbidden
+
+Body text or headlines directly over the central region of a photograph of a person, with no placement strategy and no scrim. Never compose text such that it crosses the face area of a portrait.
+
+---
+
+## Portrait Imagery Aspect Awareness
+
+Tall portrait images (taller than 1:1.2) lose their subject when forced into short hero containers. When a portrait is the focal image:
+
+1. **Prefer aspect-respecting layouts** — a split layout that gives the portrait its own column, an inset card matching the image's ratio, or a hero tall enough to show the full subject.
+2. **If cropping is unavoidable**, set `object-position` toward the top (`50% 20–30%` for face-up portraits) so faces aren't cut off.
+3. **Never use `object-fit: cover` with default `object-position: center` on a tall portrait in a short container** — that's the failure mode where heads get clipped.
+
+---
+
+## Vertical Scale Must Justify Height
+
+Sections taller than ~600px — typically those carrying `min-height: 100vh`, `min-height: 80vh`, or similar viewport-relative floors — must earn their height through content. A viewport-tall section housing a single short quote, a lone label, or any single element with under ~80px of natural text height reads as unbalanced: the content floats in dead whitespace and the composition feels accidental.
+
+When committing a section to viewport-tall, satisfy at least one of:
+
+1. **Display-scale typography.** The dominant text is sized at `clamp(3rem, 8vw, 8rem)` or larger — large enough that the type itself fills meaningful vertical space.
+2. **Focal imagery as anchor.** A full-bleed or large image grounds the section, with text and image occupying distinct regions (see Text-Over-Imagery Legibility above).
+3. **Multi-zone composition.** At least three distinct content elements distributed across the height — eyebrow + headline + supporting copy + CTA, or numeral + label + body + decorative rule, or similar. The elements should anchor at different vertical positions (top, middle, bottom) so the section reads as one composed surface, not one floating block of text.
+
+### Forbidden
+
+Applying `min-height: 100vh` (or any viewport-relative floor ≥ 80vh) to a section whose total natural content height is under ~200px. A short quote alone, a single label, or a one-line caption does not earn viewport height — either scale the content up to satisfy one of the criteria above, or drop the `min-height` entirely and let the section be content-driven. Content-driven short sections are a legitimate and elegant pattern; sparse viewport-tall sections are not.
+
+---
+
 ## Animation Contracts
 
 ### Animatable Properties
