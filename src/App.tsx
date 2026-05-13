@@ -3141,92 +3141,167 @@ function SiteCanvas({
       <HeaderSectionWrapper
         disabled={focusedCanvas || isPanelOpen}
       >
-        <div style={{
-          position: 'relative',
-          width: '100%',
-          background: 'var(--background-color)',
-        }}>
-          <nav aria-hidden="true" style={{
-            ...dissolveStyle,
+        {pageContent.brandWordmark === 'river' ? (
+          // River header — sits transparently over the hero photo so the
+          // full-bleed image extends up behind the nav. Layout matches the
+          // demo's "navAboveTitle" / centered-wordmark pattern:
+          //   left:   Programs · About · Contact
+          //   center: River Golf Training
+          //   right:  Cart icon · Book a Lesson (bordered/outlined)
+          <div style={{
             position: 'relative',
-            height: 80,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0 33px',
-            fontFamily: 'var(--font-family-heading)',
-            WebkitFontSmoothing: 'antialiased',
+            width: '100%',
+            background: 'transparent',
+            // Negative bottom margin pulls the next section up so the hero's
+            // photo extends behind the transparent nav.
+            marginBottom: -80,
+            zIndex: 10,
+            pointerEvents: 'none',
           }}>
-            <div style={{ flex: '1 0 0', display: 'flex' }}>
-              <BrandWordmark kind={pageContent.brandWordmark} />
-            </div>
-            <div style={{
-              flex: '3 0 0',
+            <nav aria-hidden="true" style={{
+              ...dissolveStyle,
+              position: 'relative',
+              height: 80,
               display: 'flex',
-              justifyContent: 'center',
               alignItems: 'center',
-              gap: 32,
-              height: '100%',
+              padding: '0 4vw',
+              fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
+              WebkitFontSmoothing: 'antialiased',
+              color: '#FFFFFF',
             }}>
-              {pageContent.navItems.map((item) => (
-                <span key={item} style={{
-                  fontSize: pageContent.brandWordmark === 'river' ? 14 : 14,
-                  fontWeight: 500,
-                  textTransform: pageContent.brandWordmark === 'river' ? 'none' : 'uppercase',
-                  letterSpacing: pageContent.brandWordmark === 'river' ? '0' : 'normal',
-                  fontFamily: pageContent.brandWordmark === 'river'
-                    ? "'Geist', 'Helvetica Neue', sans-serif"
-                    : undefined,
-                  color: 'var(--color-heading)',
-                  lineHeight: '1em',
-                  cursor: 'default',
-                }}>{item}</span>
-              ))}
-            </div>
-            <div style={{ flex: '1 0 0', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 24 }}>
-              {pageContent.brandWordmark === 'river' ? (
+              {/* Left: nav items */}
+              <div style={{
+                flex: '1 1 0',
+                display: 'flex',
+                justifyContent: 'flex-start',
+                alignItems: 'center',
+                gap: 32,
+              }}>
+                {pageContent.navItems.map((item) => (
+                  <span key={item} style={{
+                    fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
+                    fontSize: 14,
+                    fontWeight: 400,
+                    color: '#FFFFFF',
+                    lineHeight: 1,
+                    cursor: 'default',
+                  }}>{item}</span>
+                ))}
+              </div>
+
+              {/* Center: wordmark */}
+              <div style={{
+                flex: '0 0 auto',
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                padding: '0 24px',
+              }}>
+                <BrandWordmark kind="river" fill="#FFFFFF" />
+              </div>
+
+              {/* Right: cart + Book a Lesson (bordered) */}
+              <div style={{
+                flex: '1 1 0',
+                display: 'flex',
+                justifyContent: 'flex-end',
+                alignItems: 'center',
+                gap: 24,
+              }}>
+                {/* Cart icon */}
+                <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#FFFFFF" strokeWidth="1.4" aria-hidden>
+                  <path d="M3 5h2.5l2 11h11l2-8H6.5" strokeLinecap="round" strokeLinejoin="round" />
+                  <circle cx="9" cy="19.5" r="1.4" fill="#FFFFFF" stroke="none" />
+                  <circle cx="17" cy="19.5" r="1.4" fill="#FFFFFF" stroke="none" />
+                </svg>
                 <div style={{
-                  padding: '14px 24px',
-                  background: 'var(--color-heading)',
-                  color: 'var(--background-color)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '12px 22px',
+                  background: 'transparent',
+                  color: '#FFFFFF',
+                  border: '1px solid #FFFFFF',
+                  borderRadius: 0,
                   fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
                   fontSize: 13,
                   fontWeight: 500,
-                  letterSpacing: '0.04em',
+                  letterSpacing: '0.01em',
                   lineHeight: 1,
                   whiteSpace: 'nowrap',
                   cursor: 'default',
                 }}>
                   Book a Lesson
                 </div>
-              ) : (
-                <>
-                  <span style={{
+              </div>
+            </nav>
+          </div>
+        ) : (
+          // Raquel header — original Sudospace layout (left wordmark, center nav,
+          // right Log In + Get Started).
+          <div style={{
+            position: 'relative',
+            width: '100%',
+            background: 'var(--background-color)',
+          }}>
+            <nav aria-hidden="true" style={{
+              ...dissolveStyle,
+              position: 'relative',
+              height: 80,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '0 33px',
+              fontFamily: 'var(--font-family-heading)',
+              WebkitFontSmoothing: 'antialiased',
+            }}>
+              <div style={{ flex: '1 0 0', display: 'flex' }}>
+                <BrandWordmark kind={pageContent.brandWordmark} />
+              </div>
+              <div style={{
+                flex: '3 0 0',
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                gap: 32,
+                height: '100%',
+              }}>
+                {pageContent.navItems.map((item) => (
+                  <span key={item} style={{
                     fontSize: 14,
                     fontWeight: 500,
                     textTransform: 'uppercase',
                     color: 'var(--color-heading)',
                     lineHeight: '1em',
                     cursor: 'default',
-                  }}>Log In</span>
-                  <div style={{
-                    padding: '24px 32px',
-                    background: 'var(--color-heading)',
-                    color: 'var(--background-color)',
-                    fontSize: 14,
-                    fontWeight: 500,
-                    textTransform: 'uppercase',
-                    lineHeight: '1em',
-                    whiteSpace: 'nowrap',
-                    cursor: 'default',
-                  }}>
-                    Get Started
-                  </div>
-                </>
-              )}
-            </div>
-          </nav>
-        </div>
+                  }}>{item}</span>
+                ))}
+              </div>
+              <div style={{ flex: '1 0 0', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 24 }}>
+                <span style={{
+                  fontSize: 14,
+                  fontWeight: 500,
+                  textTransform: 'uppercase',
+                  color: 'var(--color-heading)',
+                  lineHeight: '1em',
+                  cursor: 'default',
+                }}>Log In</span>
+                <div style={{
+                  padding: '24px 32px',
+                  background: 'var(--color-heading)',
+                  color: 'var(--background-color)',
+                  fontSize: 14,
+                  fontWeight: 500,
+                  textTransform: 'uppercase',
+                  lineHeight: '1em',
+                  whiteSpace: 'nowrap',
+                  cursor: 'default',
+                }}>
+                  Get Started
+                </div>
+              </div>
+            </nav>
+          </div>
+        )}
       </HeaderSectionWrapper>
 
       {/* ── Add Section divider — between header and hero (SIMPLIFIED) ──
