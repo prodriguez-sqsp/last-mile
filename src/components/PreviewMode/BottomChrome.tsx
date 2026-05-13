@@ -22,6 +22,10 @@ interface BottomChromeProps {
   hasActiveCommentTarget: boolean
   // True when only a single variant exists (no Prev/Next).
   hasMultipleVariants: boolean
+  // When true, the All Variants exit affordance is suppressed (Ask Follow Up
+  // re-entry path: there's no carousel to return to since the user already
+  // committed to one variant).
+  hideAllVariants: boolean
   // The GSD chat-pill's rect at preview-enter time. The pill morphs from
   // here to its docked position so the user perceives a single pill
   // traveling between the two states.
@@ -82,6 +86,7 @@ export default function BottomChrome({
   isRegenerating,
   hasActiveCommentTarget,
   hasMultipleVariants,
+  hideAllVariants,
   pillStartRect,
 }: BottomChromeProps) {
   const [text, setText] = useState('')
@@ -181,16 +186,19 @@ export default function BottomChrome({
           transition: 'opacity 240ms ease',
         }}
       >
-      {/* Left cluster — All Variants + Prev/Next, grouped per Figma. */}
+      {/* Left cluster — All Variants + Prev/Next, grouped per Figma.
+          All Variants is suppressed on the Ask Follow Up re-entry path. */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, pointerEvents: 'auto' }}>
-        <HoverButton
-          onClick={onAllVariants}
-          disabled={isRegenerating}
-          baseStyle={{ ...LABEL_PILL, gap: 1, padding: '11px 16px 11px 11px', opacity: 1 }}
-        >
-          <ChevronLeftIcon />
-          <span>All Variants</span>
-        </HoverButton>
+        {!hideAllVariants && (
+          <HoverButton
+            onClick={onAllVariants}
+            disabled={isRegenerating}
+            baseStyle={{ ...LABEL_PILL, gap: 1, padding: '11px 16px 11px 11px', opacity: 1 }}
+          >
+            <ChevronLeftIcon />
+            <span>All Variants</span>
+          </HoverButton>
+        )}
         <HoverButton onClick={onPrev} disabled={prevNextDisabled} baseStyle={{ ...ICON_BTN, opacity: 1 }} ariaLabel="Previous variant">
           <ArrowIcon dir="left" />
         </HoverButton>

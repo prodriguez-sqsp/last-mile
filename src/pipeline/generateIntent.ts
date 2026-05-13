@@ -4,6 +4,11 @@ import { DEFAULT_POSITIONS } from './types'
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages'
 
+// Tracks positions that have already consumed their one-shot
+// `?failpos=N` debug failure. Resets on full page reload (module-
+// level state). See fetchPositionBrief for the consumption logic.
+const consumedForcedFailures = new Set<number>()
+
 /** Valid section types for intent briefs. */
 export type SectionType = 'Singleton' | 'Paired' | 'Hybrid' | 'Index' | 'Narrative'
 
@@ -173,6 +178,18 @@ async function fetchPositionBrief(
   apiKey: string,
   signal?: AbortSignal,
 ): Promise<PositionBrief> {
+  // Dev-only failure injection. Append `?failpos=N` to the URL to
+  // force intent preflight to fail for position N on the next call —
+  // ONE-SHOT, so the subsequent retry succeeds without needing to
+  // remove the URL param. Reset on full page reload.
+  if (typeof window !== 'undefined') {
+    const fail = new URLSearchParams(window.location.search).get('failpos')
+    if (fail !== null && Number(fail) === pos.position && !consumedForcedFailures.has(pos.position)) {
+      consumedForcedFailures.add(pos.position)
+      throw new Error(`[debug] forced intent failure for position ${pos.position} via ?failpos (one-shot, consumed)`)
+    }
+  }
+
   const userMessage = `${prompt}
 
 ---

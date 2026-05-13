@@ -330,6 +330,7 @@ function FailedCard({ index = 0, onRetry }: { index?: number; onRetry: () => voi
   return (
     <div style={{
       ...cardStyle,
+      ...shimmerBlock,
       position: 'relative',
       aspectRatio: '16/9',
       display: 'flex',
@@ -347,6 +348,8 @@ function FailedCard({ index = 0, onRetry }: { index?: number; onRetry: () => voi
         fontSize: 12,
         color: '#767676',
         letterSpacing: 0.2,
+        position: 'relative',
+        zIndex: 1,
       }}>
         Couldn't generate this variant
       </div>
@@ -356,13 +359,15 @@ function FailedCard({ index = 0, onRetry }: { index?: number; onRetry: () => voi
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         style={{
+          position: 'relative',
+          zIndex: 1,
           display: 'inline-flex',
           alignItems: 'center',
           height: 32,
           padding: '0 14px',
           borderRadius: 999,
-          border: '1px solid rgba(14,14,14,0.12)',
-          background: hovered ? 'rgba(0,0,0,0.04)' : 'transparent',
+          border: 'none',
+          background: hovered ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.55)',
           color: '#0E0E0E',
           fontFamily: CLARKSON,
           fontSize: 12,

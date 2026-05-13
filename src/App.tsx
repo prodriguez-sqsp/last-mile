@@ -381,7 +381,7 @@ export default function App() {
     }
     return out
   }, [themeState.sectionAssignments, themeState.sectionThemes, themePalette])
-  const { ideas, isGenerating, error: ideaError, generate: generateIdeas, regenerateIdeaInPlace, dismiss: dismissIdeas, activeDividerIndex, status: pipelineStatus, failedPositions, retryingPositions, retryPosition } = useIdeaGeneration(apiKey)
+  const { ideas, isGenerating, error: ideaError, generate: generateIdeas, regenerateIdeaInPlace, dismiss: dismissIdeas, activeDividerIndex, status: pipelineStatus, failedPositions, retryingPositions, retryPosition, completedPositions } = useIdeaGeneration(apiKey)
   const [previewState, setPreviewState] = useState<PreviewState | null>(null)
   // Iframe content height reported up by PreviewMode. Drives the gap div's
   // height so the previewed section sits flush against the section below
@@ -464,6 +464,32 @@ export default function App() {
     providedSchema?: TabbedComponentSchema
   }>>([])
   const sectionRefs = useRef<Map<string, HTMLDivElement | null>>(new Map())
+
+  // Variants snapshot — captured at commit time, keyed by the inserted
+  // section's id. The Add to Page handler clears the live `ideas[]` array
+  // (via `dismiss()` in useIdeaGeneration), which used to make Prev/Next
+  // dead on the Ask Follow Up re-entry path. Storing the snapshot here lets
+  // the carousel hydrate from it when re-entering Preview Mode for a
+  // committed section. Includes the position of the committed idea so we
+  // can start the carousel on the variant the user already added.
+  const [archivedVariantsBySection, setArchivedVariantsBySection] = useState<
+    Map<string, { variants: import('./hooks/useIdeaGeneration').IdeaItem[]; committedPosition: number }>
+  >(new Map())
+
+  const archiveVariants = useCallback(
+    (sectionId: string, ideas: import('./hooks/useIdeaGeneration').IdeaItem[], committedPosition: number) => {
+      // Snapshot only resolved variants — skip in-flight partials and any
+      // entries without rendered HTML (failed slots, empty placeholders).
+      const variants = ideas.filter(i => !!i.htmlContent && i._partial !== true && i.position !== undefined)
+      if (variants.length === 0) return
+      setArchivedVariantsBySection(prev => {
+        const next = new Map(prev)
+        next.set(sectionId, { variants, committedPosition })
+        return next
+      })
+    },
+    [],
+  )
 
   // Active section's data
   const activeSection = insertedSections.find(s => s.id === activeSectionId) ?? null
@@ -823,35 +849,48 @@ export default function App() {
   // section.
   const handleSectionRemove = useCallback((sectionId: string) => {
     setInsertedSections(prev => prev.filter(s => s.id !== sectionId))
+    setArchivedVariantsBySection(prev => {
+      if (!prev.has(sectionId)) return prev
+      const next = new Map(prev)
+      next.delete(sectionId)
+      return next
+    })
     if (activeSectionId === sectionId) {
       setActiveSectionId(null)
     }
   }, [activeSectionId])
 
   // Re-enter Section Preview Mode for a committed inserted section.
-  // Wraps the section's content in a synthetic IdeaItem that
-  // PreviewMode reads via previewState.injectedIdea (so we don't have
-  // to backfill the cleared `ideas` array).
+  // Wraps the section's content in a synthetic IdeaItem that PreviewMode
+  // reads via previewState.injectedIdea, and rehydrates the original
+  // variants from `archivedVariantsBySection` so Prev/Next still cycles
+  // even after Add to Page has cleared the live `ideas[]` array.
   const handleSectionAskFollowUp = useCallback((sectionId: string) => {
     const section = insertedSections.find(s => s.id === sectionId)
     if (!section) return
+    const archive = archivedVariantsBySection.get(sectionId)
+    // Start position: the slot the user originally committed to. Falls back
+    // to 0 if there's no archived snapshot (defensive — should always exist
+    // for sections inserted via the generative flow).
+    const startPosition = archive?.committedPosition ?? 0
     const idea = {
       id: section.id,
       title: section.title,
       htmlContent: section.html,
       schema: section.providedSchema,
-      position: 0,
+      position: startPosition,
     }
     setPreviewState({
       dividerIndex: section.dividerIndex,
-      position: 0,
+      position: startPosition,
       annotations: [],
       cardRect: null,
       pillStartRect: null,
       exiting: false,
       injectedIdea: idea,
+      injectedVariants: archive?.variants,
     })
-  }, [insertedSections])
+  }, [insertedSections, archivedVariantsBySection])
 
   const handleSectionVisibility = useCallback((sectionId: string, isVisible: boolean) => {
     if (!isVisible && sectionId === activeSectionId && isPanelOpen) {
@@ -1008,6 +1047,7 @@ export default function App() {
           failedPositions={failedPositions}
           retryingPositions={retryingPositions}
           retryPosition={retryPosition}
+          completedPositions={completedPositions}
           previewMeasuredHeight={previewMeasuredHeight}
           setPreviewMeasuredHeight={setPreviewMeasuredHeight}
           gapSnapMode={gapSnapMode}
@@ -1028,6 +1068,7 @@ export default function App() {
           onSectionSelect={handleSectionSelect}
           onSectionAskFollowUp={handleSectionAskFollowUp}
           onSectionRemove={handleSectionRemove}
+          onArchiveVariants={archiveVariants}
           isCarouselExiting={isCarouselExiting}
           onCarouselExitComplete={() => { dismissIdeas(activeDividerIndex!); setIsCarouselExiting(false) }}
           activePrompt={activePrompt}
@@ -2088,6 +2129,7 @@ function SiteCanvas({
   failedPositions,
   retryingPositions,
   retryPosition,
+  completedPositions,
   previewMeasuredHeight,
   setPreviewMeasuredHeight,
   gapSnapMode,
@@ -2108,6 +2150,7 @@ function SiteCanvas({
   onSectionSelect,
   onSectionAskFollowUp,
   onSectionRemove,
+  onArchiveVariants,
   isCarouselExiting,
   onCarouselExitComplete,
   activePrompt = '',
@@ -2150,6 +2193,7 @@ function SiteCanvas({
   failedPositions: Set<number>
   retryingPositions: Set<number>
   retryPosition: (position: number) => Promise<void>
+  completedPositions: number[]
   previewMeasuredHeight: number
   setPreviewMeasuredHeight: React.Dispatch<React.SetStateAction<number>>
   gapSnapMode: boolean
@@ -2170,6 +2214,7 @@ function SiteCanvas({
   onSectionSelect?: (sectionId: string) => void
   onSectionAskFollowUp?: (sectionId: string) => void
   onSectionRemove?: (sectionId: string) => void
+  onArchiveVariants?: (sectionId: string, ideas: import('./hooks/useIdeaGeneration').IdeaItem[], committedPosition: number) => void
   isCarouselExiting?: boolean
   onCarouselExitComplete?: () => void
   activePrompt?: string
@@ -2541,10 +2586,17 @@ function SiteCanvas({
   const splitMode0 = isGenAt(0)
   const splitMode1 = isGenAt(1)
 
+  // Variants source for the carousel. During an active generation this is
+  // the live `ideas[]` array; on Ask Follow Up re-entry (after Add to Page
+  // cleared `ideas`), it's the snapshot archived at commit time. Used by
+  // both the position list below and the active-idea lookup so Prev/Next
+  // remains functional on the re-entry path.
+  const activeVariantsForCarousel = previewState?.injectedVariants ?? ideas
+
   // Sorted, defined positions of the current ideas. Used by Prev/Next so
   // navigation follows the intended variant order (1 → 2 → 3) regardless of
   // the order ideas streamed into state.
-  const sortedIdeaPositions = ideas
+  const sortedIdeaPositions = activeVariantsForCarousel
     .map(i => i.position)
     .filter((p): p is number => p !== undefined)
     .sort((a, b) => a - b)
@@ -2642,8 +2694,17 @@ function SiteCanvas({
   const PREVIEW_PLACEHOLDER_HEIGHT = 600
   const isPreviewingAt = (dividerIndex: number) =>
     previewState !== null && previewState.dividerIndex === dividerIndex
+  // Active idea for the preview. Look in the carousel source first so
+  // Prev/Next on the Ask Follow Up re-entry path lands on the archived
+  // variant at that position; fall back to the injectedIdea (the committed
+  // section's current content) when the carousel doesn't have a match;
+  // finally fall back to the live ideas array (initial generation path).
   const previewIdeaForActive = previewState
-    ? (previewState.injectedIdea ?? ideas.find(i => i.position === previewState.position) ?? null)
+    ? (
+        activeVariantsForCarousel.find(i => i.position === previewState.position) ??
+        previewState.injectedIdea ??
+        null
+      )
     : null
   const previewGapHeight = previewMeasuredHeight > 0
     ? previewMeasuredHeight
@@ -2679,6 +2740,11 @@ function SiteCanvas({
           ? { ...s, html, providedSchema: idea.schema, schemaValues: {}, title: truncateTitle(idea.title || s.title) }
           : s
       ))
+      // If the follow-up produced fresh variants, refresh the archive so
+      // a future Ask Follow Up shows the new set. When ideas[] is empty
+      // (the typical Ask Follow Up path without re-generation), the
+      // archive helper no-ops and the prior snapshot is preserved.
+      onArchiveVariants?.(existing.id, ideas, idea.position ?? 0)
       onDismissIdeas(dividerIndex)
       return
     }
@@ -2693,6 +2759,9 @@ function SiteCanvas({
       carouselViewportCenterY = wr.top + wr.height / 2 - sr.top
     }
     onInsertSection(sid, idea.htmlContent!, title, dividerIndex, idea.schema)
+    // Snapshot the original variants under the new section's id so a later
+    // Ask Follow Up re-entry can hydrate the carousel.
+    onArchiveVariants?.(sid, ideas, idea.position ?? 0)
     onDismissIdeas(dividerIndex)
     onIdeaTransform?.(idea.htmlContent!, title, sid)
     const scrollToCenter = (attempt = 0) => {
@@ -2789,11 +2858,15 @@ function SiteCanvas({
 
   const buildGenerationContent = (dividerIndex: number, carouselNode: React.ReactNode) => {
     // Only render the cycling status row for the divider that's actually
-    // generating — otherwise both dividers would show the same string while
-    // one is idle. After completion the row dissolves.
-    const isThisDividerGenerating = activeDividerIndex === dividerIndex && isGenerating
-    const phaseForThisDivider = isThisDividerGenerating ? pipelineStatus.phase : 'idle'
-    const showStatus = isThisDividerGenerating && pipelineStatus.phase !== 'idle' && pipelineStatus.phase !== 'complete' && pipelineStatus.phase !== 'error'
+    // active (generating OR running a slot retry) — otherwise both dividers
+    // would show the same string while one is idle. After completion the
+    // row dissolves. Retry is gated on retryingPositions.size > 0 since
+    // retryPosition deliberately doesn't flip isGenerating (so other
+    // failed slots in the carousel don't get falsely re-rendered as
+    // SkeletonCards).
+    const isThisDividerActive = activeDividerIndex === dividerIndex && (isGenerating || retryingPositions.size > 0)
+    const phaseForThisDivider = isThisDividerActive ? pipelineStatus.phase : 'idle'
+    const showStatus = isThisDividerActive && pipelineStatus.phase !== 'idle' && pipelineStatus.phase !== 'complete' && pipelineStatus.phase !== 'error'
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
@@ -2820,6 +2893,7 @@ function SiteCanvas({
           <ThinkingStatusRow
             phase={phaseForThisDivider}
             briefCount={pipelineStatus.briefCount}
+            completedPositions={completedPositions}
             visible={showStatus}
           />
         </div>
@@ -3503,7 +3577,7 @@ function SiteCanvas({
               <PreviewMode
                 idea={previewIdeaForActive}
                 position={previewState!.position}
-                totalVariants={ideas.length}
+                totalVariants={activeVariantsForCarousel.length}
                 palette={palette}
                 buttonPack={buttonPack}
                 isRegenerating={previewIdeaForActive?._partial === true}
@@ -3511,6 +3585,7 @@ function SiteCanvas({
                 cardRect={previewState!.cardRect}
                 pillStartRect={previewState!.pillStartRect}
                 exiting={previewState!.exiting}
+                hideAllVariants={!!previewState!.injectedIdea}
                 onExitComplete={() => setPreviewState(null)}
                 onHeightChange={setPreviewMeasuredHeight}
                 onAnnotationsChange={(annotations) =>

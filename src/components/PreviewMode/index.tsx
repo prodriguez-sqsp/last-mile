@@ -25,6 +25,10 @@ export interface PreviewModeProps {
   onNext: () => void
   onAddToPage: () => void
   onRegenerate: (followUpText: string) => void
+  // When true, the All Variants button is suppressed in BottomChrome — used
+  // for the Ask Follow Up re-entry path where there's no live carousel to
+  // return to (the user already committed).
+  hideAllVariants?: boolean
   // The originating variant card's viewport rect, captured at click time.
   // Used to drive the shared-element morph from card → full preview.
   cardRect: { top: number; left: number; width: number; height: number } | null
@@ -74,6 +78,7 @@ export default function PreviewMode({
   exiting,
   onExitComplete,
   onHeightChange,
+  hideAllVariants = false,
 }: PreviewModeProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const morphContainerRef = useRef<HTMLDivElement>(null)
@@ -673,6 +678,7 @@ export default function PreviewMode({
         isRegenerating={isRegenerating}
         hasActiveCommentTarget={!!activeTarget}
         hasMultipleVariants={totalVariants > 1}
+        hideAllVariants={hideAllVariants}
         pillStartRect={pillStartRect}
       />
     </div>

@@ -1,25 +1,31 @@
 import { useState, type ReactNode } from 'react'
-import { EditIcon, DuplicateIcon } from 'site-builder-foundation'
 
-// Per Figma node 80:11376 ("Section Toolbar") — toolbar that replaces
+// Figma 80:11376 ("Section Toolbar") — multi-action panel that replaces
 // the single Edit Section FAB on a committed (inserted) generative
-// section. Rosetta tokens used:
+// section. One outer 8-radius white container with a soft drop shadow,
+// housing four stacked actions:
+//   - Edit Section          (80:11377)
+//   - Ask follow up         (80:11378)
+//   - Toolbox row of 4 36px tools  (80:11379-83)
+//   - Remove                (80:11384, foreground/danger)
+// Rosetta tokens used:
 //   gray/100  #0E0E0E   foreground/default
 //   gray/800  #E7E7E7   border/default
 //   gray/base #FFFFFF   background/base
 //   red/300   #C32D38   foreground/danger
-// Typography: Clarkson Medium 12 / lineHeight 22 / letterSpacing 0.5,
-// uppercase. Drop shadow:
-//   0 0 1 0 rgba(0,0,0,0.08) + 0 6 24 0 rgba(0,0,0,0.12)
-// Sticky-positioned via the existing .edit-section-fab-sticky pattern
-// so it pins to the section's top-right and shows on section hover.
+// Typography: Clarkson Medium 12 / lineHeight 22 / letterSpacing 0.5 / uppercase.
+// Drop shadow: matches the simpler EditSectionFab on non-generative sections
+// (App.tsx) so the two affordances read as one family.
+// Sticky-positioned via the existing .edit-section-fab-sticky pattern so it
+// pins to the section's top-right and reveals on section hover.
 
 const CLARKSON = 'Clarkson, "Helvetica Neue", Helvetica, Arial, sans-serif'
 const FG_DEFAULT = '#0E0E0E'
 const FG_DANGER = '#C32D38'
-const BORDER = '1px solid #E7E7E7'
+const BORDER_COLOR = '#E7E7E7'
+const BORDER = `1px solid ${BORDER_COLOR}`
 const SHADOW =
-  '0px 0px 1px 0px rgba(0,0,0,0.08), 0px 6px 24px 0px rgba(0,0,0,0.12)'
+  '0px 0px 1px 0px rgba(0,0,0,0.08), 0px 4px 16px 0px rgba(0,0,0,0.12)'
 
 interface SectionToolbarProps {
   onEditSection: (e: React.MouseEvent) => void
@@ -50,6 +56,9 @@ export default function SectionToolbar({
         height: 0,
         display: 'flex',
         justifyContent: 'flex-end',
+        // height:0 parent + default align-items:stretch would collapse the
+        // panel; pin to start so the inner container keeps its natural height.
+        alignItems: 'flex-start',
         pointerEvents: 'none',
       }}
     >
@@ -58,15 +67,17 @@ export default function SectionToolbar({
         style={{
           marginTop: 14,
           marginRight: 14,
+          boxSizing: 'border-box',
           background: '#FFFFFF',
           borderRadius: 8,
           boxShadow: SHADOW,
           padding: 6,
           display: 'flex',
           flexDirection: 'column',
+          alignItems: 'stretch',
           gap: 6,
-          alignItems: 'flex-start',
-          // Hidden by default; reveals via the section-hover-zone:hover
+          overflow: 'hidden',
+          // Hidden by default; revealed via the section-hover-zone:hover
           // .edit-section-fab CSS rule already in App.tsx.
           opacity: 0,
           transform: 'translateY(-4px)',
@@ -77,17 +88,19 @@ export default function SectionToolbar({
       >
         <LabelButton
           onClick={onEditSection}
-          icon={<IconBox size={18.5}><EditIcon /></IconBox>}
+          icon={<EditGlyph />}
+          iconBox={{ width: 18.5, height: 18.5 }}
           label="Edit Section"
         />
         <LabelButton
           onClick={onAskFollowUp}
-          icon={<IconBox width={20} height={18.323}><AIGlyph /></IconBox>}
+          icon={<AIGlyph />}
+          iconBox={{ width: 20, height: 18.323 }}
           label="Ask follow up"
         />
         <ToolRow>
           <ToolButton onClick={onDuplicate} ariaLabel="Duplicate">
-            <IconBox size={18}><DuplicateIcon /></IconBox>
+            <IconBox width={18} height={18}><DuplicateGlyph /></IconBox>
           </ToolButton>
           <ToolButton onClick={onLike} ariaLabel="Like">
             <IconBox width={20} height={18}><HeartGlyph /></IconBox>
@@ -101,7 +114,8 @@ export default function SectionToolbar({
         </ToolRow>
         <LabelButton
           onClick={onRemove}
-          icon={<IconBox width={16} height={18}><TrashGlyph /></IconBox>}
+          icon={<TrashGlyph />}
+          iconBox={{ width: 16, height: 18 }}
           label="Remove"
           danger
         />
@@ -110,16 +124,19 @@ export default function SectionToolbar({
   )
 }
 
-// Figma 80:11377 / 80:11378 / 80:11384 — full-width labeled button.
-// pl 11 / pr 22 / py 11 / gap 11, border 1px #E7E7E7, radius 4.
+// Figma 80:11377 / 80:11378 / 80:11384 — full-width labeled action.
+// Bordered rect, 4px radius, white bg. Icon (22 slot) + 11px gap + label.
+// pl 11 / pr 22 / py 11. Hover: subtle inset tint clipped to the 4px radius.
 function LabelButton({
   onClick,
   icon,
+  iconBox,
   label,
   danger = false,
 }: {
   onClick: (e: React.MouseEvent) => void
   icon: ReactNode
+  iconBox: { width: number; height: number }
   label: string
   danger?: boolean
 }) {
@@ -143,14 +160,11 @@ function LabelButton({
         padding: '11px 22px 11px 11px',
         margin: 0,
         font: 'inherit',
-        lineHeight: 1,
         cursor: 'pointer',
         pointerEvents: 'auto',
         width: '100%',
-        height: 46,
         textAlign: 'left',
         overflow: 'hidden',
-        transition: 'background 160ms ease',
       }}
     >
       <div
@@ -164,20 +178,9 @@ function LabelButton({
           pointerEvents: 'none',
         }}
       />
-      <div
-        style={{
-          position: 'relative',
-          width: 22,
-          height: 22,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color,
-          flexShrink: 0,
-        }}
-      >
+      <IconBox width={iconBox.width} height={iconBox.height} color={color}>
         {icon}
-      </div>
+      </IconBox>
       <span
         style={{
           position: 'relative',
@@ -197,12 +200,13 @@ function LabelButton({
   )
 }
 
-// Figma 80:11379 — 4-tool row: w-164, p-4, border 1px #E7E7E7, radius 6,
-// justify-between (4 cells × 36 + 3 gaps × 4 + 8 padding = 164).
+// Figma 80:11379 — 4-tool row, 1px border, 6px radius, 4px padding, 164px wide,
+// justify-between (4×36 cells + 2×4 padding + auto gaps = 164).
 function ToolRow({ children }: { children: ReactNode }) {
   return (
     <div
       style={{
+        boxSizing: 'border-box',
         border: BORDER,
         borderRadius: 6,
         padding: 4,
@@ -217,10 +221,9 @@ function ToolRow({ children }: { children: ReactNode }) {
   )
 }
 
-// Figma 80:11380-83 — single 36×36 tool cell (Rosetta Toolbox Tool).
-// White default; subtle gray fill on hover. The Figma's 44×44 "Target"
-// underlay is the Rosetta hover affordance — flattened into a simple
-// background tint here to fit visually within the 36×36 cell.
+// Figma 80:11380-83 — 36×36 tool cell, 4px radius, white bg, subtle gray
+// hover tint. The Figma's 44×44 "Target" underlay is the Rosetta Toolbox
+// hover affordance; flattened to a background tint here.
 function ToolButton({
   onClick,
   children,
@@ -263,40 +266,60 @@ function ToolButton({
   )
 }
 
-// 22×22 icon container — every icon in the Figma is centered inside
-// this box at its intrinsic dimensions. Defaults to 22×22 (matches the
-// icon's slot); pass width/height/size to constrain to the icon's
-// intrinsic geometry from the spec.
+// 22×22 icon slot — every icon in the Figma is centered inside this slot
+// at its intrinsic dimensions. The inner block sizes the SVG to the icon's
+// natural geometry from the spec so paths stay crisp.
 function IconBox({
   children,
-  size,
   width,
   height,
+  color,
 }: {
   children: ReactNode
-  size?: number
-  width?: number
-  height?: number
+  width: number
+  height: number
+  color?: string
 }) {
-  const w = width ?? size ?? 22
-  const h = height ?? size ?? 22
   return (
     <div
       style={{
+        position: 'relative',
         width: 22,
         height: 22,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0,
+        color,
       }}
     >
-      <div style={{ width: w, height: h, display: 'block' }}>{children}</div>
+      <div style={{ width, height, display: 'block' }}>{children}</div>
     </div>
   )
 }
 
 // ── Glyphs (paths lifted verbatim from Figma node 80:11376 assets) ──
+
+// Figma asset 88a4ee0f — viewBox 18.5×18.5. Rosetta Edit (1:544).
+function EditGlyph() {
+  return (
+    <svg
+      width="100%"
+      height="100%"
+      viewBox="0 0 18.5 18.5"
+      fill="currentColor"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ display: 'block' }}
+      aria-hidden
+    >
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M18.5 5L5 18.5H0V13.5L13.5 0L18.5 5ZM10.677 5.6514L2 14.3284V16.5H4.17157L12.8486 7.82297L10.677 5.6514ZM14.2628 6.40876L15.6716 5L13.5 2.82843L12.0912 4.23718L14.2628 6.40876Z"
+      />
+    </svg>
+  )
+}
 
 // Figma node I80:11378;2787:17077;11051:4043 — viewBox 20×18.323.
 // Three filled circles per the AI Dots primitive (Rosetta 80:2461).
@@ -318,8 +341,28 @@ function AIGlyph() {
   )
 }
 
-// Figma node I80:11381;40:59137;135:39 — viewBox 20×18.
-// Rosetta Heart (80:2541).
+// Figma asset fe485433 — viewBox 18×18. Rosetta Duplicate (1:613).
+function DuplicateGlyph() {
+  return (
+    <svg
+      width="100%"
+      height="100%"
+      viewBox="0 0 18 18"
+      fill="currentColor"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ display: 'block' }}
+      aria-hidden
+    >
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M0 14V0H14V4H18V18H4V14H0ZM2 2H12V12H2V2ZM6 14V16H16V6H14V14H6Z"
+      />
+    </svg>
+  )
+}
+
+// Figma node I80:11381;40:59137;135:39 — viewBox 20×18. Rosetta Heart (80:2541).
 function HeartGlyph() {
   return (
     <svg
@@ -340,8 +383,7 @@ function HeartGlyph() {
   )
 }
 
-// Figma node I80:11382;40:59137;220:275 — viewBox 14×16.
-// Rosetta Arrow Up (9:1756).
+// Figma node I80:11382;40:59137;220:275 — viewBox 14×16. Rosetta Arrow Up (9:1756).
 function ArrowUpGlyph() {
   return (
     <svg
@@ -358,8 +400,7 @@ function ArrowUpGlyph() {
   )
 }
 
-// Figma node I80:11383;40:59137;220:273 — viewBox 14×16.
-// Rosetta Arrow Down (80:2543).
+// Figma node I80:11383;40:59137;220:273 — viewBox 14×16. Rosetta Arrow Down (80:2543).
 function ArrowDownGlyph() {
   return (
     <svg
@@ -376,9 +417,8 @@ function ArrowDownGlyph() {
   )
 }
 
-// Figma node I80:11384;2787:17077;3:598 — viewBox 16×18.
-// Rosetta Trash (1:615). Rendered in currentColor; the Remove
-// LabelButton sets that to FG_DANGER (#C32D38).
+// Figma node I80:11384;2787:17077;3:598 — viewBox 16×18. Rosetta Trash (1:615).
+// Rendered in currentColor; the Remove LabelButton sets that to FG_DANGER.
 function TrashGlyph() {
   return (
     <svg

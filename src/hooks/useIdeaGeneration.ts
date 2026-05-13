@@ -57,6 +57,12 @@ export function useIdeaGeneration(apiKey: string) {
   // Positions whose per-slot retry is in flight — rendered as
   // SkeletonCards in the carousel during the retry.
   const [retryingPositions, setRetryingPositions] = useState<Set<number>>(new Set())
+  // Positions that have finished streaming (idea arrived with
+  // _partial !== true). Consumed by ThinkingStatusRow to fire a
+  // one-shot "Variant N is ready" string when a new entry appears.
+  // Append-only within a single generation; reset on a fresh
+  // generate() call.
+  const [completedPositions, setCompletedPositions] = useState<number[]>([])
   const abortRef = useRef<AbortController | null>(null)
   // Stash the most recent generation prompt so per-slot retries can
   // reuse it. Retries don't take a new user prompt — they re-run the
@@ -76,6 +82,7 @@ export function useIdeaGeneration(apiKey: string) {
       setStatus({ phase: 'idle', briefCount: null })
       setFailedPositions(new Set())
       setRetryingPositions(new Set())
+      setCompletedPositions([])
     }
   }, [activeDividerIndex])
 
@@ -99,6 +106,7 @@ export function useIdeaGeneration(apiKey: string) {
     setStatus({ phase: 'preflight', briefCount: null })
     setFailedPositions(new Set())
     setRetryingPositions(new Set())
+    setCompletedPositions([])
     lastPromptRef.current = prompt
 
     try {
@@ -195,6 +203,13 @@ export function useIdeaGeneration(apiKey: string) {
                     }
                     return [...prev, idea]
                   })
+                  // Mark this position as fully streamed for the
+                  // ThinkingStatusRow one-shot. Dedup so partials
+                  // emitted earlier in the stream don't fire again.
+                  if (idea._partial !== true && idea.position !== undefined) {
+                    const p = idea.position
+                    setCompletedPositions(prev => prev.includes(p) ? prev : [...prev, p])
+                  }
                 })
               }
             } catch (e) {
@@ -341,8 +356,15 @@ export function useIdeaGeneration(apiKey: string) {
       return next
     })
 
+    // Surface the same thinking-row strings the main pipeline uses
+    // (preflight → requesting → streaming → applying → complete).
+    // ThinkingStatusRow visibility is also gated on retryingPositions
+    // in App.tsx so the row re-appears for retries.
+    setStatus({ phase: 'preflight', briefCount: null })
+
     const controller = new AbortController()
     let succeeded = false
+    let firstStreamFlipped = false
 
     try {
       // Step 1: regenerate the intent brief for this position only.
@@ -374,6 +396,10 @@ export function useIdeaGeneration(apiKey: string) {
       const headers = req.init.headers as Record<string, string>
       headers['anthropic-dangerous-direct-browser-access'] = 'true'
       req.init.signal = controller.signal
+
+      // Brief landed → flip to 'requesting' (waiting for the model
+      // to start streaming idea tokens).
+      setStatus(s => ({ ...s, phase: 'requesting' }))
 
       // Step 3: stream + parse, identical to the main pipeline's
       // executeRequest path but inlined here to keep the closure
@@ -408,6 +434,10 @@ export function useIdeaGeneration(apiKey: string) {
             }
             if (event.type === 'content_block_delta' && event.delta?.text) {
               contentText += event.delta.text
+              if (!firstStreamFlipped) {
+                firstStreamFlipped = true
+                setStatus(s => ({ ...s, phase: 'streaming' }))
+              }
               extractAndEmitIdeas(contentText, parsePos, (idea: IdeaItem, newPos: number) => {
                 parsePos = newPos
                 if (idea.position === undefined) idea.position = position
@@ -421,6 +451,10 @@ export function useIdeaGeneration(apiKey: string) {
                   }
                   return [...prev, idea]
                 })
+                if (idea._partial !== true && idea.position !== undefined) {
+                  const p = idea.position
+                  setCompletedPositions(prev => prev.includes(p) ? prev : [...prev, p])
+                }
               })
             }
           } catch (e) {
@@ -447,6 +481,12 @@ export function useIdeaGeneration(apiKey: string) {
           return next
         })
       }
+      // Status terminates at 'applying' → 'complete' on success, or
+      // back to 'complete' on failure (matches the main pipeline's
+      // partial-failure-as-complete policy — the FailedCard itself
+      // is now the user-facing failure surface).
+      setStatus(s => ({ ...s, phase: 'applying' }))
+      setStatus(s => ({ ...s, phase: 'complete' }))
     }
   }, [apiKey, imageCatalog, isGenerating, retryingPositions])
 
@@ -570,5 +610,5 @@ export function useIdeaGeneration(apiKey: string) {
     }
   }, [apiKey, imageCatalog])
 
-  return { ideas, isGenerating, error, generate, regenerateIdeaInPlace, dismiss, activeDividerIndex, status, failedPositions, retryingPositions, retryPosition }
+  return { ideas, isGenerating, error, generate, regenerateIdeaInPlace, dismiss, activeDividerIndex, status, failedPositions, retryingPositions, retryPosition, completedPositions }
 }

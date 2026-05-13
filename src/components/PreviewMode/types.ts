@@ -54,4 +54,9 @@ export interface PreviewState {
   // Page" from this preview can update-in-place rather than insert a
   // duplicate.
   injectedIdea?: IdeaItem
+  // Optional: snapshot of the original variants archived at commit time,
+  // hydrated on Ask Follow Up re-entry so the carousel's Prev/Next still
+  // works after Add to Page cleared the live ideas[] array. When present,
+  // the carousel reads from these instead of ideas[].
+  injectedVariants?: IdeaItem[]
 }
