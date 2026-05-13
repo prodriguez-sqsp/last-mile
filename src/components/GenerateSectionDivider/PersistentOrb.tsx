@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { ArrowUpGlyph, BeaconBgIcon } from './icons'
 
+const AI_VIDEO_PLAYBACK_RATE = 1.5
+
 export type OrbGlyph = 'ai-video' | 'arrow' | 'thinking-video'
 
 interface PersistentOrbProps {
@@ -219,6 +221,9 @@ export default function PersistentOrb({
             muted
             playsInline
             src={`${aiStatesPath}/${hovered ? 'big_error' : 'big_awake'}.mp4`}
+            onLoadedMetadata={(e) => {
+              e.currentTarget.playbackRate = AI_VIDEO_PLAYBACK_RATE
+            }}
             style={{
               position: 'absolute',
               inset: 0,
