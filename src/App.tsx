@@ -41,6 +41,9 @@ import SubmitTooltip, { SUBMIT_TOOLTIP_CSS } from './components/SubmitTooltip'
 import ThinkingStatusRow from './components/ThinkingStatusRow'
 import GenerateSectionDivider from './components/GenerateSectionDivider'
 import CreditModule from './components/CreditModule'
+import PageNameDropdown from './components/PageNameDropdown'
+import RiverHomepage from './components/RiverHomepage'
+import { SITE_PAGES, getSitePage, loadActivePageId, saveActivePageId, SitePageContext, useSitePage, type SitePageId } from './utils/sitePages'
 import AddSectionButton from './components/GenerateSectionDivider/AddSectionButton'
 import { BeaconBgIcon } from './components/GenerateSectionDivider/icons'
 import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
@@ -93,6 +96,35 @@ function SudospaceLogo({ fill = 'white' }: { fill?: string }) {
       <path d="M32.4383 23.2559C34.3841 23.2558 36.1972 22.5037 37.5682 21.1328C40.3544 18.3023 40.3544 13.7026 37.5682 10.8721L26.8211 0.125L24.8758 2.07129L35.6229 12.8184C36.463 13.6586 36.949 14.809 36.949 16.0029C36.9489 17.1967 36.4628 18.3463 35.6229 19.1865C33.8538 20.9556 31.0228 20.9556 29.2537 19.1865L16.782 6.71484L14.8358 8.66113L27.3074 21.1328C28.6785 22.5038 30.4923 23.2559 32.4383 23.2559ZM33.4549 15.0742L20.9832 2.60156C19.6123 1.23076 17.7991 0.479536 15.8533 0.479492C13.9074 0.479492 12.0935 1.23054 10.7225 2.60156L9.74981 3.5752L11.6961 5.52051L12.6688 4.54785C14.4378 2.77879 17.2688 2.77879 19.0379 4.54785L31.5096 17.0195L33.4549 15.0742ZM15.1453 29.9336L4.3543 19.1865C2.5854 17.4175 2.58532 14.5874 4.3543 12.8184C6.12332 11.0493 8.9534 11.0494 10.7225 12.8184L23.1951 25.29L25.1404 23.3438L12.7127 10.917C11.3417 9.54598 9.52878 8.79395 7.58282 8.79395C5.63685 8.79395 3.82396 9.54597 2.45294 10.917C-0.377532 13.7033 -0.377551 18.3023 2.45294 21.1328L13.2 31.8799L15.1453 29.9336ZM24.1678 31.5264C26.1136 31.5264 27.9267 30.7742 29.2977 29.4033L30.2713 28.4307L28.325 26.4844L27.3524 27.457C26.5121 28.2973 25.3619 28.7842 24.1678 28.7842C22.9737 28.7842 21.8235 28.2973 20.9832 27.457L8.51153 14.9854L6.56524 16.9316L19.0379 29.4033C20.4089 30.7742 22.2219 31.5264 24.1678 31.5264Z" fill={fill} />
     </svg>
   )
+}
+
+// River wordmark — editorial serif-feeling sans, set in Tenor Sans tracking
+// to match the template's hero typographic voice. Fills with currentColor so
+// the in-canvas nav can theme it via var(--color-heading).
+function RiverWordmark({ fill = 'currentColor' }: { fill?: string }) {
+  return (
+    <span
+      style={{
+        fontFamily: "'Tenor Sans', 'Helvetica Neue', sans-serif",
+        fontSize: 22,
+        fontWeight: 400,
+        letterSpacing: '0.32em',
+        textTransform: 'uppercase',
+        color: fill,
+        lineHeight: 1,
+        userSelect: 'none',
+      }}
+    >
+      River
+    </span>
+  )
+}
+
+// Map sitePages.brandWordmark → React element. Keeps the in-canvas nav
+// agnostic about which logo it's rendering.
+function BrandWordmark({ kind, fill }: { kind: 'sudospace' | 'river'; fill?: string }) {
+  if (kind === 'river') return <RiverWordmark fill={fill ?? 'var(--color-heading)'} />
+  return <SudospaceLogo fill={fill ?? 'white'} />
 }
 
 // ── Starter code ─────────────────────────────────────────────────────────────
@@ -367,6 +399,26 @@ export default function App() {
   // setSectionTheme directly, so no wrapper hook is needed.
   const themePalette = themeState.userTheme.color.palette
   const themeButtons = themeState.userTheme.buttons
+
+  // ── Active site page (Raquel ⇄ River template swap) ──
+  // The active page determines (1) the ThemePack pushed into useSiteThemes
+  // (palette + fonts + button styles → CSS vars, Section Themes panel, AI
+  // section generation), and (2) the in-canvas brand wordmark + hero copy.
+  // Selection is persisted to localStorage; default is River.
+  const [activePageId, setActivePageIdState] = useState<SitePageId>(() => loadActivePageId())
+  const activePage = getSitePage(activePageId)
+  const pageContent = activePage.content
+  // Sync ThemePack on mount + on page change. This is what makes Site Styles
+  // panel, Section Theme dropdown, and AI section generation read the right
+  // palette/fonts/buttons for whichever template is active.
+  const setPack = themeState.setPack
+  useEffect(() => {
+    setPack(activePage.themePack)
+  }, [activePage, setPack])
+  const handlePageChange = useCallback((id: SitePageId) => {
+    saveActivePageId(id)
+    setActivePageIdState(id)
+  }, [])
 
   // Resolved per-section background colors from the live theme assignment.
   // Drives the InsertedSection wrapper background so vertical padding added
@@ -973,6 +1025,7 @@ export default function App() {
   const stylesTransition = 'all 0.5s cubic-bezier(0.22, 1, 0.36, 1)'
 
   return (
+    <SitePageContext.Provider value={activePage}>
     <div style={{
       width: '100vw',
       height: '100vh',
@@ -1003,19 +1056,35 @@ export default function App() {
           borderRadius: isSiteStylesOpen ? 6 : 0,
           transition: stylesTransition,
         }}>
-          <SiteToolbar
-            onSave={(e: React.MouseEvent) => spawnBlackConfetti(e)}
-            onExit={() => { setIsPanelOpen(false); setDarkMode(false) }}
-            onUndo={() => setBlockPositions({})}
-            activeBreakpoint={breakpoint}
-            onBreakpointChange={setBreakpoint}
-            onRun={(e: React.MouseEvent) => spawnBlackConfetti(e)}
-            onStyles={() => setIsSiteStylesOpen(prev => !prev)}
-            isSiteStylesOpen={isSiteStylesOpen}
-            apiKey={apiKey}
-            onApiKeySave={handleApiKeySave}
-            componentName={focusedCanvas ? componentName : undefined}
-          />
+          <div style={{ position: 'relative' }}>
+            <SiteToolbar
+              onSave={(e: React.MouseEvent) => spawnBlackConfetti(e)}
+              onExit={() => { setIsPanelOpen(false); setDarkMode(false) }}
+              onUndo={() => setBlockPositions({})}
+              activeBreakpoint={breakpoint}
+              onBreakpointChange={setBreakpoint}
+              onRun={(e: React.MouseEvent) => spawnBlackConfetti(e)}
+              onStyles={() => setIsSiteStylesOpen(prev => !prev)}
+              isSiteStylesOpen={isSiteStylesOpen}
+              apiKey={apiKey}
+              onApiKeySave={handleApiKeySave}
+              componentName={focusedCanvas ? componentName : undefined}
+            />
+            {/* Overlays the SiteToolbar's hardcoded page-name button. Hidden
+                when a component is focused (docked mode) — the toolbar swaps
+                to the component name overlay there. */}
+            {!focusedCanvas && (
+              <PageNameDropdown
+                activePageId={activePageId}
+                options={SITE_PAGES.map((p) => ({
+                  id: p.id,
+                  name: p.content.pageName,
+                  subtitle: p.content.pageSubtitle,
+                }))}
+                onChange={handlePageChange}
+              />
+            )}
+          </div>
           <CreditModule onBlackConfetti={spawnBlackConfetti} />
 
           <div ref={containerRef} style={{ flex: 1, position: 'relative', overflow: 'hidden', pointerEvents: isSiteStylesOpen ? 'none' : undefined }}>
@@ -1271,6 +1340,7 @@ export default function App() {
         }
       `}</style>
     </div>
+    </SitePageContext.Provider>
   )
 }
 
@@ -2230,6 +2300,7 @@ function SiteCanvas({
   addSectionMenuItems?: Array<{ label: string; action: () => void; icon?: React.ReactNode; border?: boolean }>
   onAddSectionMenuClose?: () => void
 }) {
+  const { content: pageContent } = useSitePage()
   const dividerWrapperRefs = useRef<(HTMLDivElement | null)[]>([null, null])
 
   // Open state of the GSD-driven divider 1 chat. Sourced via callback
@@ -3087,7 +3158,7 @@ function SiteCanvas({
             WebkitFontSmoothing: 'antialiased',
           }}>
             <div style={{ flex: '1 0 0', display: 'flex' }}>
-              <SudospaceLogo />
+              <BrandWordmark kind={pageContent.brandWordmark} />
             </div>
             <div style={{
               flex: '3 0 0',
@@ -3097,7 +3168,7 @@ function SiteCanvas({
               gap: 32,
               height: '100%',
             }}>
-              {['Products', 'Templates', 'Resources'].map((item) => (
+              {pageContent.navItems.map((item) => (
                 <span key={item} style={{
                   fontSize: 14,
                   fontWeight: 500,
@@ -3205,6 +3276,13 @@ function SiteCanvas({
           this code path is unreachable — sections can't be inserted at
           div 0 without chat. See GENERATE_SECTION_DIVIDER.md. */}
 
+      {pageContent.brandWordmark === 'river' ? (
+        <RiverHomepage
+          disabled={focusedCanvas || isPanelOpen}
+          onSectionPicked={onBlockPicked}
+        />
+      ) : (
+      <>
       {/* ── Section 2: Hero ── */}
       <SectionWrapper
         sectionId="hero"
@@ -3223,7 +3301,7 @@ function SiteCanvas({
           {!isPanelOpen && !focusedCanvas && !divider1ChatOpen && <EditSectionFab onClick={(e) => spawnBlackConfetti(e)} />}
           {/* FE grid — inside section content, above bg, below blocks */}
           {(showGrid === 'fluid' || anyBlockDragging) && <FluidEngineGrid fadeIn={anyBlockDragging && showGrid !== 'fluid'} />}
-          {/* "Adrienne" headline — Text block */}
+          {/* Hero headline — Text block (text from active page) */}
           <BlockHover label="Text" blockId="hero-headline" draggedPosition={blockPositions['hero-headline']} onBlockDrop={setBlockPos} onDragStateChange={handleDragStateChange} disabled={focusedCanvas || isPanelOpen} canvasWidth={canvasWidth} sectionHeight={heroHeight} style={{
             ...dissolveStyle,
             position: 'absolute',
@@ -3247,11 +3325,11 @@ function SiteCanvas({
               textAlign: 'center',
               transform: 'translateX(-1%)',
             }}>
-              Adrienne
+              {pageContent.heroHeadline}
             </div>
           </BlockHover>
 
-          {/* Body copy + See All Customers — Text block */}
+          {/* Body copy + CTA — Text block (text from active page) */}
           <BlockHover label="Text" blockId="hero-body" draggedPosition={blockPositions['hero-body']} onBlockDrop={setBlockPos} onDragStateChange={handleDragStateChange} disabled={focusedCanvas || isPanelOpen} canvasWidth={canvasWidth} sectionHeight={heroHeight} style={{
             ...dissolveStyle,
             position: 'absolute',
@@ -3270,7 +3348,7 @@ function SiteCanvas({
               fontWeight: 400,
               marginBottom: 12,
             }}>
-              Photographer Adrienne Raquel uses Squarespace to share her portfolio.
+              {pageContent.heroBody}
             </p>
             <span style={{
               fontSize: 17.5,
@@ -3281,7 +3359,7 @@ function SiteCanvas({
               textUnderlineOffset: 3,
               cursor: 'pointer',
             }}>
-              See All Customers
+              {pageContent.heroCta}
             </span>
           </BlockHover>
 
@@ -3685,6 +3763,8 @@ function SiteCanvas({
           <VerticalSplitSection disabled={focusedCanvas || isPanelOpen} canvasWidth={canvasWidth} sectionHeight={splitHeight} blockPositions={blockPositions} onBlockDrop={setBlockPos} onDragStateChange={handleDragStateChange} />
         </div>
       </SectionWrapper>
+      </>
+      )}
 
       {/* ── 12-Column Grid Overlay ── */}
       {showGrid === 'columns' && <GridOverlay />}
@@ -3697,6 +3777,7 @@ function SiteCanvas({
 // ── Vertical Split Section ───────────────────────────────────────────────────
 
 function VerticalSplitSection({ disabled = false, canvasWidth = 0, sectionHeight = 0, blockPositions = {}, onBlockDrop, onDragStateChange }: { disabled?: boolean; canvasWidth?: number; sectionHeight?: number; blockPositions?: Record<string, { left: number; top: number }>; onBlockDrop?: (id: string, left: number, top: number) => void; onDragStateChange?: (dragging: boolean) => void }) {
+  const { content } = useSitePage()
   return (
     <div style={{
       position: 'relative',
@@ -3706,7 +3787,7 @@ function VerticalSplitSection({ disabled = false, canvasWidth = 0, sectionHeight
       fontFamily: 'var(--font-family-heading)',
       WebkitFontSmoothing: 'antialiased',
     }}>
-      {/* Description text — 4 rows tall, starts at row 1 */}
+      {/* Description text — 4 rows tall, starts at row 1 (text from active page) */}
       <BlockHover label="Text" blockId="split-body" draggedPosition={blockPositions['split-body']} onBlockDrop={onBlockDrop} onDragStateChange={onDragStateChange} disabled={disabled} canvasWidth={canvasWidth} sectionHeight={sectionHeight} style={{
         position: 'absolute',
         left: 'calc(33px + 5 * (100% - 33px) / 12)',
@@ -3722,9 +3803,7 @@ function VerticalSplitSection({ disabled = false, canvasWidth = 0, sectionHeight
           lineHeight: 1,
           color: 'var(--background-color)',
         }}>
-          New York City-based photographer and art director Adrienne Raquel uses
-          Squarespace to power her online presence. Adrienne's imagery is playful
-          and vibrant, but it's also very meaningful.
+          {content.aboutBody}
         </p>
       </BlockHover>
 
@@ -3747,8 +3826,8 @@ function VerticalSplitSection({ disabled = false, canvasWidth = 0, sectionHeight
           width: '100%',
         }}>
           <img
-            src="/adrienne-diary.png"
-            alt="Adrienne Raquel's portfolio website"
+            src={content.screenshotImage}
+            alt={content.screenshotAlt}
             style={{
               width: '100%',
               height: 'auto',
@@ -3780,7 +3859,7 @@ function VerticalSplitSection({ disabled = false, canvasWidth = 0, sectionHeight
             display: 'inline-block',
           }}
         >
-          ADRIENNERAQUEL.COM →
+          {content.externalUrl}
         </span>
       </BlockHover>
     </div>
