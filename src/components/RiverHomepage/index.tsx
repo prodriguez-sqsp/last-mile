@@ -88,7 +88,9 @@ function FluidStyles() {
   return (
     <style>{`
       .river-fluid {
-        --river-gutter: 4vw;
+        /* Site gutter — tightened from 4vw to 3vw to match the demo's
+           slightly narrower page-level margins. */
+        --river-gutter: 3vw;
         --river-max: 1500px;
         --river-container: min(var(--river-max), calc(100vw - var(--river-gutter) * 2));
         --river-cell: calc((var(--river-container) - 11px * 23) / 24);

@@ -3165,7 +3165,9 @@ function SiteCanvas({
               height: 80,
               display: 'flex',
               alignItems: 'center',
-              padding: '0 4vw',
+              // Match the .river-fluid gutter (3vw) so the header's
+              // edge alignment matches the section content below.
+              padding: '0 3vw',
               fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
               WebkitFontSmoothing: 'antialiased',
               color: '#FFFFFF',
