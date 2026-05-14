@@ -360,6 +360,65 @@ called `dismissIdeas`). Without an explicit `cancelling` state, the orb
 stays in thinking mode forever. The `cancelling` lifecycle (Decision #1
 table above) handles this with a 560ms staged dismissal.
 
+### G15. SuggestionChip's hover cleanup MUST soft-stop, never hard-cancel
+
+`SuggestionChip`'s ghost-type effect in App.tsx calls `handle.stop()`
+in its cleanup. Do NOT change this back to `handle.cancel()` — that
+re-introduces a layout-shift loop that bites any verbose prompt long
+enough to wrap to a second line in the chat input:
+
+1. Cursor on chip → ghost-typing starts → textarea fills with verbose
+2. Text wraps to line 2 → chat pill auto-expands → chip row's
+   `top: calc(seamY + pillHeight/2 + 32)` pushes the row down → chip
+   slides out from under the cursor → mouseleave fires
+3. With hard-cancel: textarea wiped → pill collapses → chip snaps
+   back under cursor → mouseenter → typing restarts from char 0 →
+   loop until user moves cursor far away
+4. With soft-stop: ticker pauses, textarea + ghosted flag persist,
+   pill stays expanded, chip stays in its pushed-down position. No
+   bounce, no loop. The user can physically follow the chip down to
+   re-hover and resume.
+
+The resume path lives at the top of `ghostTypeValue` — same-text
+requests no longer hard-cancel + restart; they call `handle.resume()`
+which re-engages the ticker reading length from `ta.value.length` so
+typing continues from where it stopped. Hard cancel (`handle.cancel()`)
+still fires on chip-to-chip transitions (different verbose), commit,
+and row-close (`cancelActiveGhost` in `FloatingSuggestionRow`'s
+`visible=false` effect).
+
+Earlier attempts froze the chip row's `top` calc to a snapshot
+`pillHeight` while typing. That broke the loop but also prevented the
+row from pushing down when the chat input expanded — which was the
+original design intent. The soft-stop approach keeps live tracking
+intact and was the right fix in the end. If you find yourself
+introducing a "freeze pillHeight during typing" mechanism, you're
+solving the wrong half of the problem.
+
+### G16. Divider indices are insertion-order, not visual-order
+
+River has four seams that render top-to-bottom as `0 → 1 → 3 → 2`.
+That's not a typo: divider 3 (value-props ↔ testimonial) was added
+later than 0/1/2 and kept index `3` so existing
+`insertedSections.dividerIndex` values would not shift. The visual
+position of a seam is governed by where its `renderDividerSeam(idx,…)`
+call appears in `App.tsx`'s React tree, not by the numeric index.
+
+Do NOT renumber to "tidy up" the sequence. The numeric index is the
+foreign key for inserted sections (`insertedSections[].dividerIndex`),
+the anchor CSS vars (`--gsd-d{idx}-anchor-x/y`), the per-divider
+state hooks (`divider2Anchor`, `divider3Anchor`, etc.), and the
+`dividerWrapperRefs.current[idx]` slot. Renumbering means walking all
+of those in lockstep, which is rarely worth the cosmetic win.
+
+If you add another seam: pick the next free integer (probably 4),
+even if it ends up visually between two existing seams. Update the
+`dividerWrapperRefs` initial array length, the `nearSeamByDivider`
+loop's upper bound, the comment block on the seam-tracking refs, and
+the comment block above the `renderDividerSeam` calls explaining the
+visual order vs. index order. See commit `5a40a3c` for the divider-3
+addition as a template.
+
 ---
 
 ## How To Extend
