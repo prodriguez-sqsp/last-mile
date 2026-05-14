@@ -1714,38 +1714,84 @@ function commitChatInput(text: string) {
 // hasn't fired yet. Without this guard, hovering a second chip after the
 // first one's typing completed could no-op because the previous handle's
 // "ghosted" flag was still set from a stale state.
-let activeGhost: { cancel: () => void } | null = null
+type GhostHandle = {
+  text: string
+  /** Soft pause: stops the ticker but leaves the typed text and ghosted
+   *  flag in place. A later `ghostTypeValue` call with the SAME text
+   *  resumes from the current position; a call with a different text
+   *  hard-cancels (wipes) and starts fresh. */
+  stop: () => void
+  /** Hard cancel: stops ticker, wipes textarea, clears ghosted flag,
+   *  releases activeGhost. Used by chip-to-chip transitions (different
+   *  text), row-close cleanup, and commit. */
+  cancel: () => void
+  /** Re-engage the ticker if currently stopped. No-op if running or done. */
+  resume: () => void
+}
 
-function ghostTypeValue(text: string): { cancel: () => void } {
+let activeGhost: GhostHandle | null = null
+
+function ghostTypeValue(text: string): GhostHandle {
+  // Same string already active (running OR soft-stopped): resume in
+  // place. This breaks the layout-shift loop — when the chat pill
+  // auto-expands for a multi-line ghost prompt, the chip row pushes
+  // down, the chip slides out from under the cursor, mouseleave fires,
+  // and SuggestionChip's cleanup calls `.stop()` (soft). The textarea
+  // stays filled, the pill stays expanded, the chip stays in its
+  // pushed-down position. When the user physically follows the chip
+  // down and re-hovers, we resume the existing ticker from its current
+  // textarea length instead of wiping + restarting from 0 (which would
+  // collapse the pill, snap the chip back, re-trigger mouseenter, and
+  // restart the cycle).
+  if (activeGhost && activeGhost.text === text) {
+    activeGhost.resume()
+    return activeGhost
+  }
+  // Different string (chip-to-chip transition): hard-cancel the previous
+  // ghost so its text is wiped before this one starts typing.
   activeGhost?.cancel()
 
   const ta = findChatTextarea()
   // If the user has typed real content (no ghost flag), don't clobber it.
   if (!ta || (ta.value && ta.dataset.ghosted !== 'active')) {
-    return { cancel: () => {} }
+    return { text, stop: () => {}, cancel: () => {}, resume: () => {} }
   }
-  // Hard-reset textarea + flag before typing the new suggestion so successive
-  // hovers always start from a clean slate.
+  // Reset textarea + flag before typing so the new suggestion starts
+  // from a clean slate. (Skipped on the resume path above.)
   setTextareaValue(ta, '')
   ta.dataset.ghosted = 'active'
   ta.focus({ preventScroll: true })
 
-  let i = 0
+  let stopped = false
   let cancelled = false
   let timer: ReturnType<typeof setTimeout> | null = null
   const tick = () => {
-    if (cancelled || i >= text.length) return
-    i += 1
-    const slice = text.slice(0, i)
+    if (cancelled || stopped) return
+    // Read length from the DOM (not a closure counter) so resume after
+    // stop continues from wherever the text currently is, rather than
+    // a stale index that no longer matches the textarea.
+    const i = ta.value.length
+    if (i >= text.length) return
+    const slice = text.slice(0, i + 1)
     setTextareaValue(ta, slice)
     ta.setSelectionRange(slice.length, slice.length)
     timer = setTimeout(tick, 22)
   }
-  tick()
 
-  const handle = {
+  const handle: GhostHandle = {
+    text,
+    stop: () => {
+      stopped = true
+      if (timer) { clearTimeout(timer); timer = null }
+    },
+    resume: () => {
+      if (cancelled || !stopped) return
+      stopped = false
+      tick()
+    },
     cancel: () => {
       cancelled = true
+      stopped = true
       if (timer) { clearTimeout(timer); timer = null }
       // Only wipe if a tap-commit hasn't already cleared the flag.
       if (ta.dataset.ghosted === 'active') {
@@ -1766,7 +1812,15 @@ function ghostTypeValue(text: string): { cancel: () => void } {
     },
   }
   activeGhost = handle
+  tick()
   return handle
+}
+
+/** Public hard-cancel handle for callers outside ghostTypeValue (e.g.
+ *  row-close cleanup) that need to wipe whatever ghost is active without
+ *  knowing which chip owns it. */
+function cancelActiveGhost() {
+  activeGhost?.cancel()
 }
 
 // Five-stop ambient drop shadow from Figma node 3:1536 (matches notes elsewhere
@@ -1807,48 +1861,24 @@ function useChipCascade(ref: React.RefObject<HTMLElement | null>, index: number)
 
 const CHIP_HOVER_SCALE = 1.04
 
-function SuggestionChip({
-  suggestion,
-  onClick,
-  index,
-  onTypingStart,
-  onTypingEnd,
-}: {
-  suggestion: Suggestion
-  onClick: () => void
-  index: number
-  /** Fires when ghost-typing begins. The row uses this to freeze its
-   *  pill-tracking top calc so the chip doesn't shift out from under the
-   *  cursor when the chat input auto-expands for multi-line ghost text. */
-  onTypingStart?: () => void
-  /** Fires when ghost-typing ends (hover lost / cleanup). The row uses
-   *  this to release the freeze, debounced to absorb chip-to-chip moves. */
-  onTypingEnd?: () => void
-}) {
+function SuggestionChip({ suggestion, onClick, index }: { suggestion: Suggestion; onClick: () => void; index: number }) {
   const [hovered, setHovered] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useChipCascade(ref, index)
 
-  // Ghost-type the verbose prompt into the chat input on hover. Cleanup
-  // wipes the text if it's still marked as a ghost (i.e. user moused off
-  // without tapping). A tap commits the value via `commitChatInput`, which
-  // clears the ghost flag so this cleanup leaves the committed text alone.
-  //
-  // onTypingStart / onTypingEnd notify the row so it can freeze its
-  // pill-tracking top calc — without that, a verbose prompt that wraps
-  // to a second line expands the chat pill, shifts the chip row down,
-  // pulls the chip out from under the cursor, fires mouseleave, wipes
-  // the textarea, collapses the pill, snaps the chip back under the
-  // cursor, and restarts typing — looping until the user moves away.
+  // Ghost-type the verbose prompt into the chat input on hover. On
+  // hover-leave we SOFT-STOP (no wipe) so the typed text and the
+  // expanded pill stay in place — otherwise the wipe would collapse
+  // the pill, snap the chip back under the cursor, and re-fire
+  // mouseenter, restarting typing from char 0 in an infinite loop.
+  // A re-hover of the SAME chip resumes from where typing stopped
+  // (handled inside ghostTypeValue). Hard cancel only happens on
+  // chip-to-chip transitions (different verbose), commit, or row-close.
   useEffect(() => {
     if (!hovered) return
-    onTypingStart?.()
     const handle = ghostTypeValue(suggestion.verbose)
-    return () => {
-      handle.cancel()
-      onTypingEnd?.()
-    }
-  }, [hovered, suggestion.verbose, onTypingStart, onTypingEnd])
+    return () => handle.stop()
+  }, [hovered, suggestion.verbose])
 
   // Spring-on-tap: brief dip to the default size and rebound back to hover
   // size, giving the click a tactile "press" feel.
@@ -2091,47 +2121,16 @@ function FloatingSuggestionRow({ visible }: { visible: boolean }) {
     }
   }, [visible])
 
-  // Freeze the pill-tracking height while a chip is ghost-typing. Without
-  // this, a verbose prompt that wraps to a second line auto-expands the
-  // chat pill, the chip row's top calc grows, the chip slides out from
-  // under the cursor, mouseleave wipes the textarea, the pill collapses,
-  // the chip snaps back, mouseenter restarts typing — looping. The freeze
-  // pins the row at its pre-typing top so the cursor stays inside the
-  // chip's hit area throughout. Release is debounced 220ms so cursor
-  // moves between adjacent chips don't unfreeze + re-freeze (which would
-  // flash the row position between renders).
-  const frozenPillHeightRef = useRef<number | null>(null)
-  const [frozenPillHeight, setFrozenPillHeight] = useState<number | null>(null)
-  const releaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  // Mirror pillHeight into a ref so onTypingStart can read the latest
-  // value without taking pillHeight as a useCallback dep — if it did,
-  // the callback's identity would change on every ResizeObserver tick,
-  // which would re-run SuggestionChip's effect (since the callback is
-  // in its deps) and cancel + restart typing on every pill resize.
-  const pillHeightRef = useRef(pillHeight)
-  useEffect(() => { pillHeightRef.current = pillHeight }, [pillHeight])
-  const onTypingStart = useCallback(() => {
-    if (releaseTimerRef.current) {
-      clearTimeout(releaseTimerRef.current)
-      releaseTimerRef.current = null
-    }
-    if (frozenPillHeightRef.current == null) {
-      frozenPillHeightRef.current = pillHeightRef.current
-      setFrozenPillHeight(pillHeightRef.current)
-    }
-  }, [])
-  const onTypingEnd = useCallback(() => {
-    if (releaseTimerRef.current) clearTimeout(releaseTimerRef.current)
-    releaseTimerRef.current = setTimeout(() => {
-      frozenPillHeightRef.current = null
-      setFrozenPillHeight(null)
-      releaseTimerRef.current = null
-    }, 220)
-  }, [])
-  useEffect(() => () => {
-    if (releaseTimerRef.current) clearTimeout(releaseTimerRef.current)
-  }, [])
-  const effectivePillHeight = frozenPillHeight ?? pillHeight
+  // Row-close cleanup: when the chat row closes, hard-cancel any active
+  // ghost so a stale handle (referencing the now-unmounted textarea)
+  // doesn't outlive the session. SuggestionChip's per-hover cleanup
+  // only soft-stops to avoid the layout-shift loop; this is the catch-
+  // all that actually wipes when the chat is dismissed.
+  useEffect(() => {
+    if (visible) return
+    cancelActiveGhost()
+  }, [visible])
+
   const handleRefresh = () => {
     setSwapping(true)
     setTimeout(() => {
@@ -2218,11 +2217,12 @@ function FloatingSuggestionRow({ visible }: { visible: boolean }) {
           left: 0,
           right: 0,
           // Anchored to the seam via CSS var; chip-row y = seam Y +
-          // pill bottom-half + 32px gap. `effectivePillHeight` is the
-          // live pill height in steady state, but is frozen at the
-          // pre-typing value while a chip is ghost-typing (see comment
-          // on frozenPillHeight above for why).
-          top: `calc(var(--gsd-d1-anchor-y, 0px) + ${effectivePillHeight / 2 + SEAM_TO_CHIP_GAP}px)`,
+          // pill bottom-half + 32px gap. Tracks the live pill height so
+          // the row pushes down in lockstep as the chat input expands
+          // for multi-line ghost text. (The hover-loop that this
+          // tracking used to trigger is now broken by ghostTypeValue's
+          // soft-stop + resume — see comments in SuggestionChip.)
+          top: `calc(var(--gsd-d1-anchor-y, 0px) + ${pillHeight / 2 + SEAM_TO_CHIP_GAP}px)`,
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
@@ -2252,8 +2252,6 @@ function FloatingSuggestionRow({ visible }: { visible: boolean }) {
               suggestion={s}
               onClick={() => commitChatInput(s.verbose)}
               index={i}
-              onTypingStart={onTypingStart}
-              onTypingEnd={onTypingEnd}
             />
           ))}
           <RefreshChip onClick={handleRefresh} index={suggestions.length} />
