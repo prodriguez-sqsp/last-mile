@@ -6,6 +6,7 @@ import { extractAndEmitIdeas } from '../pipeline/extractAndEmitIdeas'
 import { generateIntent, generateIntentForPosition } from '../pipeline/generateIntent'
 import { fetchWithRetry } from '../pipeline/fetchWithRetry'
 import { DEFAULT_POSITIONS, DEFAULT_CONFIG, type PreparedRequest } from '../pipeline/types'
+import { buildClarifyingContext, type ClarifyingAnswer } from './usePromptEvaluation'
 import context from '../../turley.context.json'
 
 export interface IdeaItem {
@@ -86,7 +87,11 @@ export function useIdeaGeneration(apiKey: string) {
     }
   }, [activeDividerIndex])
 
-  const generate = useCallback(async (prompt: string, dividerIndex: number) => {
+  const generate = useCallback(async (
+    prompt: string,
+    dividerIndex: number,
+    clarifyingAnswers?: ClarifyingAnswer[],
+  ) => {
     if (!apiKey) {
       setActiveDividerIndex(dividerIndex)
       setError('Set your Anthropic API key in the toolbar first')
@@ -107,6 +112,12 @@ export function useIdeaGeneration(apiKey: string) {
     setFailedPositions(new Set())
     setRetryingPositions(new Set())
     setCompletedPositions([])
+
+    // Append clarifying-question answers (from usePromptEvaluation) to the
+    // user prompt so they reach both intent pre-flight and idea generation
+    // as one continuous brief. lastPromptRef tracks the original user text
+    // so the UI's display copy stays clean.
+    const effectivePrompt = prompt + (clarifyingAnswers ? buildClarifyingContext(clarifyingAnswers) : '')
     lastPromptRef.current = prompt
 
     try {
@@ -234,7 +245,7 @@ export function useIdeaGeneration(apiKey: string) {
       //     stagger so they read from the warm cache. ---
       console.log('[pipeline] Running intent preflight (streaming briefs into idea-gen)...')
       const briefs = await generateIntent({
-        prompt,
+        prompt: effectivePrompt,
         siteContext: context.llmContext,
         cssVars: context.cssVariables,
         imageCatalog,
@@ -246,7 +257,7 @@ export function useIdeaGeneration(apiKey: string) {
           if (!pos) return
 
           const requests = buildGenerateIdeaRequests({
-            prompt,
+            prompt: effectivePrompt,
             systemPrompt,
             apiKey,
             intentBriefs: [JSON.stringify(brief, null, 2)],
