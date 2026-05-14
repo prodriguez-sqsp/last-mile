@@ -42,8 +42,8 @@ import ThinkingStatusRow from './components/ThinkingStatusRow'
 import GenerateSectionDivider from './components/GenerateSectionDivider'
 import CreditModule from './components/CreditModule'
 import PageNameDropdown from './components/PageNameDropdown'
-import RiverHomepage, { RiverHero, RiverAfterDiv1, RiverAfterDiv2 } from './components/RiverHomepage'
-import { SITE_PAGES, getSitePage, loadActivePageId, saveActivePageId, SitePageContext, useSitePage, type SitePageId } from './utils/sitePages'
+import RiverHomepage, { RiverHero, RiverValueProps, RiverTestimonial, RiverAfterDiv2 } from './components/RiverHomepage'
+import { SITE_PAGES, getSitePage, loadActivePageId, saveActivePageId, SitePageContext, useSitePage, type SitePageId, type StarterSuggestion } from './utils/sitePages'
 import AddSectionButton from './components/GenerateSectionDivider/AddSectionButton'
 import { BeaconBgIcon } from './components/GenerateSectionDivider/icons'
 import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
@@ -1653,33 +1653,12 @@ function ChipButton({ label, hoverLabel, pulsing, onClick }: {
 // Renders below the seam when the AI chat is open: a progressive-blur backdrop
 // for legibility plus 3 starter-prompt chips and a refresh button.
 
-type Suggestion = { short: string; verbose: string }
+type Suggestion = StarterSuggestion
 
-// Pools of 3. Refresh advances to the next pool; once exhausted we wrap.
-// `short` is the chip label; `verbose` is the prompt that types into the chat
-// input on hover (and populates it on tap).
-const STARTER_SUGGESTION_POOLS: Suggestion[][] = [
-  [
-    { short: 'Minimal, high-taste image strip', verbose: 'A minimal, high-taste editorial image strip across the canvas' },
-    { short: 'List of notable collaborators', verbose: 'Editorial-style name list of notable collaborators' },
-    { short: 'Short philosophical statement', verbose: 'A short philosophical statement set as a pull quote' },
-  ],
-  [
-    { short: 'Recent press & features', verbose: 'Recent press and feature mentions, marquee-style' },
-    { short: 'Editorial photo grid', verbose: 'An editorial-tone photo grid with a subtle hover lift' },
-    { short: 'Clients I’ve worked with', verbose: 'Clients I’ve worked with, presented as a tasteful logo wall' },
-  ],
-  [
-    { short: 'Quote about my craft', verbose: 'A quote about my craft, set as a hero centerpiece' },
-    { short: 'Studio process, in 3 steps', verbose: 'My studio process, summarized in three numbered steps' },
-    { short: 'A short bio with one image', verbose: 'A short bio paired with one striking portrait' },
-  ],
-  [
-    { short: 'Selected works, no chrome', verbose: 'Selected works, presented edge-to-edge with no chrome' },
-    { short: 'A timeline of recent projects', verbose: 'A timeline of recent projects with hover-revealed details' },
-    { short: 'What I’m available for', verbose: 'What I’m currently available for, framed as a clear callout' },
-  ],
-]
+// Starter-suggestion pools are defined per page in `sitePages.ts`. The
+// `FloatingSuggestionRow` reads pools from `useSitePage().content.starter
+// SuggestionPools` so River (golf instruction) and Raquel (creative
+// portfolio) each see on-brand chips.
 
 // Helpers that drive the controlled textarea inside AddSectionDivider via the
 // native value setter so React's onChange picks the change up.
@@ -2033,8 +2012,11 @@ function FloatingSuggestionRow({ visible }: { visible: boolean }) {
     return () => clearTimeout(t)
   }, [visible])
 
-  // Cycle pools on refresh. Reset to pool 0 each time the row reopens so the
-  // user always sees the canonical suggestions first.
+  // Per-page suggestion pools — River sees golf-service chips, Raquel keeps
+  // the original creative-portfolio set. Cycle pools on refresh. Reset to
+  // pool 0 each time the row reopens so the user always sees the canonical
+  // suggestions first.
+  const pagePools = useSitePage().content.starterSuggestionPools
   const [poolIdx, setPoolIdx] = useState(0)
   const [swapping, setSwapping] = useState(false)
   useEffect(() => { if (visible) setPoolIdx(0) }, [visible])
@@ -2072,11 +2054,14 @@ function FloatingSuggestionRow({ visible }: { visible: boolean }) {
   const handleRefresh = () => {
     setSwapping(true)
     setTimeout(() => {
-      setPoolIdx((i) => (i + 1) % STARTER_SUGGESTION_POOLS.length)
+      setPoolIdx((i) => (i + 1) % pagePools.length)
       setSwapping(false)
     }, 160)
   }
-  const suggestions = STARTER_SUGGESTION_POOLS[poolIdx]
+  // `% pagePools.length` defends against a page swap that shortens the
+  // pool list while the row is open and `poolIdx` is still pointing past
+  // the new end.
+  const suggestions = pagePools[poolIdx % pagePools.length]
 
   // Cursor-follow with proximity-based parallax. We override the vendored
   // AddSectionDivider's translateX on its pill container — registering on
@@ -2319,10 +2304,10 @@ function SiteCanvas({
 }) {
   const { content: pageContent } = useSitePage()
   const isRiverActive = pageContent.brandWordmark === 'river'
-  // 3 slots — divider 0 (header/hero), divider 1 (hero/value-or-split),
-  // divider 2 (testimonial/programs, River-only). Easy to grow further
-  // as more seams are wired.
-  const dividerWrapperRefs = useRef<(HTMLDivElement | null)[]>([null, null, null])
+  // 4 slots — divider 0 (header/hero), divider 1 (hero/value-or-split),
+  // divider 2 (testimonial/programs, River-only), divider 3 (valueprops/
+  // testimonial, River-only). Easy to grow further as more seams are wired.
+  const dividerWrapperRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null])
 
   // Open state of the GSD-driven divider 1 chat. Sourced via callback
   // from <GenerateSectionDivider onChatOpenChange={...}>. Drives the
@@ -2417,12 +2402,17 @@ function SiteCanvas({
   const [divider0ChatOpen, setDivider0ChatOpen] = useState(false)
   const [divider2Anchor, setDivider2Anchor] = useState<{ x: number; y: number } | null>(null)
   const [divider2ChatOpen, setDivider2ChatOpen] = useState(false)
+  const [divider3Anchor, setDivider3Anchor] = useState<{ x: number; y: number } | null>(null)
+  const [divider3ChatOpen, setDivider3ChatOpen] = useState(false)
 
   // Selector for each divider's anchor target — the section that follows
   // the seam. (`isRiverActive` and the dynamic divider1 selector are
   // declared above so the divider 1 anchor effect can reference them.)
   const divider0SelectorTarget = '[data-section-id="river-hero"]'
   const divider2SelectorTarget = '[data-section-id="river-programs"]'
+  // Divider 3 sits between value-props and testimonial; its anchor target
+  // is the testimonial section that follows the seam.
+  const divider3SelectorTarget = '[data-section-id="river-testimonial"]'
 
   const useDividerAnchor = (
     idx: number,
@@ -2479,6 +2469,7 @@ function SiteCanvas({
   }
   useDividerAnchor(0, divider0SelectorTarget, isRiverActive, setDivider0Anchor)
   useDividerAnchor(2, divider2SelectorTarget, isRiverActive, setDivider2Anchor)
+  useDividerAnchor(3, divider3SelectorTarget, isRiverActive, setDivider3Anchor)
 
   // Track per-divider mouse proximity so the seam line + Add Section / AI
   // lockup fade in together. Mirrors GSD's internal 22px threshold; we
@@ -2488,7 +2479,7 @@ function SiteCanvas({
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       const next = new Set<number>()
-      for (let i = 0; i <= 2; i++) {
+      for (let i = 0; i <= 3; i++) {
         const yStr = document.body.style.getPropertyValue(`--gsd-d${i}-anchor-y`)
         if (!yStr) continue
         const y = parseFloat(yStr)
@@ -3740,17 +3731,25 @@ function SiteCanvas({
         <>
           {/* River — full N-divider seams. Divider 0 sits above the hero
               (replacing the inert AddSection+orb lockup), divider 1
-              between hero and value-props, divider 2 between testimonial
-              and programs. Each seam routes its own Add Section / AI
-              chat / preview / commit flow via the shared
-              renderDividerSeam helper. */}
+              between hero and value-props, divider 3 between value-props
+              and testimonial, divider 2 between testimonial and programs.
+              Indices are insertion-order, not visual-order: divider 3 was
+              added later so it kept index 3 to avoid renumbering existing
+              insertedSections.dividerIndex values. Each seam routes its
+              own Add Section / AI chat / preview / commit flow via the
+              shared renderDividerSeam helper. */}
           {renderDividerSeam(0, divider0Anchor, divider0ChatOpen, setDivider0ChatOpen)}
           <RiverHero
             disabled={focusedCanvas || isPanelOpen}
             onSectionPicked={onBlockPicked}
           />
           {renderDividerSeam(1, divider1Anchor, divider1ChatOpen, setDivider1ChatOpen)}
-          <RiverAfterDiv1
+          <RiverValueProps
+            disabled={focusedCanvas || isPanelOpen}
+            onSectionPicked={onBlockPicked}
+          />
+          {renderDividerSeam(3, divider3Anchor, divider3ChatOpen, setDivider3ChatOpen)}
+          <RiverTestimonial
             disabled={focusedCanvas || isPanelOpen}
             onSectionPicked={onBlockPicked}
           />

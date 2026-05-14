@@ -15,6 +15,14 @@ import type { ThemePack } from 'site-builder-foundation'
 
 export type SitePageId = 'raquel' | 'river'
 
+/** Starter-suggestion chip shape used by the floating chat row.
+ *  `short` is the chip label; `verbose` is the prompt that ghost-types into
+ *  the chat input on hover and commits on tap. */
+export interface StarterSuggestion {
+  short: string
+  verbose: string
+}
+
 export interface PageContent {
   /** Site toolbar page name (top chrome). */
   pageName: string
@@ -40,7 +48,53 @@ export interface PageContent {
   screenshotAlt: string
   /** Bottom-section external URL label. */
   externalUrl: string
+  /** Starter suggestions for the in-canvas AI chat. Each inner array is one
+   *  pool of 3 chips; the refresh button cycles to the next pool and wraps. */
+  starterSuggestionPools: readonly (readonly StarterSuggestion[])[]
 }
+
+// ── Starter-suggestion pools, per page ───────────────────────────────────────
+
+const RAQUEL_SUGGESTIONS: readonly (readonly StarterSuggestion[])[] = [
+  [
+    { short: 'Minimal, high-taste image strip', verbose: 'A minimal, high-taste editorial image strip across the canvas' },
+    { short: 'List of notable collaborators', verbose: 'Editorial-style name list of notable collaborators' },
+    { short: 'Short philosophical statement', verbose: 'A short philosophical statement set as a pull quote' },
+  ],
+  [
+    { short: 'Recent press & features', verbose: 'Recent press and feature mentions, marquee-style' },
+    { short: 'Editorial photo grid', verbose: 'An editorial-tone photo grid with a subtle hover lift' },
+    { short: 'Clients I’ve worked with', verbose: 'Clients I’ve worked with, presented as a tasteful logo wall' },
+  ],
+  [
+    { short: 'Quote about my craft', verbose: 'A quote about my craft, set as a hero centerpiece' },
+    { short: 'Studio process, in 3 steps', verbose: 'My studio process, summarized in three numbered steps' },
+    { short: 'A short bio with one image', verbose: 'A short bio paired with one striking portrait' },
+  ],
+  [
+    { short: 'Selected works, no chrome', verbose: 'Selected works, presented edge-to-edge with no chrome' },
+    { short: 'A timeline of recent projects', verbose: 'A timeline of recent projects with hover-revealed details' },
+    { short: 'What I’m available for', verbose: 'What I’m currently available for, framed as a clear callout' },
+  ],
+]
+
+// River = golf-instruction service brand. Pool 0 covers the three patterns
+// the section generator nails best for a service site (Index card grid,
+// horizontal snap gallery, JS-driven mini-demo). Pool 1 is the refresh
+// catalog — variants on the same three patterns so the user keeps seeing
+// on-brand options without redundancy.
+const RIVER_SUGGESTIONS: readonly (readonly StarterSuggestion[])[] = [
+  [
+    { short: 'Lesson packages, side-by-side', verbose: 'Lesson packages laid out side-by-side as a clean three-tier index' },
+    { short: 'Range tour, scroll-through', verbose: 'A scroll-through tour of the range, bay by bay, in a horizontal snap gallery' },
+    { short: 'Pick a club, see the trajectory', verbose: 'An interactive ball-flight demo — pick a club and watch the trajectory arc render' },
+  ],
+  [
+    { short: 'Skills index, driving to putting', verbose: 'An index of skills from driving to putting, each with its own icon and one-line teaching note' },
+    { short: 'Meet the coaches, hover for bio', verbose: 'A coach roster grid where each headshot reveals a short bio and specialty on hover' },
+    { short: '4-step swing checklist', verbose: 'A four-step pre-shot routine — stance, grip, backswing, follow-through — animated as you scroll' },
+  ],
+]
 
 export interface SitePage {
   id: SitePageId
@@ -163,6 +217,7 @@ export const SITE_PAGES: readonly SitePage[] = [
       screenshotImage: '/adrienne-diary.png',
       screenshotAlt: 'River template homepage demo',
       externalUrl: '',
+      starterSuggestionPools: RIVER_SUGGESTIONS,
     },
   },
   {
@@ -182,6 +237,7 @@ export const SITE_PAGES: readonly SitePage[] = [
       screenshotImage: '/adrienne-diary.png',
       screenshotAlt: "Adrienne Raquel's portfolio website",
       externalUrl: 'ADRIENNERAQUEL.COM →',
+      starterSuggestionPools: RAQUEL_SUGGESTIONS,
     },
   },
 ]
