@@ -314,7 +314,7 @@ Hover scale: 1.02–1.03 maximum. Never 1.1. Only animate transform and opacity 
 <section data-section-theme="dark-1" style="background: var(--section-bg); min-height: 100vh; padding-top: clamp(4rem, 8vh, 8rem); padding-bottom: clamp(2rem, 4vh, 4rem); position: relative;">
   <div style="display: grid; grid-template-columns: [full-start] minmax(2rem, 1fr) [content-start] minmax(0, 65ch) [content-end] minmax(2rem, 1fr) [full-end]; min-height: 70vh; align-items: end;">
     <div style="grid-column: full-start / full-end; grid-row: 1; position: relative;">
-      <img src="/assets/adrienne-diary.png" style="width: 100%; height: 70vh; object-fit: cover; filter: brightness(0.85);" />
+      <img src="/images/example-hero.png" style="width: 100%; height: 70vh; object-fit: cover; filter: brightness(0.85);" />
     </div>
     <div style="grid-column: content-start / content-end; grid-row: 1; position: relative; z-index: 1; padding-bottom: clamp(3rem, 6vh, 6rem);">
       <span style="font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255,255,255,0.6); display: block; margin-bottom: 1.5rem;">Portfolio — 2024</span>

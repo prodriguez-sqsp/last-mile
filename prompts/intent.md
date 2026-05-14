@@ -66,7 +66,7 @@ For each of the three positions, produce a structured brief covering:
 
 ### Strong intent (design director's sketch note):
 ```
-Position 0 (Quiet): Full-bleed adrienne-diary.png bleeds edge to edge, desaturated 10%. 
+Position 0 (Quiet): Full-bleed hero-image.png bleeds edge to edge, desaturated 10%. 
 A single Heading 1 "The Quiet Eye" sits bottom-left with 6rem padding, set in the display 
 font at clamp(3rem, 8vw, 7rem), white, mix-blend-mode: difference. No body text. No button. 
 No animation. Section theme: dark-1. The photograph IS the section — type is a whisper on it.

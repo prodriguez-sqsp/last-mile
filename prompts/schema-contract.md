@@ -253,7 +253,7 @@ Labels are **1–3 words**, title-case, scannable. Good: `"Headline"`, `"Hero Im
 
 ### 4. Semantic Color Roles, Not Hex
 
-Color fields reference theme tokens, not raw hex values. `defaultValue: "var(--theme-accent)"` is correct; `defaultValue: "#c48988"` is wrong. The `colorRole` field is a hint to the editor for which theme token this color is bound to.
+Color fields reference theme tokens, not raw hex values. `defaultValue: "var(--theme-accent)"` is correct; `defaultValue: "#FF0000"` is wrong. The `colorRole` field is a hint to the editor for which theme token this color is bound to.
 
 ### 5. Progressive Precision
 

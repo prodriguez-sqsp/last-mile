@@ -110,17 +110,17 @@ Use the site's design system as the primary styling mechanism. Use `--schema-*` 
 
 ### Wrong — hardcoded values, ignores site design system:
 ```html
-<section style="background: #c48988; font-size: 32px;">
-  <h2 style="color: #0E0E0E; font-family: 'Clarkson', sans-serif;">Selected Work</h2>
-  <a style="background: #0E0E0E; color: white; padding: 12px 24px;">View Portfolio</a>
+<section style="background: #FF0000; font-size: 32px;">
+  <h2 style="color: #000000; font-family: 'Arial', sans-serif;">Section Heading</h2>
+  <a style="background: #000000; color: white; padding: 12px 24px;">Learn More</a>
 </section>
 ```
 
 ### Wrong — schema vars for everything, still ignores site system:
 ```html
-<style>:root { --schema-bg: #c48988; --schema-headingColor: #0E0E0E; }</style>
+<style>:root { --schema-bg: #FF0000; --schema-headingColor: #000000; }</style>
 <section style="background: var(--schema-bg);">
-  <h2 style="color: var(--schema-headingColor);" data-schema="headline">Selected Work</h2>
+  <h2 style="color: var(--schema-headingColor);" data-schema="headline">Section Heading</h2>
 </section>
 ```
 
@@ -131,11 +131,11 @@ Use the site's design system as the primary styling mechanism. Use `--schema-*` 
      [data-section-theme] { background: var(--theme-bg) } rule (0,0,1,0).
      Result: the section stays warm off-white no matter what theme the user
      picks — foreground text recolors, background is frozen, contrast breaks. -->
-<section class="folio-masonry"
+<section class="custom-section"
          data-section-theme="darkest-1"
          data-schema="sectionTheme"
-         style="background: hsl(350, 40%, 97%); min-height: 540px;">
-  <h1 class="folio-masonry__headline">Curated Portfolio</h1>
+         style="background: #FF0000; min-height: 540px;">
+  <h1 class="custom-section__headline">Section Heading</h1>
 </section>
 ```
 The fix is to delete the `background` from the section's inline style entirely. If the section needs a custom texture, put it on a wrapper `<div>` inside the section.
