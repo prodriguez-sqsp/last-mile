@@ -301,6 +301,7 @@ function Section({
   return (
     <SectionWrapper sectionId={id} sectionLabel={label} disabled={disabled} onBlockPicked={onSectionPicked}>
       <section
+        data-section-id={id}
         data-section-theme={theme}
         style={{
           position: 'relative',
