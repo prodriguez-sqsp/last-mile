@@ -2103,16 +2103,23 @@ function FloatingSuggestionRow({ visible }: { visible: boolean }) {
   const frozenPillHeightRef = useRef<number | null>(null)
   const [frozenPillHeight, setFrozenPillHeight] = useState<number | null>(null)
   const releaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Mirror pillHeight into a ref so onTypingStart can read the latest
+  // value without taking pillHeight as a useCallback dep — if it did,
+  // the callback's identity would change on every ResizeObserver tick,
+  // which would re-run SuggestionChip's effect (since the callback is
+  // in its deps) and cancel + restart typing on every pill resize.
+  const pillHeightRef = useRef(pillHeight)
+  useEffect(() => { pillHeightRef.current = pillHeight }, [pillHeight])
   const onTypingStart = useCallback(() => {
     if (releaseTimerRef.current) {
       clearTimeout(releaseTimerRef.current)
       releaseTimerRef.current = null
     }
     if (frozenPillHeightRef.current == null) {
-      frozenPillHeightRef.current = pillHeight
-      setFrozenPillHeight(pillHeight)
+      frozenPillHeightRef.current = pillHeightRef.current
+      setFrozenPillHeight(pillHeightRef.current)
     }
-  }, [pillHeight])
+  }, [])
   const onTypingEnd = useCallback(() => {
     if (releaseTimerRef.current) clearTimeout(releaseTimerRef.current)
     releaseTimerRef.current = setTimeout(() => {
