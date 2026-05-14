@@ -62,16 +62,38 @@ export function RiverHero({ disabled = false, onSectionPicked = noop }: RiverHom
   )
 }
 
-export function RiverRest({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
+// Sections grouped so App.tsx can interleave divider seams at:
+//   div 0: header ↔ hero            (before RiverHero)
+//   div 1: hero ↔ valueprops        (between RiverHero and RiverAfterDiv1)
+//   div 2: testimonial ↔ programs   (between RiverAfterDiv1 and RiverAfterDiv2)
+
+export function RiverAfterDiv1({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
   return (
     <>
       <ValueProps disabled={disabled} onSectionPicked={onSectionPicked} />
       <Testimonial disabled={disabled} onSectionPicked={onSectionPicked} />
+    </>
+  )
+}
+
+export function RiverAfterDiv2({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
+  return (
+    <>
       <Programs disabled={disabled} onSectionPicked={onSectionPicked} />
       <Instructor disabled={disabled} onSectionPicked={onSectionPicked} />
       <Stories disabled={disabled} onSectionPicked={onSectionPicked} />
       <Offer disabled={disabled} onSectionPicked={onSectionPicked} />
       <FooterSection disabled={disabled} onSectionPicked={onSectionPicked} />
+    </>
+  )
+}
+
+// Back-compat alias for the default export's full render.
+export function RiverRest({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
+  return (
+    <>
+      <RiverAfterDiv1 disabled={disabled} onSectionPicked={onSectionPicked} />
+      <RiverAfterDiv2 disabled={disabled} onSectionPicked={onSectionPicked} />
     </>
   )
 }

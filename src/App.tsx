@@ -42,7 +42,7 @@ import ThinkingStatusRow from './components/ThinkingStatusRow'
 import GenerateSectionDivider from './components/GenerateSectionDivider'
 import CreditModule from './components/CreditModule'
 import PageNameDropdown from './components/PageNameDropdown'
-import RiverHomepage from './components/RiverHomepage'
+import RiverHomepage, { RiverHero, RiverAfterDiv1, RiverAfterDiv2 } from './components/RiverHomepage'
 import { SITE_PAGES, getSitePage, loadActivePageId, saveActivePageId, SitePageContext, useSitePage, type SitePageId } from './utils/sitePages'
 import AddSectionButton from './components/GenerateSectionDivider/AddSectionButton'
 import { BeaconBgIcon } from './components/GenerateSectionDivider/icons'
@@ -2301,7 +2301,11 @@ function SiteCanvas({
   onAddSectionMenuClose?: () => void
 }) {
   const { content: pageContent } = useSitePage()
-  const dividerWrapperRefs = useRef<(HTMLDivElement | null)[]>([null, null])
+  const isRiverActive = pageContent.brandWordmark === 'river'
+  // 3 slots — divider 0 (header/hero), divider 1 (hero/value-or-split),
+  // divider 2 (testimonial/programs, River-only). Easy to grow further
+  // as more seams are wired.
+  const dividerWrapperRefs = useRef<(HTMLDivElement | null)[]>([null, null, null])
 
   // Open state of the GSD-driven divider 1 chat. Sourced via callback
   // from <GenerateSectionDivider onChatOpenChange={...}>. Drives the
@@ -2340,6 +2344,12 @@ function SiteCanvas({
   //     `left`, so position tracking is sub-frame instead of waiting
   //     for React to commit a re-render.
   const [divider1Anchor, setDivider1Anchor] = useState<{ x: number; y: number } | null>(null)
+  // Divider 1's anchor target depends on active page:
+  // - Raquel: top of "split" section (between hero and split)
+  // - River:  top of "river-value-props" section (between hero and value)
+  const divider1Selector = isRiverActive
+    ? '[data-section-id="river-value-props"]'
+    : '[data-section-id="split"]'
   useEffect(() => {
     let rafScheduled = false
     let rafId = 0
@@ -2348,7 +2358,7 @@ function SiteCanvas({
       document.body.style.setProperty('--gsd-d1-anchor-y', `${y}px`)
     }
     const measure = () => {
-      const el = document.querySelector<HTMLElement>(`[data-section-id="split"]`)
+      const el = document.querySelector<HTMLElement>(divider1Selector)
       if (!el) {
         setDivider1Anchor(null)
         return
@@ -2364,7 +2374,7 @@ function SiteCanvas({
       rafScheduled = true
       rafId = requestAnimationFrame(() => {
         rafScheduled = false
-        const el = document.querySelector<HTMLElement>(`[data-section-id="split"]`)
+        const el = document.querySelector<HTMLElement>(divider1Selector)
         if (!el) return
         const r = el.getBoundingClientRect()
         writeVars(r.left + r.width / 2, r.top)
@@ -2378,7 +2388,80 @@ function SiteCanvas({
       window.removeEventListener('scroll', onScroll, true)
       if (rafId) cancelAnimationFrame(rafId)
     }
-  }, [insertedSections])
+  }, [insertedSections, divider1Selector])
+
+  // ── Parallel state for River's additional dividers (0 + 2) ─────────────
+  // Phase 1 of the N-divider refactor: divider 0 (river-hero seam) and
+  // divider 2 (river-programs seam) get their own anchor + chat-open state
+  // mirroring divider 1's model. Each measures the section AFTER its seam
+  // and writes per-divider CSS vars (`--gsd-d{idx}-anchor-x/y`) for the
+  // GSD instance to pick up.
+  const [divider0Anchor, setDivider0Anchor] = useState<{ x: number; y: number } | null>(null)
+  const [divider0ChatOpen, setDivider0ChatOpen] = useState(false)
+  const [divider2Anchor, setDivider2Anchor] = useState<{ x: number; y: number } | null>(null)
+  const [divider2ChatOpen, setDivider2ChatOpen] = useState(false)
+
+  // Selector for each divider's anchor target — the section that follows
+  // the seam. (`isRiverActive` and the dynamic divider1 selector are
+  // declared above so the divider 1 anchor effect can reference them.)
+  const divider0SelectorTarget = '[data-section-id="river-hero"]'
+  const divider2SelectorTarget = '[data-section-id="river-programs"]'
+
+  const useDividerAnchor = (
+    idx: number,
+    selector: string,
+    enabled: boolean,
+    setAnchor: (a: { x: number; y: number } | null) => void,
+  ) => {
+    useEffect(() => {
+      if (!enabled) {
+        setAnchor(null)
+        document.body.style.removeProperty(`--gsd-d${idx}-anchor-x`)
+        document.body.style.removeProperty(`--gsd-d${idx}-anchor-y`)
+        return
+      }
+      let rafScheduled = false
+      let rafId = 0
+      const writeVars = (x: number, y: number) => {
+        document.body.style.setProperty(`--gsd-d${idx}-anchor-x`, `${x}px`)
+        document.body.style.setProperty(`--gsd-d${idx}-anchor-y`, `${y}px`)
+      }
+      const measure = () => {
+        const el = document.querySelector<HTMLElement>(selector)
+        if (!el) {
+          setAnchor(null)
+          return
+        }
+        const r = el.getBoundingClientRect()
+        const x = r.left + r.width / 2
+        const y = r.top
+        writeVars(x, y)
+        setAnchor({ x, y })
+      }
+      const onScroll = () => {
+        if (rafScheduled) return
+        rafScheduled = true
+        rafId = requestAnimationFrame(() => {
+          rafScheduled = false
+          const el = document.querySelector<HTMLElement>(selector)
+          if (!el) return
+          const r = el.getBoundingClientRect()
+          writeVars(r.left + r.width / 2, r.top)
+        })
+      }
+      measure()
+      window.addEventListener('resize', measure)
+      window.addEventListener('scroll', onScroll, true)
+      return () => {
+        window.removeEventListener('resize', measure)
+        window.removeEventListener('scroll', onScroll, true)
+        if (rafId) cancelAnimationFrame(rafId)
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selector, enabled, insertedSections])
+  }
+  useDividerAnchor(0, divider0SelectorTarget, isRiverActive, setDivider0Anchor)
+  useDividerAnchor(2, divider2SelectorTarget, isRiverActive, setDivider2Anchor)
 
   // While the section gap height transitions (splitMode1 flips), the
   // lower section's top moves continuously over ~400ms. Run an rAF
@@ -3335,7 +3418,26 @@ function SiteCanvas({
           zIndex: 200,
         }}
       >
-        <div style={floatInnerStyle(false)}>
+        {/* Edge-to-edge seam line — same 2px #0072f0 stroke as the
+            SectionWrapper hover outline. Fades in/out with the lockup
+            so it doesn't float without context. */}
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            top: '50%',
+            height: 2,
+            transform: 'translateY(-50%)',
+            background: '#0072f0',
+            opacity: divider0Hovered ? 1 : 0,
+            transition: 'opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)',
+            pointerEvents: 'none',
+            zIndex: 0,
+          }}
+        />
+        <div style={{ ...floatInnerStyle(false), position: 'relative', zIndex: 1 }}>
           <div
             style={{
               display: 'flex',
