@@ -5,8 +5,8 @@ import { buildGenerateIdeaRequests } from '../pipeline/generateIdeas'
 import { extractAndEmitIdeas } from '../pipeline/extractAndEmitIdeas'
 import { generateIntent, generateIntentForPosition } from '../pipeline/generateIntent'
 import { fetchWithRetry } from '../pipeline/fetchWithRetry'
-import { DEFAULT_POSITIONS, DEFAULT_CONFIG, type PreparedRequest } from '../pipeline/types'
-import context from '../../turley.context.json'
+import { DEFAULT_POSITIONS, DEFAULT_CONFIG, type PreparedRequest, type SiteContext } from '../pipeline/types'
+import turleyContext from '../../turley.context.json'
 
 export interface IdeaItem {
   id?: string
@@ -43,7 +43,14 @@ export interface PipelineStatus {
   briefCount: number | null
 }
 
-export function useIdeaGeneration(apiKey: string) {
+/**
+ * Active site context for the section generator. Defaults to the Adrienne
+ * (turley) context so existing call sites that don't pass an override keep
+ * working. River pages pass their own context so the LLM only references
+ * River's vendored assets + brand voice.
+ */
+export function useIdeaGeneration(apiKey: string, siteContext: SiteContext = turleyContext as SiteContext) {
+  const context = siteContext
   const [ideas, setIdeas] = useState<IdeaItem[]>([])
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -69,8 +76,10 @@ export function useIdeaGeneration(apiKey: string) {
   // same intent + idea-gen flow for the failed slot.
   const lastPromptRef = useRef<string>('')
 
-  // Pre-compute the image catalog (stable across renders)
-  const imageCatalog = useMemo(() => buildImageCatalog(context.imageDescriptions), [])
+  // Pre-compute the image catalog. Recomputes when the active site
+  // context changes (e.g., switching between Adrienne and River pages) so
+  // the LLM always references only the assets vendored for the active site.
+  const imageCatalog = useMemo(() => buildImageCatalog(context.imageDescriptions), [context.imageDescriptions])
 
   const dismiss = useCallback((dividerIndex: number) => {
     if (activeDividerIndex === dividerIndex) {

@@ -48,6 +48,9 @@ import AddSectionButton from './components/GenerateSectionDivider/AddSectionButt
 import { BeaconBgIcon } from './components/GenerateSectionDivider/icons'
 import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
 import { useIdeaGeneration } from './hooks/useIdeaGeneration'
+import turleyContextJson from '../turley.context.json'
+import riverContextJson from '../river.context.json'
+import type { SiteContext } from './pipeline/types'
 import { useSchemaParser } from './hooks/useSchemaParser'
 import { useContainerStyles } from './hooks/useContainerStyles'
 import { transformIdeaToComponent, buildSchemaUpdateMessage, inferBindings, ensureCssVarBindings, expandListDefaults } from './utils/ideaToComponent'
@@ -451,7 +454,15 @@ export default function App() {
     }
     return out
   }, [themeState.sectionAssignments, themeState.sectionThemes, themePalette])
-  const { ideas, isGenerating, error: ideaError, generate: generateIdeas, regenerateIdeaInPlace, dismiss: dismissIdeas, activeDividerIndex, status: pipelineStatus, failedPositions, retryingPositions, retryPosition, completedPositions } = useIdeaGeneration(apiKey)
+  // Pick the section-generator's site context from the active page so the
+  // LLM only references assets vendored for THIS site (River → /public/river/,
+  // Adrienne → /public/folio/ + /public/assets/). Recomputes whenever the
+  // user flips pages via the Page Name dropdown.
+  const generatorSiteContext = useMemo<SiteContext>(
+    () => (activePageId === 'river' ? riverContextJson : turleyContextJson) as SiteContext,
+    [activePageId],
+  )
+  const { ideas, isGenerating, error: ideaError, generate: generateIdeas, regenerateIdeaInPlace, dismiss: dismissIdeas, activeDividerIndex, status: pipelineStatus, failedPositions, retryingPositions, retryPosition, completedPositions } = useIdeaGeneration(apiKey, generatorSiteContext)
   const [previewState, setPreviewState] = useState<PreviewState | null>(null)
   // Iframe content height reported up by PreviewMode. Drives the gap div's
   // height so the previewed section sits flush against the section below
@@ -1796,7 +1807,24 @@ function useChipCascade(ref: React.RefObject<HTMLElement | null>, index: number)
 
 const CHIP_HOVER_SCALE = 1.04
 
-function SuggestionChip({ suggestion, onClick, index }: { suggestion: Suggestion; onClick: () => void; index: number }) {
+function SuggestionChip({
+  suggestion,
+  onClick,
+  index,
+  onTypingStart,
+  onTypingEnd,
+}: {
+  suggestion: Suggestion
+  onClick: () => void
+  index: number
+  /** Fires when ghost-typing begins. The row uses this to freeze its
+   *  pill-tracking top calc so the chip doesn't shift out from under the
+   *  cursor when the chat input auto-expands for multi-line ghost text. */
+  onTypingStart?: () => void
+  /** Fires when ghost-typing ends (hover lost / cleanup). The row uses
+   *  this to release the freeze, debounced to absorb chip-to-chip moves. */
+  onTypingEnd?: () => void
+}) {
   const [hovered, setHovered] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useChipCascade(ref, index)
@@ -1805,11 +1833,22 @@ function SuggestionChip({ suggestion, onClick, index }: { suggestion: Suggestion
   // wipes the text if it's still marked as a ghost (i.e. user moused off
   // without tapping). A tap commits the value via `commitChatInput`, which
   // clears the ghost flag so this cleanup leaves the committed text alone.
+  //
+  // onTypingStart / onTypingEnd notify the row so it can freeze its
+  // pill-tracking top calc — without that, a verbose prompt that wraps
+  // to a second line expands the chat pill, shifts the chip row down,
+  // pulls the chip out from under the cursor, fires mouseleave, wipes
+  // the textarea, collapses the pill, snaps the chip back under the
+  // cursor, and restarts typing — looping until the user moves away.
   useEffect(() => {
     if (!hovered) return
+    onTypingStart?.()
     const handle = ghostTypeValue(suggestion.verbose)
-    return () => handle.cancel()
-  }, [hovered, suggestion.verbose])
+    return () => {
+      handle.cancel()
+      onTypingEnd?.()
+    }
+  }, [hovered, suggestion.verbose, onTypingStart, onTypingEnd])
 
   // Spring-on-tap: brief dip to the default size and rebound back to hover
   // size, giving the click a tactile "press" feel.
@@ -2051,6 +2090,41 @@ function FloatingSuggestionRow({ visible }: { visible: boolean }) {
       ro?.disconnect()
     }
   }, [visible])
+
+  // Freeze the pill-tracking height while a chip is ghost-typing. Without
+  // this, a verbose prompt that wraps to a second line auto-expands the
+  // chat pill, the chip row's top calc grows, the chip slides out from
+  // under the cursor, mouseleave wipes the textarea, the pill collapses,
+  // the chip snaps back, mouseenter restarts typing — looping. The freeze
+  // pins the row at its pre-typing top so the cursor stays inside the
+  // chip's hit area throughout. Release is debounced 220ms so cursor
+  // moves between adjacent chips don't unfreeze + re-freeze (which would
+  // flash the row position between renders).
+  const frozenPillHeightRef = useRef<number | null>(null)
+  const [frozenPillHeight, setFrozenPillHeight] = useState<number | null>(null)
+  const releaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const onTypingStart = useCallback(() => {
+    if (releaseTimerRef.current) {
+      clearTimeout(releaseTimerRef.current)
+      releaseTimerRef.current = null
+    }
+    if (frozenPillHeightRef.current == null) {
+      frozenPillHeightRef.current = pillHeight
+      setFrozenPillHeight(pillHeight)
+    }
+  }, [pillHeight])
+  const onTypingEnd = useCallback(() => {
+    if (releaseTimerRef.current) clearTimeout(releaseTimerRef.current)
+    releaseTimerRef.current = setTimeout(() => {
+      frozenPillHeightRef.current = null
+      setFrozenPillHeight(null)
+      releaseTimerRef.current = null
+    }, 220)
+  }, [])
+  useEffect(() => () => {
+    if (releaseTimerRef.current) clearTimeout(releaseTimerRef.current)
+  }, [])
+  const effectivePillHeight = frozenPillHeight ?? pillHeight
   const handleRefresh = () => {
     setSwapping(true)
     setTimeout(() => {
@@ -2137,8 +2211,11 @@ function FloatingSuggestionRow({ visible }: { visible: boolean }) {
           left: 0,
           right: 0,
           // Anchored to the seam via CSS var; chip-row y = seam Y +
-          // pill bottom-half + 32px gap.
-          top: `calc(var(--gsd-d1-anchor-y, 0px) + ${pillHeight / 2 + SEAM_TO_CHIP_GAP}px)`,
+          // pill bottom-half + 32px gap. `effectivePillHeight` is the
+          // live pill height in steady state, but is frozen at the
+          // pre-typing value while a chip is ghost-typing (see comment
+          // on frozenPillHeight above for why).
+          top: `calc(var(--gsd-d1-anchor-y, 0px) + ${effectivePillHeight / 2 + SEAM_TO_CHIP_GAP}px)`,
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
@@ -2163,7 +2240,14 @@ function FloatingSuggestionRow({ visible }: { visible: boolean }) {
           }}
         >
           {suggestions.map((s, i) => (
-            <SuggestionChip key={s.short} suggestion={s} onClick={() => commitChatInput(s.verbose)} index={i} />
+            <SuggestionChip
+              key={s.short}
+              suggestion={s}
+              onClick={() => commitChatInput(s.verbose)}
+              index={i}
+              onTypingStart={onTypingStart}
+              onTypingEnd={onTypingEnd}
+            />
           ))}
           <RefreshChip onClick={handleRefresh} index={suggestions.length} />
         </div>
