@@ -3163,9 +3163,12 @@ function SiteCanvas({
           data-state={splitMode ? 'generating' : 'idle'}
           style={{ position: 'relative', zIndex: 50, ...dissolveStyle }}
         >
-          {/* Edge-to-edge seam line — same 2px #0072f0 stroke as the
-              SectionWrapper hover outline. Fades in with the Add Section /
-              AI orb lockup so it doesn't float without context. */}
+          {/* Edge-to-edge seam line — matches the SectionWrapper hover
+              outline. 3px so it reads cleanly when the section above
+              isn't actively hovered (and therefore not contributing its
+              own outline at the same y). Centered on the seam (translated
+              up half its height) so the line sits ON the seam rather than
+              below it, matching the hover stroke's perceived position. */}
           <div
             aria-hidden
             style={{
@@ -3173,7 +3176,8 @@ function SiteCanvas({
               left: 0,
               right: 0,
               top: 0,
-              height: 2,
+              height: 3,
+              transform: 'translateY(-50%)',
               background: '#0072f0',
               opacity: nearSeamByDivider.has(idx) ? 1 : 0,
               transition: 'opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)',
