@@ -51,13 +51,16 @@ const IFRAME_BRAND_CSS = `<style id="brand-css">
 }
 
 :root {
-  /* Font family aliases — Clarkson with Helvetica fallback. Fonts are
-     brand assets, not theme tokens, so they're literal strings here. */
-  --font-family-heading: Clarkson, Helvetica, sans-serif;
-  --font-family-body:    Clarkson, Helvetica, sans-serif;
-  --font-family-header:  Clarkson, Helvetica, sans-serif;
-  --brand-font-display:  Clarkson, Helvetica, sans-serif;
-  --font-brand:          Clarkson, Helvetica, sans-serif;
+  /* Font family aliases — Geist for River with Helvetica fallback. Geist
+     Mono is reserved for eyebrows / overlines per the demo's typography.
+     Fonts are brand assets, not theme tokens, so they're literal strings
+     here. */
+  --font-family-heading: 'Geist', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-family-body:    'Geist', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-family-header:  'Geist', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-family-eyebrow: 'Geist Mono', 'SF Mono', Menlo, monospace;
+  --brand-font-display:  'Geist', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-brand:          'Geist', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 
   /* Legacy brand color aliases — wired to the LIVE THEME tokens, not the
      raw palette. This means old generated sections that reference
@@ -81,6 +84,40 @@ const IFRAME_BRAND_CSS = `<style id="brand-css">
   --brand-salmon:     var(--theme-accent);
   --brand-rose:       var(--theme-accent);
   --brand-coral:      var(--theme-accent);
+
+  /* ── Structured typography roles ──
+     Deterministic typographic identity for THIS site. Parallel to the
+     color role system: section-gen MUST reference these vars instead of
+     hardcoding font-weight / letter-spacing / line-height / text-transform.
+     Family stays free (already locked via --font-family-*). Size is the
+     only dimension the generator is allowed to choose per intent.
+     Values here mirror the River template's CSS — heading 400 with
+     slightly negative tracking, body 300 (light) at 1.55 line-height,
+     Geist-Mono uppercase eyebrows. */
+  --heading-font-weight:      400;
+  --heading-letter-spacing:   -0.018em;
+  --heading-line-height:      1.05;
+  --heading-text-transform:   none;
+
+  --subheading-font-weight:   400;
+  --subheading-letter-spacing: -0.012em;
+  --subheading-line-height:   1.1;
+  --subheading-text-transform: none;
+
+  --body-font-weight:         300;
+  --body-letter-spacing:      0;
+  --body-line-height:         1.55;
+  --body-text-transform:      none;
+
+  --feature-body-font-weight: 300;
+  --feature-body-letter-spacing: -0.005em;
+  --feature-body-line-height: 1.35;
+  --feature-body-text-transform: none;
+
+  --eyebrow-font-weight:      400;
+  --eyebrow-letter-spacing:   0.08em;
+  --eyebrow-line-height:      1.5;
+  --eyebrow-text-transform:   uppercase;
 
   /* Misc legacy vars referenced by the starter hero (non-color) */
   --color-primary-hsl: 207, 100%, 47%;
@@ -107,23 +144,47 @@ html, body {
   margin: 0;
 }
 
-/* Typography runtime guard — enforces the prompts/design.md rules for
-   display-sized typography (line-height 0.9–0.95, negative tracking at
-   large sizes) regardless of whether the LLM emits them inline. Caps
-   line-height + tracking on the headline levels most likely to be
-   used at display sizes. h3+ is left alone since those are often used
-   at subhead sizes where these tight values would be wrong. */
-h1, h2 {
-  line-height: 0.95;
-  letter-spacing: -0.02em;
+/* Typography runtime guard — projects the structured role tokens above
+   onto the elements most likely to carry display / heading / body /
+   eyebrow treatments, so a section emitted with a bare <h1> still picks
+   up the site's deterministic weight / tracking / line-height / case
+   without the LLM having to wire each property by hand. The role-token
+   indirection means the same selectors render correctly per-branch:
+   only the :root values above need to change.
+
+   Section-gen is still expected to reference the vars explicitly when
+   styling custom classes; these defaults are the safety net. */
+h1, h2,
+:is(.display, .hero-title, .headline, [class*="display-"], [class*="hero-title"], [class*="headline-"]) {
+  font-family: var(--font-family-heading);
+  font-weight: var(--heading-font-weight);
+  letter-spacing: var(--heading-letter-spacing);
+  line-height: var(--heading-line-height);
+  text-transform: var(--heading-text-transform);
 }
 
-/* Same guard for elements that opt into "display" treatment via class
-   or inline style hints. The :is() selector keeps the rule cheap even
-   though it touches a lot of potential markup shapes. */
-:is(.display, .hero-title, [class*="display-"], [class*="hero-title"]) {
-  line-height: 0.95;
-  letter-spacing: -0.02em;
+h3, h4,
+:is(.subheadline, .subheading, [class*="subheadline-"], [class*="subheading-"]) {
+  font-family: var(--font-family-heading);
+  font-weight: var(--subheading-font-weight);
+  letter-spacing: var(--subheading-letter-spacing);
+  line-height: var(--subheading-line-height);
+  text-transform: var(--subheading-text-transform);
+}
+
+:is(.eyebrow, .overline, .kicker, [class*="eyebrow"], [class*="overline"], [class*="kicker"]) {
+  font-family: var(--font-family-eyebrow, var(--font-family-heading));
+  font-weight: var(--eyebrow-font-weight);
+  letter-spacing: var(--eyebrow-letter-spacing);
+  line-height: var(--eyebrow-line-height);
+  text-transform: var(--eyebrow-text-transform);
+}
+
+:is(.lead, .intro, .feature-body, [class*="lead-"], [class*="intro-"], [class*="feature-body"]) {
+  font-weight: var(--feature-body-font-weight);
+  letter-spacing: var(--feature-body-letter-spacing);
+  line-height: var(--feature-body-line-height);
+  text-transform: var(--feature-body-text-transform);
 }
 </style>`
 

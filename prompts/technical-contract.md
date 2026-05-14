@@ -103,6 +103,18 @@ Use the site's design system as the primary styling mechanism. Use `--schema-*` 
 
 1. **Section theme** is set via `data-section-theme` attribute, not background color. Add `data-schema="sectionTheme"` on the `<section>` so the editor can swap themes. You MUST NOT set `background`, `background-color`, or `background-image` directly on the root `<section>` element — not inline, not via a class rule targeting the `<section>`, not in a `<style>` block. Section background is owned by the foundation via `[data-section-theme] { background: var(--theme-bg) }`, and an inline or class-scoped override wins CSS specificity and pins the section to one color across all themes, breaking theme swaps. If you need a custom background texture (gradient, image, pattern), apply it to a **direct child wrapper** element inside the section — never the section itself — and compose the texture over or alongside `var(--theme-bg)` so theme swaps still track underneath.
 2. **Typography** uses site classes (`heading-1` through `heading-4`, `paragraph-1` through `paragraph-3`, `meta`) as the foundation. Add `data-schema="<fieldName>"` on the element.
+
+   **Typographic role tokens are deterministic — never hardcode weight, tracking, line-height, or capitalization.** The site declares structured typography roles via CSS custom properties; section-gen MUST reference these instead of inventing values. Family is also fixed (`--font-family-heading` / `--font-family-body`). The only typographic dimension you're free to scale per intent is **size**, and it should stay in spirit with the site's base scale.
+
+   | Role          | Use for                                   | Tokens                                                                                                                                                                       |
+   | ------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Heading       | `<h1>`, `<h2>`, display headlines         | `var(--heading-font-weight)` · `var(--heading-letter-spacing)` · `var(--heading-line-height)` · `var(--heading-text-transform)`                                              |
+   | Subheading    | `<h3>`, `<h4>`, mid-size headings         | `var(--subheading-font-weight)` · `var(--subheading-letter-spacing)` · `var(--subheading-line-height)` · `var(--subheading-text-transform)`                                  |
+   | Body          | `<p>`, default copy                       | `var(--body-font-weight)` · `var(--body-letter-spacing)` · `var(--body-line-height)` · `var(--body-text-transform)`                                                          |
+   | Feature body  | Lead / intro paragraphs at a larger size  | `var(--feature-body-font-weight)` · `var(--feature-body-letter-spacing)` · `var(--feature-body-line-height)` · `var(--feature-body-text-transform)`                          |
+   | Eyebrow       | Overlines, kickers, small uppercase labels | `var(--eyebrow-font-weight)` · `var(--eyebrow-letter-spacing)` · `var(--eyebrow-line-height)` · `var(--eyebrow-text-transform)`                                              |
+
+   The base `h1`/`h2`/`h3`/`h4` selectors and the `:is(.eyebrow, .overline, .kicker, ...)` / `:is(.lead, .intro, .feature-body, ...)` selectors already pick up their role tokens automatically — so a plain `<h1>` is correct out of the box. When you style a custom class for one of these roles, wire weight/tracking/line-height/case to the role tokens explicitly, never to a literal number.
 3. **Buttons** MUST use site tier classes (`button-primary`, `button-secondary`, `button-tertiary`). You may NOT set inline `background`, `color`, `border`, `border-radius`, or `padding` on `<button>` elements or on anchors carrying a `button-*` class. The site's ButtonPack owns button structure and the section theme owns button color — inlining either layer will either break site identity or produce invisible buttons in themes where role tokens collapse to the same palette index. Add `data-schema="<fieldName>"` on the element.
 4. **`--schema-*` CSS vars** are only for values the user might tune BEYOND the site's defaults (e.g. a scale override, custom spacing). Declare defaults in a `:root` block.
 5. **Editable text** nodes get `data-schema="<fieldName>"` attributes.
@@ -139,6 +151,39 @@ Use the site's design system as the primary styling mechanism. Use `--schema-*` 
 </section>
 ```
 The fix is to delete the `background` from the section's inline style entirely. If the section needs a custom texture, put it on a wrapper `<div>` inside the section.
+
+### Wrong — hardcoded weight / tracking / line-height / capitalization on a headline:
+```html
+<!-- These literal values may match ONE site by accident, but they fight
+     the site's typographic identity on every other branch. A headline
+     emitted with weight 400 looks anemic on a brand that uses 500–600
+     headings; uppercase eyebrows declared inline don't follow a brand
+     that uses sentence-case eyebrows. -->
+<h2 class="my-headline"
+    style="font-weight: 400; letter-spacing: -0.02em; line-height: 1; text-transform: none;">
+  Selected Work
+</h2>
+```
+
+### Right — role tokens carry the site's deterministic typography:
+```html
+<h2 data-schema="headline"
+    style="font-size: clamp(2.5rem, 5vw, 6rem);
+           font-weight: var(--heading-font-weight);
+           letter-spacing: var(--heading-letter-spacing);
+           line-height: var(--heading-line-height);
+           text-transform: var(--heading-text-transform);">
+  Selected Work
+</h2>
+
+<p class="eyebrow"
+   style="font-weight: var(--eyebrow-font-weight);
+          letter-spacing: var(--eyebrow-letter-spacing);
+          text-transform: var(--eyebrow-text-transform);">
+  Selected Work
+</p>
+```
+A bare `<h1>`/`<h2>`/`<h3>`/`<h4>` (or any element matching the role selectors `.headline`, `.eyebrow`, `.overline`, `.kicker`, `.lead`, `.intro`, `.feature-body`, `.subheadline`, `.subheading`, plus their `[class*="..."]` matchers) is fine without inline role styles — the base CSS already projects the role tokens onto those selectors. Inline references are needed only when the wrapper class is custom.
 
 ### Wrong — inline button color collides with section theme roles:
 ```html

@@ -4,6 +4,20 @@ You are building a single website section. You have a position brief that tells 
 
 ---
 
+## 0. Thumbnail Scale — your work is judged at 400px first
+
+Generated sections render at 1200×800 inside an iframe and are then scaled to **~400px wide** in the variant carousel where the user picks between them. Any design that depends on small details, low contrast, or fine grain collapses to mush at thumbnail scale. Design FIRST for thumbnail legibility, SECOND for full-screen detail. The thumbnail is the primary moment of competition between your idea and the other two — make it count.
+
+- **One dominant hero element** per section, occupying ≥40% of the section's visible area: a massive headline, a full-bleed photograph, or a single 3D scene. Never multiple equally-weighted elements competing for attention.
+- **Display headline minimum** `clamp(4rem, 9vw, 10rem)` for the dominant text element. At 1200px source that renders 80–108px; at 400px thumbnail it's still 27–36px — legible. Smaller is forbidden as a hero.
+- **Contrast minimum**: hero text on its background must hit ≥7:1 contrast. Chromatic neutrals are still required, but adjacent values (e.g. `#f5f5f5` text on `#ffffff`) are forbidden.
+- **No thumbnail-killers**: no decorative content under 16px, no body text under 14px, no critical strokes under 2px, no fine-grain SVG illustrations smaller than 80px tall (they vanish when scaled).
+- **Squint test**: close one eye and blur the design 4× — the hero element should still be unambiguous. Verify before finalizing.
+
+These rules apply to every section regardless of position or brand. They override anything else in this skill if a conflict arises at thumbnail scale.
+
+---
+
 ## 1. Compositional Principles
 
 These are universal. They apply regardless of brand, platform, or technology budget.
@@ -92,14 +106,14 @@ Gradients must derive from palette roles via OKLCH interpolation between two def
 
 Borders: always translucent. rgba(0, 0, 0, 0.08) on light backgrounds, rgba(255, 255, 255, 0.1) on dark. Never solid hex borders.
 
-**Typography — start from the site's classes.**
-The site defines Heading 1–4, Paragraph 1–3, and Meta text classes with specific font families, weights, and sizes. Use those definitions. Your compositional choices are about which level to use where — not about inventing new font stacks.
+**Typography — start from the site's structured roles.**
+The site declares typographic role tokens for heading, subheading, body, feature body, and eyebrow. Family, weight, letter-spacing, line-height, and capitalization are **fixed by the site** and surfaced as CSS variables (see `Schema-Ready HTML Authoring → Rules → Typography` in the technical contract). Your compositional choices are about **which role goes where** and **what size to scale it to** — not about inventing weights or tracking values.
 
-Display type (Heading 1–2 used as hero text): use the site's display font family with fluid sizing via clamp(). The brief specifies which heading level. Tight line-height (0.9–0.95) and negative letter-spacing (-0.02em to -0.04em) at display sizes are non-negotiable — this is professional typesetting, not opinion.
+Display type (heading role used as hero text): use the heading role tokens with fluid sizing via clamp(). The brief specifies which heading level. Size scales with intent; weight, tracking, line-height, and case do not — they're owned by `--heading-*` and a hero `<h1>` already picks them up automatically.
 
-Body type: use the site's body font family. Line-height 1.6–1.8. Max-width ~65ch for readable line lengths. Never let body text span the full container width.
+Body type: use the body role tokens. For oversized intro/lead paragraphs (e.g. an editorial standout-body treatment), use the feature-body role tokens instead — that's the role designed for "body copy that runs larger." Max-width ~65ch for readable line lengths. Never let body text span the full container width.
 
-Scale contrast: pair the largest type with the smallest. Heading 1 at clamp(3rem, 8vw, 8rem) next to a Meta label at 10–11px uppercase with letter-spacing: 0.08–0.12em. The ratio between largest and smallest text should be at least 8:1.
+Scale contrast: pair the largest type with the smallest. Heading at clamp(3rem, 8vw, 8rem) next to an eyebrow label at 10–11px. The eyebrow's case and tracking come from `--eyebrow-text-transform` and `--eyebrow-letter-spacing` — don't override them inline. The ratio between largest and smallest text should be at least 8:1.
 
 **Buttons — respect the site's tier system.**
 The site defines Primary, Secondary, and Tertiary button tiers. Use Primary for main CTAs, Secondary for supporting actions, Tertiary for subtle navigation. Don't invent button styles — use the site's defined shape, fill, stroke, radius, and text treatment.
@@ -130,14 +144,14 @@ section {
 }
 h1, h2, h3 {
   text-rendering: optimizeLegibility;
-  letter-spacing: -0.03em;
+  /* Tracking / line-height / case come from the role tokens — never
+     hardcoded here. See Typography rules in the technical contract. */
 }
 ```
 
 **Display type rules:**
-- Line-height: 0.9–0.95 (never 1.5 on headlines)
-- Letter-spacing: -0.02em to -0.04em at display sizes (never positive tracking on large type)
-- Use clamp() for fluid sizing
+- Line-height, letter-spacing, weight, and case for headings come from `--heading-*` role tokens. Don't override them with literal values.
+- Size is the only dimension free to scale per intent — use clamp() for fluid sizing.
 
 **Body text rules:**
 - Max-width: ~65ch (never span full container width)

@@ -59,6 +59,7 @@ export function buildGenerateIdeaRequests(params: {
         body: JSON.stringify({
           model: group.model ?? config.model,
           max_tokens: group.maxTokens,
+          ...(group.temperature !== undefined ? { temperature: group.temperature } : {}),
           stream: true,
           system: [{ type: 'text', text: params.systemPrompt, cache_control: { type: 'ephemeral' } }],
           messages: [{ role: 'user', content: userMessage }],
