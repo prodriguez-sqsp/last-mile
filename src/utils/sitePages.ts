@@ -89,17 +89,20 @@ export const RIVER_THEME_PACK: ThemePack = {
     // River uses Geist for both heading + body, with Geist Mono as the eyebrow
     // / label voice. Foundation's useSiteThemes auto-injects the Google Fonts
     // <link> tags via googleFontsQuery (loadFontsForTheme).
+    // Demo's Google Fonts query: Geist 300/400/600/700 (no 500). Matching
+    // exactly so weight 500 isn't available — anything I declare at 500
+    // falls back to 400, matching the demo's lighter visual weight.
     headingFont: {
       name: 'Geist',
       style: { fontFamily: "'Geist', 'Helvetica Neue', sans-serif", fontWeight: 400, fontStyle: 'normal' },
       className: 'geist',
-      googleFontsQuery: 'Geist:wght@300;400;500;600;700',
+      googleFontsQuery: 'Geist:wght@300;400;600;700',
     },
     paragraphFont: {
       name: 'Geist',
       style: { fontFamily: "'Geist', 'Helvetica Neue', sans-serif", fontWeight: 400, fontStyle: 'normal' },
       className: 'geist',
-      googleFontsQuery: 'Geist:wght@300;400;500;600;700',
+      googleFontsQuery: 'Geist:wght@300;400;600;700',
     },
   },
   buttons: {

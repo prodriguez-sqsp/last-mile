@@ -107,7 +107,7 @@ function RiverWordmark({ fill = 'currentColor' }: { fill?: string }) {
       style={{
         fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
         fontSize: 18,
-        fontWeight: 500,
+        fontWeight: 400,
         letterSpacing: '0.005em',
         color: fill,
         lineHeight: 1,

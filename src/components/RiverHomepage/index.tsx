@@ -24,6 +24,9 @@ const FOREST = '#475C46'
 const DARK_FOREST = '#26342A'
 const NEAR_BLACK = '#0B0B0B'
 const PALE_TEXT = '#C9D0BD'
+// Soft blue/lavender from the River template's secondary palette — used as
+// the Testimonial section's section bg per the source.
+const BLUE_MIST = '#DDE3E8'
 
 interface RiverHomepageProps {
   disabled?: boolean
@@ -35,7 +38,35 @@ export default function RiverHomepage({ disabled = false, onSectionPicked = noop
     <>
       <FluidStyles />
       <Hero disabled={disabled} onSectionPicked={onSectionPicked} />
-      <Value disabled={disabled} onSectionPicked={onSectionPicked} />
+      <ValueProps disabled={disabled} onSectionPicked={onSectionPicked} />
+      <Testimonial disabled={disabled} onSectionPicked={onSectionPicked} />
+      <Programs disabled={disabled} onSectionPicked={onSectionPicked} />
+      <Instructor disabled={disabled} onSectionPicked={onSectionPicked} />
+      <Stories disabled={disabled} onSectionPicked={onSectionPicked} />
+      <Offer disabled={disabled} onSectionPicked={onSectionPicked} />
+      <FooterSection disabled={disabled} onSectionPicked={onSectionPicked} />
+    </>
+  )
+}
+
+// Split renders so App.tsx can interleave the shared divider 1 machinery
+// (Add Section / AI orb / inserted-sections / GenerateSectionDivider chat)
+// between the hero and the rest of the River sections — same pattern as
+// Adrienne where divider 1 sits between hero and split.
+export function RiverHero({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
+  return (
+    <>
+      <FluidStyles />
+      <Hero disabled={disabled} onSectionPicked={onSectionPicked} />
+    </>
+  )
+}
+
+export function RiverRest({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
+  return (
+    <>
+      <ValueProps disabled={disabled} onSectionPicked={onSectionPicked} />
+      <Testimonial disabled={disabled} onSectionPicked={onSectionPicked} />
       <Programs disabled={disabled} onSectionPicked={onSectionPicked} />
       <Instructor disabled={disabled} onSectionPicked={onSectionPicked} />
       <Stories disabled={disabled} onSectionPicked={onSectionPicked} />
@@ -258,22 +289,43 @@ function Section({
         }}
       >
         {bgImage && (
-          <img
-            src={bgImage}
-            alt=""
-            style={{
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              top: -bgImageBleedTop,
-              bottom: 0,
-              width: '100%',
-              height: `calc(100% + ${bgImageBleedTop}px)`,
-              objectFit: 'cover',
-              objectPosition: 'center 50%',
-              zIndex: 0,
-            }}
-          />
+          <>
+            <img
+              src={bgImage}
+              alt=""
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                top: -bgImageBleedTop,
+                bottom: 0,
+                width: '100%',
+                height: `calc(100% + ${bgImageBleedTop}px)`,
+                objectFit: 'cover',
+                objectPosition: 'center 50%',
+                zIndex: 0,
+              }}
+            />
+            {/* Top-down scrim so the transparent site header's white nav
+                reads against whatever's at the top of the hero photo
+                (grass, sky, etc.). Only applied when the bg image bleeds
+                up — i.e. when there's a header overlaying it. */}
+            {bgImageBleedTop > 0 && (
+              <div
+                aria-hidden
+                style={{
+                  position: 'absolute',
+                  top: -bgImageBleedTop,
+                  left: 0,
+                  right: 0,
+                  height: 180,
+                  background: 'linear-gradient(180deg, rgba(0,0,0,0.40) 0%, rgba(0,0,0,0.10) 60%, rgba(0,0,0,0) 100%)',
+                  zIndex: 0,
+                  pointerEvents: 'none',
+                }}
+              />
+            )}
+          </>
         )}
         <div
           className="river-fluid"
@@ -385,31 +437,21 @@ function Hero({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicke
   )
 }
 
-// ── §2 VALUE + TESTIMONIAL ───────────────────────────────────────────────────
-// 46 rows. Top half: cream backdrop (1-25 × 1-27) holding 2×2 icons + paragraphs
-// (left half cols 2-12) + tall aerial photo on the right (cols 14-26). Bottom
-// half: portrait left (cols 2-10) + testimonial quote + attribution + stat
-// eyebrows right (cols 13-26).
+// ── §2 VALUE PROPS ───────────────────────────────────────────────────────────
+// Cream-bg section. 24 rows. Staggered zigzag of 4 icon+caption pairs on the
+// left half + tall aerial photo on the right (cols 14-26).
 
-function Value({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void }) {
+function ValueProps({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void }) {
   return (
     <Section
-      id="river-value"
-      label="Value & Story"
+      id="river-value-props"
+      label="Value"
       theme="bright"
-      rows={46}
+      rows={25}
       disabled={disabled}
       onSectionPicked={onSectionPicked}
+      bg={CREAM}
     >
-      {/* Cream backdrop covers top half */}
-      <Shape area="1 / 1 / 25 / 27" color={CREAM} />
-
-      {/* Staggered zig-zag layout per demo grid:
-            ┌ left col, rows 2-7   (icon + caption)
-            │              ┌ right col, rows 7-12  (icon + caption)
-            └ left col, rows 13-18 (icon + caption)
-                           └ right col, rows 18-23 (icon + caption)
-          The aerial photo (cols 14-26) sits to the right of this stagger. */}
       <ValueIcon area="2 / 2 / 5 / 5" src="icon-2.png" />
       <Block area="5 / 2 / 7 / 6">
         <p className="river-body--mono" style={{ color: NEAR_BLACK }}>
@@ -438,7 +480,6 @@ function Value({ disabled, onSectionPicked }: { disabled: boolean; onSectionPick
         </p>
       </Block>
 
-      {/* Tall right-column aerial photograph — rounded corners */}
       <Block area="2 / 14 / 24 / 26" vAlign="stretch" hAlign="stretch" className="river-image">
         <img
           src={ASSET('support-aerial.jpg')}
@@ -446,30 +487,47 @@ function Value({ disabled, onSectionPicked }: { disabled: boolean; onSectionPick
           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
         />
       </Block>
+    </Section>
+  )
+}
 
-      {/* Bottom-half testimonial — rounded corners */}
-      <Block area="27 / 2 / 45 / 11" vAlign="stretch" hAlign="stretch" className="river-image">
+// ── §3 TESTIMONIAL ───────────────────────────────────────────────────────────
+// Soft-blue bg section. 19 rows. Trevor portrait left (cols 2-11), large pull-
+// quote + attribution + stat eyebrows on the right (cols 13-26).
+
+function Testimonial({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void }) {
+  return (
+    <Section
+      id="river-testimonial"
+      label="Testimonial"
+      theme="bright"
+      rows={19}
+      disabled={disabled}
+      onSectionPicked={onSectionPicked}
+      bg={BLUE_MIST}
+    >
+      <Block area="2 / 2 / 18 / 11" vAlign="stretch" hAlign="stretch" className="river-image">
         <img
           src={ASSET('testimonial-trevor.jpg')}
           alt=""
           style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 30%', display: 'block' }}
         />
       </Block>
-      <Block area="27 / 13 / 34 / 26" vAlign="flex-end">
+      <Block area="2 / 13 / 9 / 26" vAlign="flex-end">
         <h2 className="river-h2" style={{ color: NEAR_BLACK }}>
           What we work on in lessons actually shows up on the course now. Ball flight is cleaner, and my scores keep
           trending in the right direction.
         </h2>
       </Block>
-      <Block area="35 / 13 / 36 / 20">
+      <Block area="10 / 13 / 11 / 20">
         <p className="river-eyebrow" style={{ color: FOREST }}>— Trevor C., Returning Player</p>
       </Block>
-      <Block area="43 / 13 / 45 / 17">
+      <Block area="16 / 13 / 18 / 17">
         <p className="river-eyebrow" style={{ color: NEAR_BLACK }}>
           ▸ Handicap 14 → 9 &nbsp; · &nbsp; Index 18 → 12
         </p>
       </Block>
-      <Block area="43 / 20 / 45 / 26">
+      <Block area="16 / 20 / 18 / 26">
         <p className="river-eyebrow" style={{ color: NEAR_BLACK }}>
           ▸ Avg. score 92 → 85 &nbsp; · &nbsp; Scoring low-90s → mid-80s
         </p>
