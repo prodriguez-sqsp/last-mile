@@ -3151,14 +3151,7 @@ function SiteCanvas({
           <div style={{
             position: 'relative',
             width: '100%',
-            background: 'transparent',
-            // Negative bottom margin pulls the next section up so the hero's
-            // photo extends behind the transparent nav. The wrapper itself
-            // stays pointer-event interactive so HeaderSectionWrapper's
-            // hover-based "Edit Site Header" affordance still fires —
-            // matching the Adrienne page's editing model.
-            marginBottom: -80,
-            zIndex: 10,
+            background: 'var(--background-color)',
           }}>
             <nav aria-hidden="true" style={{
               ...dissolveStyle,
@@ -3169,7 +3162,7 @@ function SiteCanvas({
               padding: '0 4vw',
               fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
               WebkitFontSmoothing: 'antialiased',
-              color: '#FFFFFF',
+              color: 'var(--color-heading)',
             }}>
               {/* Left: nav items */}
               <div style={{
@@ -3184,7 +3177,7 @@ function SiteCanvas({
                     fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
                     fontSize: 14,
                     fontWeight: 400,
-                    color: '#FFFFFF',
+                    color: 'var(--color-heading)',
                     lineHeight: 1,
                     cursor: 'default',
                   }}>{item}</span>
@@ -3199,7 +3192,7 @@ function SiteCanvas({
                 alignItems: 'center',
                 padding: '0 24px',
               }}>
-                <BrandWordmark kind="river" fill="#FFFFFF" />
+                <BrandWordmark kind="river" fill="var(--color-heading)" />
               </div>
 
               {/* Right: cart + Book a Lesson (bordered) */}
@@ -3211,18 +3204,18 @@ function SiteCanvas({
                 gap: 24,
               }}>
                 {/* Cart icon */}
-                <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#FFFFFF" strokeWidth="1.4" aria-hidden>
+                <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
                   <path d="M3 5h2.5l2 11h11l2-8H6.5" strokeLinecap="round" strokeLinejoin="round" />
-                  <circle cx="9" cy="19.5" r="1.4" fill="#FFFFFF" stroke="none" />
-                  <circle cx="17" cy="19.5" r="1.4" fill="#FFFFFF" stroke="none" />
+                  <circle cx="9" cy="19.5" r="1.4" fill="currentColor" stroke="none" />
+                  <circle cx="17" cy="19.5" r="1.4" fill="currentColor" stroke="none" />
                 </svg>
                 <div style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   padding: '12px 22px',
                   background: 'transparent',
-                  color: '#FFFFFF',
-                  border: '1px solid #FFFFFF',
+                  color: 'var(--color-heading)',
+                  border: '1px solid var(--color-heading)',
                   borderRadius: 9999,
                   fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
                   fontSize: 13,
