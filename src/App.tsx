@@ -3155,6 +3155,9 @@ function SiteCanvas({
             // negative `top` on its own bg image) shows through the
             // header — visual continuity, separate edit containers.
             background: 'transparent',
+            // Lift above the hero section's bleed-up image (which paints
+            // later in DOM order and would otherwise cover the nav text).
+            zIndex: 10,
           }}>
             <nav aria-hidden="true" style={{
               ...dissolveStyle,
