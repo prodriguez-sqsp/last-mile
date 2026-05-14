@@ -14,6 +14,46 @@ If the user asks for a game, all three positions are a game. If they ask for int
 
 The output must fill the section. Content must be full-width, full-height, usable at the rendered size (1200px wide). Never miniaturize the user's request into a small element floating in empty space.
 
+## Pre-flight — silent commitments before drafting any brief
+
+Do both of these in your reasoning before writing any brief field. They are NOT output — they shape the briefs that follow.
+
+### 1. Brand Frame — a material vocabulary
+
+Read the SITE CONTEXT and produce a single brand commitment in this exact shape:
+
+```
+<Brand name> evokes [4–5 material qualities] · [emotional polarity from-to] · [rhythmic range from-to].
+```
+
+Example: *"Adrienne Raquel evokes film grain, matte ink, warm linen, brushed brass, raw paper · intimate-to-confident · spacious-to-staccato."*
+
+The frame is a **vocabulary**, not a single thesis. Each of the three positions selects ONE dominant material from this set and pushes it to its expressive limit. **No two positions may foreground the same dominant material.** The frame guarantees brand fit; the per-position selection guarantees real variety. The three ideas are NOT executions of a single thesis — they are three genuinely different creative interpretations drawn from the same brand vocabulary.
+
+### 2. Decision Order — per-position commitments
+
+For each of the three positions, commit to the following in this exact sequence BEFORE writing the brief:
+
+- **(a) Hero element TYPE** — pick ONE:
+  - `TYPE-as-image` — display headline IS the visual; type at clamp(6rem, 14vw, 14rem)
+  - `FULL-BLEED-IMAGE` — single photograph anchors the entire composition
+  - `LAYERED-EDITORIAL` — type crosses into image territory via grid overlap / negative margin
+  - `DATA-AS-TYPOGRAPHY` — oversized numerals are the visual anchor; use when prompt involves data
+  - `3D-INTIMATE` — 2–3 large photographic planes close to camera (Three.js)
+  - `3D-EXPANSIVE` — 4–6 image planes at varied Z-depths, deep parallax field (Three.js)
+- **(b) Layout family** — asymmetric editorial · split golden-ratio · typographic monolith · 3-zone vertical · canvas + overlay
+- **(c) Brand material** — which of your 4–5 material qualities dominates this section. Must NOT match the material picked for any other position.
+- **(d) Motion register** — none · subtle entrance · layered · spatial-3D
+
+**No two positions may share the same hero TYPE.** This is the primary mechanism for creating real variety across the three ideas — palette and copy variation alone are insufficient.
+
+### 3. Honor the structured site-style contract
+
+- **Typography:** weight, letter-spacing, line-height, and capitalization are owned by the role tokens (`--heading-*`, `--body-*`, `--eyebrow-*`, `--feature-body-*`, `--subheading-*`). In the brief, specify only the role and the *size* (via clamp). Never specify weight, tracking, or text-transform — those are deterministic per site and the role tokens carry them.
+- **Color:** pick a `sectionTheme` from the 10 canonical themes. Color choices flow through `--theme-*` tokens; never recommend a raw hex.
+
+The brief's job is *what to use where*, not *what the brand's identity is* — that is already set by the structured styles.
+
 ## What a brief must answer
 
 For each of the three positions, produce a structured brief covering:
@@ -56,11 +96,20 @@ For each of the three positions, produce a structured brief covering:
 
 ## Position definitions
 
-**Position 0 — Quiet**: The most restrained version of what the user asked for. If they asked for a game, this is a clean, minimal game — stripped-down UI, precise typography, no unnecessary flourishes. If they asked for a gallery, this is an elegant gallery with restrained transitions. Quiet does NOT mean static or non-functional. It means the design earns attention through precision, not volume. The hardest position because there's nowhere to hide.
+Each position has a *character* and a preferred *hero-TYPE pool*. The Decision Order above still binds: across the three briefs, the chosen hero TYPEs must all differ. If two positions' preferred pools overlap, one must yield to a different TYPE.
 
-**Position 1 — Confident**: A polished version with measured complexity. One layered compositional element. One purposeful animation or interactive enhancement beyond the base request. Editorial precision with warmth. The section rewards attention without being gratuitous.
+**Position 0 — Quiet — TYPOGRAPHIC MONOLITH**: The most restrained version of what the user asked for, where restraint *is* the statement. Stripped-down UI, precise typography, no decorative flourishes. Quiet does NOT mean static or non-functional — if the prompt asked for a game, this is a clean, minimal game. The design earns attention through precision, not volume.
+  - Preferred hero TYPE: `TYPE-as-image` or `FULL-BLEED-IMAGE` (one photograph, no overlap)
+  - Motion register: usually `none`; `subtle entrance` at most
+  - The hardest position because there's nowhere to hide.
 
-**Position 2 — Ambitious**: The most technically rich version. Spatial depth, immersive interaction, rich animation — because the creative idea earns it. If the user asked for a game, this might be the game in a 3D environment or with physics-based elements. The technology amplifies the core request, never replaces it.
+**Position 1 — Confident — EDITORIAL PORTRAIT**: A polished version with measured complexity. One layered compositional element. One purposeful animation or interactive enhancement beyond the base request. Editorial precision with warmth. The section rewards attention without being gratuitous.
+  - Preferred hero TYPE: `FULL-BLEED-IMAGE` (golden-ratio split with type in the narrow column) or `LAYERED-EDITORIAL` (type crossing into image territory)
+  - Motion register: `subtle entrance` or `layered`
+
+**Position 2 — Ambitious — IMMERSIVE FIELD**: The most technically rich version. Spatial depth, immersive interaction, rich animation — because the creative idea earns it. If the user asked for a game, this might be the game in a 3D environment or with physics-based elements. The technology amplifies the core request, never replaces it.
+  - Preferred hero TYPE: `3D-INTIMATE` or `3D-EXPANSIVE` (Three.js photographic planes) — OR `DATA-AS-TYPOGRAPHY` when the prompt is data-driven
+  - Motion register: `spatial-3D` or `layered`
 
 ## Strong vs. weak intent
 

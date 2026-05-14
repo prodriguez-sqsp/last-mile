@@ -4,6 +4,20 @@ You are building a single website section. You have a position brief that tells 
 
 ---
 
+## 0. Thumbnail Scale — your work is judged at 400px first
+
+Generated sections render at 1200×800 inside an iframe and are then scaled to **~400px wide** in the variant carousel where the user picks between them. Any design that depends on small details, low contrast, or fine grain collapses to mush at thumbnail scale. Design FIRST for thumbnail legibility, SECOND for full-screen detail. The thumbnail is the primary moment of competition between your idea and the other two — make it count.
+
+- **One dominant hero element** per section, occupying ≥40% of the section's visible area: a massive headline, a full-bleed photograph, or a single 3D scene. Never multiple equally-weighted elements competing for attention.
+- **Display headline minimum** `clamp(4rem, 9vw, 10rem)` for the dominant text element. At 1200px source that renders 80–108px; at 400px thumbnail it's still 27–36px — legible. Smaller is forbidden as a hero.
+- **Contrast minimum**: hero text on its background must hit ≥7:1 contrast. Chromatic neutrals are still required, but adjacent values (e.g. `#f5f5f5` text on `#ffffff`) are forbidden.
+- **No thumbnail-killers**: no decorative content under 16px, no body text under 14px, no critical strokes under 2px, no fine-grain SVG illustrations smaller than 80px tall (they vanish when scaled).
+- **Squint test**: close one eye and blur the design 4× — the hero element should still be unambiguous. Verify before finalizing.
+
+These rules apply to every section regardless of position or brand. They override anything else in this skill if a conflict arises at thumbnail scale.
+
+---
+
 ## 1. Compositional Principles
 
 These are universal. They apply regardless of brand, platform, or technology budget.

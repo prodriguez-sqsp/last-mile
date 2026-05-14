@@ -25,6 +25,10 @@ export interface PositionConfig {
    *  GenerationConfig.model when undefined. Used to run cheaper /
    *  faster models on lower-craft positions (e.g., Haiku for Quiet). */
   model?: string
+  /** Sampling temperature for this position. Lower (0.85) on refined
+   *  positions where craft and discipline matter more than range; full
+   *  (1.0) on ambitious positions where genuine variety pays off. */
+  temperature?: number
 }
 
 /** Configuration for the idea generation pipeline. */
@@ -55,9 +59,9 @@ export interface StreamHandle {
  *  variant card land first. The other two positions stay on the
  *  generation model (typically Sonnet) where craft matters more. */
 export const DEFAULT_POSITIONS: PositionConfig[] = [
-  { position: 0, label: 'POSITION 0 (Quiet)', maxTokens: 8000, model: 'claude-haiku-4-5-20251001' },
-  { position: 1, label: 'POSITION 1 (Confident)', maxTokens: 8000 },
-  { position: 2, label: 'POSITION 2 (Ambitious)', maxTokens: 12000 },
+  { position: 0, label: 'POSITION 0 (Quiet)',     maxTokens: 8000,  model: 'claude-haiku-4-5-20251001', temperature: 0.85 },
+  { position: 1, label: 'POSITION 1 (Confident)', maxTokens: 8000,                                       temperature: 0.85 },
+  { position: 2, label: 'POSITION 2 (Ambitious)', maxTokens: 12000,                                      temperature: 1.0  },
 ]
 
 /** Default generation configuration. */
