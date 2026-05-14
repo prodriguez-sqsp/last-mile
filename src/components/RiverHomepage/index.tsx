@@ -125,18 +125,20 @@ function FluidStyles() {
         line-height: 1.55;
         margin: 0;
       }
-      /* Value-prop paragraphs and similar editorial captions use Geist Mono
-         (matches the demo's monospace body voice in section 2). */
+      /* Value-prop paragraphs in section 2 — Geist regular set in a narrow
+         column, justified + hyphenated to produce the demo's tight, uniform
+         editorial column. */
       .river-body--mono {
-        font-family: ${GEIST_MONO};
+        font-family: ${GEIST};
         font-weight: 400;
-        font-size: 14px;
-        line-height: 1.7;
+        font-size: 15px;
+        line-height: 1.55;
         letter-spacing: 0;
         margin: 0;
         text-align: justify;
         hyphens: auto;
         -webkit-hyphens: auto;
+        text-justify: inter-word;
       }
       .river-stat-big {
         font-family: ${GEIST};
@@ -385,30 +387,35 @@ function Value({ disabled, onSectionPicked }: { disabled: boolean; onSectionPick
       {/* Cream backdrop covers top half */}
       <Shape area="1 / 1 / 25 / 27" color={CREAM} />
 
-      {/* 2×2 value-prop grid. Larger ~88px icons + mono caption per demo. */}
-      <ValueIcon area="2 / 2 / 5 / 6" src="icon-2.png" />
-      <Block area="6 / 2 / 9 / 7">
+      {/* Staggered zig-zag layout per demo grid:
+            ┌ left col, rows 2-7   (icon + caption)
+            │              ┌ right col, rows 7-12  (icon + caption)
+            └ left col, rows 13-18 (icon + caption)
+                           └ right col, rows 18-23 (icon + caption)
+          The aerial photo (cols 14-26) sits to the right of this stagger. */}
+      <ValueIcon area="2 / 2 / 5 / 5" src="icon-2.png" />
+      <Block area="5 / 2 / 7 / 6">
         <p className="river-body--mono" style={{ color: NEAR_BLACK }}>
           For golfers at every stage — welcoming new players, returning players, and seasoned competitors seeking sharper perspective.
         </p>
       </Block>
 
-      <ValueIcon area="2 / 8 / 5 / 12" src="icon-1.png" />
-      <Block area="6 / 8 / 9 / 13">
+      <ValueIcon area="7 / 8 / 10 / 11" src="icon-1.png" />
+      <Block area="10 / 8 / 12 / 12">
         <p className="river-body--mono" style={{ color: NEAR_BLACK }}>
           Purposeful coaching focused on high-impact refinements that translate directly to better performance.
         </p>
       </Block>
 
-      <ValueIcon area="13 / 2 / 16 / 6" src="icon-4.png" />
-      <Block area="17 / 2 / 20 / 7">
+      <ValueIcon area="13 / 2 / 16 / 5" src="icon-4.png" />
+      <Block area="16 / 2 / 18 / 6">
         <p className="river-body--mono" style={{ color: NEAR_BLACK }}>
           Training with a diagnostic, long-term approach focused on decision-making, evaluation, and sustainable development.
         </p>
       </Block>
 
-      <ValueIcon area="13 / 8 / 16 / 12" src="icon-3.png" />
-      <Block area="17 / 8 / 20 / 13">
+      <ValueIcon area="18 / 8 / 21 / 11" src="icon-3.png" />
+      <Block area="21 / 8 / 23 / 12">
         <p className="river-body--mono" style={{ color: NEAR_BLACK }}>
           Lasting results that build clarity, confidence, and a game designed to hold up over time.
         </p>

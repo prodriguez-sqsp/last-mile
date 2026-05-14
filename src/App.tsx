@@ -3153,10 +3153,12 @@ function SiteCanvas({
             width: '100%',
             background: 'transparent',
             // Negative bottom margin pulls the next section up so the hero's
-            // photo extends behind the transparent nav.
+            // photo extends behind the transparent nav. The wrapper itself
+            // stays pointer-event interactive so HeaderSectionWrapper's
+            // hover-based "Edit Site Header" affordance still fires —
+            // matching the Adrienne page's editing model.
             marginBottom: -80,
             zIndex: 10,
-            pointerEvents: 'none',
           }}>
             <nav aria-hidden="true" style={{
               ...dissolveStyle,
