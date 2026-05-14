@@ -2595,7 +2595,7 @@ function SiteCanvas({
     let rafId = 0
     const stopAt = performance.now() + 600
     const tick = () => {
-      const el = document.querySelector<HTMLElement>(`[data-section-id="split"]`)
+      const el = document.querySelector<HTMLElement>(divider1Selector)
       if (el) {
         const r = el.getBoundingClientRect()
         document.body.style.setProperty('--gsd-d1-anchor-x', `${r.left + r.width / 2}px`)
@@ -2609,7 +2609,7 @@ function SiteCanvas({
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
     }
-  }, [splitMode1ForAnchor])
+  }, [splitMode1ForAnchor, divider1Selector])
 
   // VariantsCounter + SubmitTooltip used to be portaled into vendor's
   // chat-glow-wrap subtree (driven by an `expandedDivider` MutationObserver
