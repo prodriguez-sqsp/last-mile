@@ -422,8 +422,10 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
       position: 'relative',
       width: '100%',
       height: '100%',
-      // Pale warm-pink scrim per Figma node 30:3587 (was the gray #E7E7E7).
-      background: '#fdf6f6',
+      // Generation-scrim tint. Defaults to the warm-pink Raquel scrim
+      // (Figma node 30:3587). Body-level CSS var override lets the active
+      // site theme (e.g. River → cool sage) swap it without touching JSX.
+      background: 'var(--scrim-bg, #fdf6f6)',
       zIndex: 10,
     }}>
       {/* Top inner shadow — replaced the old linear-gradient with the
@@ -505,7 +507,10 @@ function InnerRing() {
 
 const shimmerBlock: CSSProperties = {
   borderRadius: 8,
-  background: 'linear-gradient(90deg, #EBE3E3 25%, #F4ECEC 50%, #EBE3E3 75%)',
+  // Two-stop gradient driven by CSS vars so the active site theme can
+  // re-tint without touching this file. Defaults match the warm-pink
+  // Raquel shimmer; River sets cool sage on document.body.
+  background: 'linear-gradient(90deg, var(--shimmer-a, #EBE3E3) 25%, var(--shimmer-b, #F4ECEC) 50%, var(--shimmer-a, #EBE3E3) 75%)',
   backgroundSize: '200% 100%',
   animation: 'shimmer 1.5s ease-in-out infinite',
 }

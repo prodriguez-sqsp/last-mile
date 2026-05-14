@@ -420,6 +420,23 @@ export default function App() {
     setActivePageIdState(id)
   }, [])
 
+  // Page-specific tints for the generation scrim + skeleton shimmer.
+  // Raquel uses the warm-pink defaults baked into IdeaCarousel (no
+  // override). River sets a complementary cool sage so the AI generation
+  // UI feels like an extension of the page palette, not a foreign element.
+  useEffect(() => {
+    const body = document.body
+    if (activePageId === 'river') {
+      body.style.setProperty('--scrim-bg',  '#EDF2EE')
+      body.style.setProperty('--shimmer-a', '#DBE5DE')
+      body.style.setProperty('--shimmer-b', '#ECF1ED')
+    } else {
+      body.style.removeProperty('--scrim-bg')
+      body.style.removeProperty('--shimmer-a')
+      body.style.removeProperty('--shimmer-b')
+    }
+  }, [activePageId])
+
   // Resolved per-section background colors from the live theme assignment.
   // Drives the InsertedSection wrapper background so vertical padding added
   // via the Design panel's Layout control fills with the theme's bg role
@@ -2463,6 +2480,29 @@ function SiteCanvas({
   useDividerAnchor(0, divider0SelectorTarget, isRiverActive, setDivider0Anchor)
   useDividerAnchor(2, divider2SelectorTarget, isRiverActive, setDivider2Anchor)
 
+  // Track per-divider mouse proximity so the seam line + Add Section / AI
+  // lockup fade in together. Mirrors GSD's internal 22px threshold; we
+  // bias slightly wider (28px) so the line lights up just before the
+  // lockup appears, smoothing the perceived activation.
+  const [nearSeamByDivider, setNearSeamByDivider] = useState<Set<number>>(() => new Set())
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      const next = new Set<number>()
+      for (let i = 0; i <= 2; i++) {
+        const yStr = document.body.style.getPropertyValue(`--gsd-d${i}-anchor-y`)
+        if (!yStr) continue
+        const y = parseFloat(yStr)
+        if (Number.isFinite(y) && Math.abs(e.clientY - y) <= 28) next.add(i)
+      }
+      setNearSeamByDivider(prev => {
+        if (prev.size === next.size && [...prev].every(v => next.has(v))) return prev
+        return next
+      })
+    }
+    window.addEventListener('mousemove', onMove)
+    return () => window.removeEventListener('mousemove', onMove)
+  }, [])
+
   // While the section gap height transitions (splitMode1 flips), the
   // lower section's top moves continuously over ~400ms. Run an rAF
   // loop for ~600ms re-writing the anchor CSS vars every frame so the
@@ -3037,14 +3077,16 @@ function SiteCanvas({
             Tunable: if generationHeight changes, recompute as
               padding-bottom = (52 / 350) * newHeight
             then verify with: row_center = (cards_bottom + orb_top) / 2.
-            BG color #fdf6f6 matches Figma node 30:3587's pale warm-pink scrim. */}
+            BG color defaults to #fdf6f6 (Figma node 30:3587's warm-pink
+            scrim) but reads --scrim-bg from body, letting the active site
+            theme tint it (River → pale sage). */}
         <div style={{
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
           padding: '0 0 52px',
           flexShrink: 0,
-          background: '#fdf6f6',
+          background: 'var(--scrim-bg, #fdf6f6)',
         }}>
           <ThinkingStatusRow
             phase={phaseForThisDivider}
@@ -3121,6 +3163,24 @@ function SiteCanvas({
           data-state={splitMode ? 'generating' : 'idle'}
           style={{ position: 'relative', zIndex: 50, ...dissolveStyle }}
         >
+          {/* Edge-to-edge seam line — same 2px #0072f0 stroke as the
+              SectionWrapper hover outline. Fades in with the Add Section /
+              AI orb lockup so it doesn't float without context. */}
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 2,
+              background: '#0072f0',
+              opacity: nearSeamByDivider.has(idx) ? 1 : 0,
+              transition: 'opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)',
+              pointerEvents: 'none',
+              zIndex: 1,
+            }}
+          />
           <div>
             <div style={{
               height: isPreviewingAt(idx) ? previewModeGapTarget : (splitMode ? 350 : 0),
