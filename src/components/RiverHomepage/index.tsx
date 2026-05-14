@@ -201,9 +201,14 @@ function FluidStyles() {
 // Map data-section-theme to the foreground/background pair so the section
 // inherits the demo's intended palette role without callers needing to pass
 // hex values manually (and accidentally passing the wrong one).
+// Section-theme → bg/fg roles. In the River demo, `bright` resolves to
+// near-white (NOT the saturated cream of the palette light-accent); the
+// cream only appears as the explicit Shape backdrop on the value-props
+// top half. `light` is the same near-white. Keeping them visually equal
+// matches the demo's two-tone strategy: pale section bg + cream Shape.
 const THEME_COLORS: Record<'black' | 'bright' | 'dark' | 'light', { bg: string; color: string }> = {
-  black:  { bg: NEAR_BLACK, color: '#FFFFFF' },
-  bright: { bg: CREAM,      color: NEAR_BLACK },
+  black:  { bg: NEAR_BLACK,  color: '#FFFFFF' },
+  bright: { bg: '#FFFFFF',   color: NEAR_BLACK },
   dark:   { bg: DARK_FOREST, color: '#FFFFFF' },
   light:  { bg: '#FFFFFF',   color: NEAR_BLACK },
 }
@@ -216,6 +221,7 @@ function Section({
   disabled,
   onSectionPicked,
   bgImage,
+  bgImageBleedTop = 0,
   children,
   bg,
   color,
@@ -227,6 +233,9 @@ function Section({
   disabled: boolean
   onSectionPicked: (sectionId: string, blockName: string) => void
   bgImage?: string
+  /** How many px the bg image should bleed ABOVE the section's top edge —
+   *  used by the Hero to extend the photo up under the transparent header. */
+  bgImageBleedTop?: number
   children: ReactNode
   bg?: string
   color?: string
@@ -243,7 +252,9 @@ function Section({
           width: '100%',
           background: sectionBg,
           color: fg,
-          overflow: 'hidden',
+          // overflow visible only when the bg image bleeds up; everything
+          // else still clips its content to the section bounds.
+          overflow: bgImageBleedTop > 0 ? 'visible' : 'hidden',
         }}
       >
         {bgImage && (
@@ -252,9 +263,12 @@ function Section({
             alt=""
             style={{
               position: 'absolute',
-              inset: 0,
+              left: 0,
+              right: 0,
+              top: -bgImageBleedTop,
+              bottom: 0,
               width: '100%',
-              height: '100%',
+              height: `calc(100% + ${bgImageBleedTop}px)`,
               objectFit: 'cover',
               objectPosition: 'center 50%',
               zIndex: 0,
@@ -350,6 +364,9 @@ function Hero({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicke
       disabled={disabled}
       onSectionPicked={onSectionPicked}
       bgImage={ASSET('hero-bg.jpg')}
+      // Bleed the hero photo up under the 80px-tall transparent site header
+      // so visually the image extends to the very top of the canvas.
+      bgImageBleedTop={80}
     >
       <Block area="12 / 2 / 16 / 19" vAlign="flex-end">
         <h1 className="river-h1" style={{ color: '#FFFFFF' }}>
@@ -503,14 +520,26 @@ function Programs({ disabled, onSectionPicked }: { disabled: boolean; onSectionP
       disabled={disabled}
       onSectionPicked={onSectionPicked}
     >
-      {/* Feature image right half, top — sits behind/alongside the upper card row */}
-      <Block area="1 / 14 / 27 / 26" vAlign="stretch" hAlign="stretch" style={{ zIndex: 0 }} className="river-image">
-        <img
-          src={ASSET('program-feature.jpg')}
-          alt=""
-          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-        />
-      </Block>
+      {/* Feature image — right half of the section, flush to the viewport's
+          right edge with no border-radius, pinned from the section top to
+          the section bottom (matches the source template's full-bleed
+          right column treatment). */}
+      <img
+        src={ASSET('program-feature.jpg')}
+        alt=""
+        style={{
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          bottom: 0,
+          width: '50%',
+          height: '100%',
+          objectFit: 'cover',
+          display: 'block',
+          zIndex: 0,
+          borderRadius: 0,
+        }}
+      />
 
       {/* Intro */}
       <Block area="2 / 2 / 3 / 5">

@@ -3151,7 +3151,10 @@ function SiteCanvas({
           <div style={{
             position: 'relative',
             width: '100%',
-            background: 'var(--background-color)',
+            // Transparent so the hero photo (which extends up by 80px via
+            // negative `top` on its own bg image) shows through the
+            // header — visual continuity, separate edit containers.
+            background: 'transparent',
           }}>
             <nav aria-hidden="true" style={{
               ...dissolveStyle,
@@ -3162,7 +3165,7 @@ function SiteCanvas({
               padding: '0 4vw',
               fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
               WebkitFontSmoothing: 'antialiased',
-              color: 'var(--color-heading)',
+              color: '#FFFFFF',
             }}>
               {/* Left: nav items */}
               <div style={{
@@ -3177,7 +3180,7 @@ function SiteCanvas({
                     fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
                     fontSize: 14,
                     fontWeight: 400,
-                    color: 'var(--color-heading)',
+                    color: '#FFFFFF',
                     lineHeight: 1,
                     cursor: 'default',
                   }}>{item}</span>
@@ -3192,7 +3195,7 @@ function SiteCanvas({
                 alignItems: 'center',
                 padding: '0 24px',
               }}>
-                <BrandWordmark kind="river" fill="var(--color-heading)" />
+                <BrandWordmark kind="river" fill="#FFFFFF" />
               </div>
 
               {/* Right: cart + Book a Lesson (bordered) */}
@@ -3214,8 +3217,8 @@ function SiteCanvas({
                   alignItems: 'center',
                   padding: '12px 22px',
                   background: 'transparent',
-                  color: 'var(--color-heading)',
-                  border: '1px solid var(--color-heading)',
+                  color: '#FFFFFF',
+                  border: '1px solid #FFFFFF',
                   borderRadius: 9999,
                   fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
                   fontSize: 13,
