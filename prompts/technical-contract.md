@@ -151,7 +151,7 @@ The fix is to delete the `background` from the section's inline style entirely. 
   </a>
 </section>
 ```
-Never override button colors or structure inline. The `button-*` classes already pull from `--theme-button-bg` / `--theme-button-text`, which are the only role tokens guaranteed to contrast in every section theme.
+Never override button colors or structure inline. The `button-*` classes already pull from `--theme-button-bg` / `--theme-button-text` — the role tokens the section-theme system stages so that button foreground reads against button background in every theme, *provided the site palette follows the 5-slot luminance contract* (slots ordered lightest→darkest, with slot 2/accent positioned in the mid-luminance band so dark-text and white-text themes both clear contrast on it). Inlining colors bypasses this staging and produces invisible buttons whenever a theme's role pair collapses to the same hardcoded value.
 
 ### Right — site design system first, schema vars only for genuine overrides:
 ```html

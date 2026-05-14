@@ -113,12 +113,21 @@ export const RAQUEL_THEME_PACK: ThemePack = clarksonPink
 
 // ── ThemePack: River ─────────────────────────────────────────────────────────
 // Modeled after Squarespace's River template: clean warm-neutral palette
-// with a deep terracotta accent, editorial Tenor-Sans display + Inter body,
+// with a sage-green accent, editorial Tenor-Sans display + Inter body,
 // minimal squared buttons with uppercase tracking.
 
-// Palette pulled from the demo's theme attributes: dark sections use near-black
-// over course-green imagery, light sections are off-white / paper neutral, the
-// accent is the muted fairway green sampled from the hero photography.
+// 5-slot palette contract (per Squarespace 7.1 Color Section Themes):
+// slots are arranged by luminance gradient (0 lightest → 4 darkest), and
+// slot 2 (accent) MUST sit in a mid-luminance band — bright enough that
+// dark-text section themes (`dark-2`, `darkest-2`) read on it, dark enough
+// that white-text section themes (`lightest-2`, `light-2`) read on it.
+// Empirically L* ≈ 0.20–0.30 in WCAG luminance. The section-theme role
+// table in `site-builder-foundation` derives every `(buttonBg, buttonText)`
+// pair from this contract; if accent drops to slot 3/4 luminance, four
+// themes (`bright-1`, `bright-2`, `dark-2`, `darkest-2`) collapse to
+// foreground-on-background sameness. The brand's deep fairway green
+// (#26342A) belongs in slot 3, not slot 2 — slot 2 carries a brighter
+// sage that still reads as the same brand family.
 //                white      light-accent  accent       dark-accent  black
 // palette idx:   0          1             2            3            4
 //   --paletteWhite, --paletteLightAccent, --paletteAccent,
@@ -128,7 +137,7 @@ export const RIVER_THEME_PACK: ThemePack = {
   name: 'river',
   color: {
     packs: ['custom'],
-    palette: ['#FFFFFF', '#F1ECE3', '#475C46', '#26342A', '#0B0B0B'],
+    palette: ['#FFFFFF', '#F1ECE3', '#7A9377', '#26342A', '#0B0B0B'],
     background: 0,
     headings: 4,
     body: 4,

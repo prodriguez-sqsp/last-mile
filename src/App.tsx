@@ -3208,7 +3208,7 @@ function SiteCanvas({
     chatOpen: boolean,
     setChatOpen: (open: boolean) => void,
   ) => {
-    const splitMode = activeDividerIndex === idx && isGenerating
+    const splitMode = isGenAt(idx)
     return (
       <>
         {insertedSections
