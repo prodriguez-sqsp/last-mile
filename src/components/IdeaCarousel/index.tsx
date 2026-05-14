@@ -7,6 +7,7 @@ import {
   type ButtonPack,
 } from 'site-builder-foundation'
 import { canonicalizeImageUrls } from '../../utils/canonicalizeImageUrls'
+import { getTunedSectionThemes } from '../../utils/tunedSectionThemes'
 import { IFRAME_ELEMENT_INTERACTION } from '../../utils/iframeElementInteraction'
 
 // Default palette matches the clarkson_pink ThemePack for when no live
@@ -252,7 +253,10 @@ export function wrapSrcdoc(
   // Brand CSS first so its vars/font are defined before section-themes CSS
   // (which may resolve --theme-* refs against --palette-* values), and so
   // that any element that just inherits font-family gets Clarkson by default.
-  const themeStyle = `<style id="section-themes-css">${emitSectionThemeCSS(palette)}</style>`
+  // Section themes are auto-tuned for the live palette — for mid-luminance
+  // accents (typical brand colors) the vendor's default buttonText choices
+  // collapse contrast in 4 themes; getTunedSectionThemes rebinds them.
+  const themeStyle = `<style id="section-themes-css">${emitSectionThemeCSS(palette, getTunedSectionThemes(palette))}</style>`
   // Button pack CSS last so it can reference the `--theme-button-bg` /
   // `--theme-button-text` custom properties set up by themeStyle above.
   const buttonStyle = emitButtonPackStyleTag(buttonPack)
