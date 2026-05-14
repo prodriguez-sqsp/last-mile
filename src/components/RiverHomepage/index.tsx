@@ -88,9 +88,8 @@ function FluidStyles() {
   return (
     <style>{`
       .river-fluid {
-        /* Site gutter — tightened from 4vw to 3vw to match the demo's
-           slightly narrower page-level margins. */
-        --river-gutter: 3vw;
+        /* Site gutter — fixed 28px left/right page margins per demo. */
+        --river-gutter: 28px;
         --river-max: 1500px;
         --river-container: min(var(--river-max), calc(100vw - var(--river-gutter) * 2));
         --river-cell: calc((var(--river-container) - 11px * 23) / 24);
@@ -136,7 +135,7 @@ function FluidStyles() {
       }
       .river-h4 {
         font-family: ${GEIST};
-        font-weight: 500;
+        font-weight: 400;
         font-size: 18px;
         line-height: 1.4;
         letter-spacing: 0.01em;
@@ -151,19 +150,20 @@ function FluidStyles() {
         text-transform: uppercase;
         margin: 0;
       }
+      /* Body text — Geist 300 (Light) per the demo's lighter visual weight. */
       .river-body {
         font-family: ${GEIST};
-        font-weight: 400;
+        font-weight: 300;
         font-size: 15px;
         line-height: 1.55;
         margin: 0;
       }
-      /* Value-prop paragraphs in section 2 — Geist regular set in a narrow
-         column, justified + hyphenated to produce the demo's tight, uniform
-         editorial column. */
+      /* Value-prop paragraphs in section 2 — Geist 300 (Light) set in a
+         narrow column, justified + hyphenated to produce the demo's tight,
+         uniform editorial column. */
       .river-body--mono {
         font-family: ${GEIST};
-        font-weight: 400;
+        font-weight: 300;
         font-size: 15px;
         line-height: 1.55;
         letter-spacing: 0;
@@ -203,7 +203,7 @@ function FluidStyles() {
         padding: 14px 26px;
         font-family: ${GEIST};
         font-size: 14px;
-        font-weight: 500;
+        font-weight: 400;
         letter-spacing: 0;
         text-transform: none;
         border: 1px solid currentColor;
@@ -632,7 +632,7 @@ function ProgramCard({ area, name, image, price, description }: { area: string; 
             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
           />
         </div>
-        <h3 className="river-h4" style={{ color: NEAR_BLACK, fontSize: 19, fontWeight: 500 }}>{name}</h3>
+        <h3 className="river-h4" style={{ color: NEAR_BLACK, fontSize: 19, fontWeight: 400 }}>{name}</h3>
         <p className="river-body" style={{ color: DARK_FOREST, fontSize: 14, lineHeight: 1.55, flexGrow: 1 }}>
           {description}
         </p>
@@ -674,43 +674,54 @@ function Instructor({ disabled, onSectionPicked }: { disabled: boolean; onSectio
         />
       </Block>
 
-      <Block area="2 / 14 / 3 / 17">
-        <p className="river-eyebrow" style={{ color: PALE_TEXT }}>Your Instructor</p>
+      {/* "YOUR INSTRUCTOR" eyebrow — narrow column at the inner edge of
+          the right half, anchored opposite the body copy column. */}
+      <Block area="2 / 13 / 3 / 17">
+        <p className="river-eyebrow" style={{ color: '#FFFFFF', letterSpacing: '0.18em' }}>Your Instructor</p>
       </Block>
 
-      <Block area="3 / 14 / 11 / 26">
-        <div className="river-block-content" style={{ gap: 24 }}>
-          <h2 className="river-h2" style={{ color: '#FFFFFF' }}>Two decades of teaching, calmly applied.</h2>
-          <p className="river-body" style={{ color: PALE_TEXT, maxWidth: '52ch' }}>
-            More than 15,000 teaching hours across new and returning players. The method is fundamentals-first — ball
-            flight, contact, mechanics — evaluated with video and on-course observation. The goal is durable change,
-            not quick fixes.
+      {/* Body copy — Geist regular (proportional) set justified with
+          hyphenation, no H2 above. Follows directly from the eyebrow. */}
+      <Block area="2 / 18 / 12 / 27">
+        <div className="river-block-content" style={{ gap: 14 }}>
+          <p className="river-body--mono" style={{ color: '#FFFFFF', fontSize: 15, lineHeight: 1.55 }}>
+            With more than 20 years in the game and over 15,000 hours of teaching, River brings a clear, disciplined approach to instruction. As a certified teaching professional, his background across competitive play and player development shapes a method rooted in fundamentals, ball flight, and individual mechanics. He helps golfers understand their power, build consistency, and make confident decisions on the course — always through calm guidance, precise adjustments, and steady progress over time.
+          </p>
+          <p className="river-body--mono" style={{ color: '#FFFFFF', fontSize: 15, lineHeight: 1.55, marginTop: 12 }}>
+            River offers private instruction, focused game evaluations, and equipment guidance, each tailored to a player's goals. For both new and returning students, the aim is consistent: clear feedback, measurable improvement, and a teaching relationship built to support long-term growth.
           </p>
         </div>
       </Block>
 
-      <Block area="11 / 14 / 13 / 26">
+      {/* Learn More — pill button below body copy */}
+      <Block area="13 / 18 / 15 / 23">
         <button className="river-btn" style={{ color: '#FFFFFF' }}>Learn More</button>
       </Block>
 
-      <Block area="15 / 14 / 17 / 26">
-        <hr className="river-hr" style={{ color: '#FFFFFF' }} />
-      </Block>
-
-      <Block area="17 / 14 / 23 / 26">
-        <ul style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 0, margin: 0, listStyle: 'none', width: '100%' }}>
+      {/* Credentials list — mixed-case Geist regular (not uppercase mono),
+          anchored to the bottom-right of the section per the demo. */}
+      <Block area="20 / 18 / 24 / 26" vAlign="flex-end">
+        <ul style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 0, margin: 0, listStyle: 'none', width: '100%' }}>
           {[
             'Master-Level Certified Teaching Professional',
             'Senior Certified Instructor in Swing Analysis',
-            'Certified Short-Game Instruction Specialist',
+            'Certified Short Game Instruction Specialist',
             'Certified Equipment & Fitting Advisor',
           ].map((c) => (
             <li
               key={c}
-              className="river-eyebrow"
-              style={{ color: '#FFFFFF', display: 'flex', gap: 14, alignItems: 'center' }}
+              style={{
+                display: 'flex',
+                gap: 12,
+                alignItems: 'baseline',
+                color: '#FFFFFF',
+                fontFamily: GEIST,
+                fontSize: 15,
+                fontWeight: 400,
+                lineHeight: 1.4,
+              }}
             >
-              <span style={{ color: PALE_TEXT }}>▸</span>
+              <span style={{ color: '#FFFFFF', flexShrink: 0 }}>▸</span>
               <span>{c}</span>
             </li>
           ))}

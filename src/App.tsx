@@ -3165,9 +3165,9 @@ function SiteCanvas({
               height: 80,
               display: 'flex',
               alignItems: 'center',
-              // Match the .river-fluid gutter (3vw) so the header's
-              // edge alignment matches the section content below.
-              padding: '0 3vw',
+              // Match the .river-fluid gutter (28px fixed) so the
+              // header's edge alignment matches the section content below.
+              padding: '0 28px',
               fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
               WebkitFontSmoothing: 'antialiased',
               color: '#FFFFFF',
@@ -3227,7 +3227,7 @@ function SiteCanvas({
                   borderRadius: 9999,
                   fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
                   fontSize: 13,
-                  fontWeight: 500,
+                  fontWeight: 400,
                   letterSpacing: '0.01em',
                   lineHeight: 1,
                   whiteSpace: 'nowrap',
