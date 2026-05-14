@@ -3072,6 +3072,193 @@ function SiteCanvas({
     )
   }
 
+  // ── Divider seam helper ──────────────────────────────────────────────────
+  // Renders ONE Add Section / AI Orb seam (inserted-sections list + chat
+  // pill + carousel/preview gap + GSD instance + addSectionMenu dropdown).
+  // Same JSX as the inline divider 1 block but parameterized so the same
+  // source can render for divider 0, 1, 2... — phase 1 of the N-divider
+  // refactor. The per-divider anchor + chat-open scalars are passed in;
+  // everything else (ideas, previewState, palette, handlers, etc.) is
+  // pulled from this SiteCanvas closure.
+  const renderDividerSeam = (
+    idx: number,
+    anchor: { x: number; y: number } | null,
+    chatOpen: boolean,
+    setChatOpen: (open: boolean) => void,
+  ) => {
+    const splitMode = activeDividerIndex === idx && isGenerating
+    return (
+      <>
+        {insertedSections
+          .filter(s => s.dividerIndex === idx)
+          .filter(s => previewState?.injectedIdea?.id !== s.id)
+          .map(s => (
+            <InsertedSection
+              key={s.id}
+              sectionId={s.id}
+              html={s.html}
+              activeSectionId={activeSectionId}
+              schema={s.id === activeSectionId ? activeSectionSchema : null}
+              schemaValues={s.id === activeSectionId ? activeSectionSchemaValues : undefined}
+              containerStyles={s.id === activeSectionId ? containerStylesProp : undefined}
+              wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
+              onVisibilityChange={onSectionVisibility}
+              onSelect={onSectionSelect}
+              onAskFollowUp={onSectionAskFollowUp}
+              onRemove={onSectionRemove}
+              isPanelOpen={isPanelOpen}
+              chatOpen={chatOpen}
+              palette={palette}
+              buttonPack={buttonPack}
+              themeBg={sectionThemeBgs[s.id]}
+              sectionThemeId={sectionThemeIds[s.id]}
+            />
+          ))}
+        <FloatingBlurScrim visible={chatOpen && activeDividerIndex !== idx} />
+        <div
+          ref={(el) => { dividerWrapperRefs.current[idx] = el }}
+          data-divider={idx}
+          data-state={splitMode ? 'generating' : 'idle'}
+          style={{ position: 'relative', zIndex: 50, ...dissolveStyle }}
+        >
+          <div>
+            <div style={{
+              height: isPreviewingAt(idx) ? previewModeGapTarget : (splitMode ? 350 : 0),
+              overflow: 'hidden',
+              position: 'relative',
+              transition: gapSnapMode ? 'none' : 'height 400ms cubic-bezier(0.25, 0.1, 0.25, 1)',
+            }}>
+              {splitMode && (
+                keepDividerOpen === idx
+                  ? <KeepOpenPlaceholder />
+                  : buildGenerationContent(idx, <IdeaCarousel
+                      palette={palette}
+                      buttonPack={buttonPack}
+                      ideas={ideas}
+                      isGenerating={isGenerating}
+                      error={ideaError}
+                      isExiting={isCarouselExiting && activeDividerIndex === idx}
+                      onDismiss={() => onCarouselExitComplete?.()}
+                      failedPositions={failedPositions}
+                      retryingPositions={retryingPositions}
+                      onRetryPosition={retryPosition}
+                      onSelectIdea={(idea, cardRect) => {
+                        if (!idea.htmlContent || idea.position === undefined) return
+                        const pillEl = document.querySelector<HTMLElement>('.chat-glow-wrap')
+                        const pr = pillEl?.getBoundingClientRect() ?? null
+                        const pillStartRect = pr
+                          ? { top: pr.top, left: pr.left, width: pr.width, height: pr.height }
+                          : null
+                        setPreviewState({
+                          dividerIndex: idx,
+                          position: idea.position,
+                          annotations: [],
+                          cardRect: { top: cardRect.top, left: cardRect.left, width: cardRect.width, height: cardRect.height },
+                          pillStartRect,
+                          exiting: false,
+                        })
+                      }}
+                    />)
+              )}
+              {isPreviewingAt(idx) && previewIdeaForActive && (
+                <div style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  height: previewGapHeight,
+                  zIndex: 20,
+                }}>
+                  <PreviewMode
+                    idea={previewIdeaForActive}
+                    position={previewState!.position}
+                    totalVariants={activeVariantsForCarousel.length}
+                    palette={palette}
+                    buttonPack={buttonPack}
+                    isRegenerating={previewIdeaForActive?._partial === true}
+                    annotations={previewState!.annotations}
+                    cardRect={previewState!.cardRect}
+                    pillStartRect={previewState!.pillStartRect}
+                    exiting={previewState!.exiting}
+                    hideAllVariants={!!previewState!.injectedIdea}
+                    onExitComplete={() => setPreviewState(null)}
+                    onHeightChange={setPreviewMeasuredHeight}
+                    onAnnotationsChange={(annotations) =>
+                      setPreviewState(prev => prev ? { ...prev, annotations } : prev)
+                    }
+                    onAllVariants={() => setPreviewState(prev => prev ? { ...prev, exiting: true } : prev)}
+                    onPrev={() => {
+                      if (sortedIdeaPositions.length < 2) return
+                      const i = sortedIdeaPositions.indexOf(previewState!.position)
+                      if (i === -1) return
+                      const prevPos = sortedIdeaPositions[(i - 1 + sortedIdeaPositions.length) % sortedIdeaPositions.length]
+                      setGapSnapMode(true)
+                      setPreviewState(prev => prev ? { ...prev, position: prevPos, annotations: [] } : prev)
+                    }}
+                    onNext={() => {
+                      if (sortedIdeaPositions.length < 2) return
+                      const i = sortedIdeaPositions.indexOf(previewState!.position)
+                      if (i === -1) return
+                      const nextPos = sortedIdeaPositions[(i + 1) % sortedIdeaPositions.length]
+                      setGapSnapMode(true)
+                      setPreviewState(prev => prev ? { ...prev, position: nextPos, annotations: [] } : prev)
+                    }}
+                    onAddToPage={() => {
+                      const idea = previewIdeaForActive
+                      setPreviewState(null)
+                      if (idea) commitIdeaToPage(idea, idx)
+                    }}
+                    onRegenerate={(followUp) => {
+                      if (!previewIdeaForActive) return
+                      const composed = composeRefinementPrompt(
+                        previewIdeaForActive,
+                        previewState!.annotations,
+                        followUp,
+                      )
+                      regenerateIdeaInPlace(previewState!.position, idx, composed).then(() => {
+                        setPreviewState(prev => prev ? { ...prev, annotations: [] } : prev)
+                      })
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+            <GenerateSectionDivider
+              dividerIndex={idx}
+              generating={activeDividerIndex === idx && isGenerating}
+              phase={activeDividerIndex === idx ? pipelineStatus.phase : 'idle'}
+              anchor={anchor}
+              anchorVarPrefix={`gsd-d${idx}`}
+              closedProximityThreshold={22}
+              onChatOpenChange={setChatOpen}
+              onPromptSubmit={(prompt) => onPromptSubmit(prompt, idx)}
+              onAddSectionClick={(e) => onAddSectionClick?.(e, idx)}
+              attachMenuItems={addSectionMenuDivider === idx ? addSectionMenuItems : undefined}
+            />
+          </div>
+          <FloatingSuggestionRow visible={chatOpen && activeDividerIndex !== idx} />
+          {addSectionMenuDivider === idx && addSectionMenuItems && onAddSectionMenuClose && (() => {
+            const wr = dividerWrapperRefs.current[idx]?.getBoundingClientRect()
+            const menuLeft = wr && addSectionMenuAnchorX != null ? addSectionMenuAnchorX - wr.left : '50%'
+            const menuTop = wr && addSectionMenuAnchorY != null ? addSectionMenuAnchorY - wr.top : 0
+            return (
+              <div style={{ position: 'absolute', left: menuLeft, top: menuTop, transform: 'translateX(-50%) translateY(calc(-100% + 3px))', zIndex: 99998 }}>
+                <ToolboxDrawer
+                  isExiting={isAddSectionMenuExiting}
+                  label="Add to prompt"
+                  items={addSectionMenuItems}
+                  onClose={onAddSectionMenuClose}
+                  origin="bottom"
+                  style={{ position: 'relative', top: 'auto', right: 'auto' }}
+                />
+              </div>
+            )
+          })()}
+        </div>
+      </>
+    )
+  }
+
   return (
     <>
     {/* Suppress every visual cue the vendored AddSectionDivider draws to
@@ -3390,12 +3577,17 @@ function SiteCanvas({
         )}
       </HeaderSectionWrapper>
 
+      {!isRiverActive && (<>
       {/* ── Add Section divider — between header and hero (SIMPLIFIED) ──
           Divider 0 is intentionally NOT wired to the chat / Generate
           Section experience. Both buttons (Add Section + AI orb) just
           fire the prototype's confetti effect. The header/hero seam
           isn't a natural place for the chat XP — divider 1 (hero/split)
           is the canonical location.
+
+          River uses the full chat experience here via
+          renderDividerSeam(0, ...) below; the inert lockup is Raquel-
+          only.
 
           Future: if divider 0 needs the full chat experience, swap the
           inert row below for `<GenerateSectionDivider dividerIndex={0}
@@ -3478,12 +3670,32 @@ function SiteCanvas({
           sections at div 0). Divider 0 no longer hosts the chat XP, so
           this code path is unreachable — sections can't be inserted at
           div 0 without chat. See GENERATE_SECTION_DIVIDER.md. */}
+      </>)}
 
       {pageContent.brandWordmark === 'river' ? (
-        <RiverHomepage
-          disabled={focusedCanvas || isPanelOpen}
-          onSectionPicked={onBlockPicked}
-        />
+        <>
+          {/* River — full N-divider seams. Divider 0 sits above the hero
+              (replacing the inert AddSection+orb lockup), divider 1
+              between hero and value-props, divider 2 between testimonial
+              and programs. Each seam routes its own Add Section / AI
+              chat / preview / commit flow via the shared
+              renderDividerSeam helper. */}
+          {renderDividerSeam(0, divider0Anchor, divider0ChatOpen, setDivider0ChatOpen)}
+          <RiverHero
+            disabled={focusedCanvas || isPanelOpen}
+            onSectionPicked={onBlockPicked}
+          />
+          {renderDividerSeam(1, divider1Anchor, divider1ChatOpen, setDivider1ChatOpen)}
+          <RiverAfterDiv1
+            disabled={focusedCanvas || isPanelOpen}
+            onSectionPicked={onBlockPicked}
+          />
+          {renderDividerSeam(2, divider2Anchor, divider2ChatOpen, setDivider2ChatOpen)}
+          <RiverAfterDiv2
+            disabled={focusedCanvas || isPanelOpen}
+            onSectionPicked={onBlockPicked}
+          />
+        </>
       ) : (
       <>
       {/* ── Section 2: Hero ── */}
@@ -3749,206 +3961,13 @@ function SiteCanvas({
         </div>
       </SectionWrapper>
 
-      {/* ── Divider 1 chat trigger now renders AFTER the inserted
-          sections (see below) so it's always at the lastInserted/split
-          seam — natural "add another section" position. New sections
-          insert into the array, which (via JSX order) places them
-          ABOVE the divider wrapper. */}
-      {insertedSections
-        .filter(s => s.dividerIndex === 1)
-        // Hide the source section while it's being previewed via "Ask
-        // Follow Up" — PreviewMode renders the same content as an
-        // overlay in the divider 1 gap, so leaving the InsertedSection
-        // visible would duplicate it on screen.
-        .filter(s => previewState?.injectedIdea?.id !== s.id)
-        .map(s => (
-        <InsertedSection
-          key={s.id}
-          sectionId={s.id}
-          html={s.html}
-          activeSectionId={activeSectionId}
-          schema={s.id === activeSectionId ? activeSectionSchema : null}
-          schemaValues={s.id === activeSectionId ? activeSectionSchemaValues : undefined}
-          containerStyles={s.id === activeSectionId ? containerStylesProp : undefined}
-          wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
-          onVisibilityChange={onSectionVisibility}
-          onSelect={onSectionSelect}
-          onAskFollowUp={onSectionAskFollowUp}
-          onRemove={onSectionRemove}
-          isPanelOpen={isPanelOpen}
-          chatOpen={divider1ChatOpen}
-          palette={palette}
-          buttonPack={buttonPack}
-          themeBg={sectionThemeBgs[s.id]}
-          sectionThemeId={sectionThemeIds[s.id]}
-        />
-      ))}
-      {/* ── Divider 1 chat trigger ──
-          Renders here (AFTER inserted sections at d1) so it always
-          sits at the lastInserted/split seam:
-            - No insertions: hero/split seam (= top of split)
-            - With insertions: lastInserted/split seam
-          The orb is anchored to `data-section-id="split"` via the
-          CSS-var-driven `--gsd-d1-anchor-y`, which matches this
-          wrapper's flow position in both cases. New sections insert
-          ABOVE this wrapper (added to insertedSections array which
-          renders above by JSX order). Single GSD instance acts as
-          "add another to the end" trigger — replaces the previously-
-          separated top + bottom vendor instances. */}
-      <FloatingBlurScrim visible={divider1ChatOpen && activeDividerIndex !== 1} />
-      {/* Wrapper takes natural height from the inner gap div, which
-          height-transitions 0 ↔ 350. zIndex:50 keeps the suggestion-
-          chip row layered above the split section's content. */}
-      <div ref={(el) => { dividerWrapperRefs.current[1] = el }} data-divider="1" data-state={splitMode1 ? 'generating' : 'idle'} style={{ position: 'relative', zIndex: 50, ...dissolveStyle }}>
-        <div>
-        {/* Generation gap — height-transitions 0 ↔ 350 over 400ms so
-            the section split is animated rather than snapping. */}
-        <div style={{
-          height: isPreviewingAt(1) ? previewModeGapTarget : (splitMode1 ? 350 : 0),
-          overflow: 'hidden',
-          position: 'relative',
-          // Snap (no animation) during a Prev/Next swap so the section
-          // below repositions instantly. Initial thumb-to-preview entry,
-          // exit, and carousel show/hide all keep the smooth transition.
-          transition: gapSnapMode ? 'none' : 'height 400ms cubic-bezier(0.25, 0.1, 0.25, 1)',
-        }}>
-          {/* Carousel layer — stays mounted while in split mode so its
-              entry animation (cards staggering in with the pink scrim)
-              only runs once on initial generation. Returning from a
-              preview no longer remounts/restages it. */}
-          {splitMode1 && (
-            keepDividerOpen === 1
-              ? <KeepOpenPlaceholder />
-              : buildGenerationContent(1, <IdeaCarousel palette={palette} buttonPack={buttonPack} ideas={ideas} isGenerating={isGenerating} error={ideaError} isExiting={isCarouselExiting && activeDividerIndex === 1} onDismiss={() => onCarouselExitComplete?.()} failedPositions={failedPositions} retryingPositions={retryingPositions} onRetryPosition={retryPosition} onSelectIdea={(idea, cardRect) => {
-                  if (!idea.htmlContent || idea.position === undefined) return
-                  // Capture the GSD chat-pill's current rect so BottomChrome
-                  // can FLIP-morph from there to its docked position — same
-                  // pill component, continuous spatial path.
-                  const pillEl = document.querySelector<HTMLElement>('.chat-glow-wrap')
-                  const pr = pillEl?.getBoundingClientRect() ?? null
-                  const pillStartRect = pr
-                    ? { top: pr.top, left: pr.left, width: pr.width, height: pr.height }
-                    : null
-                  setPreviewState({
-                    dividerIndex: 1,
-                    position: idea.position,
-                    annotations: [],
-                    cardRect: { top: cardRect.top, left: cardRect.left, width: cardRect.width, height: cardRect.height },
-                    pillStartRect,
-                    exiting: false,
-                  })
-                }} />)
-          )}
-
-          {/* Preview overlay — absolute-positioned cover. Carousel stays
-              behind (its root has zIndex:10 for the pink scrim — overlay
-              must sit above that). When this unmounts on exit the
-              carousel is already visible (no flash, no re-staggered
-              entry). The overlay's height holds at previewGapHeight
-              (not the shrinking gap) during exit so the reverse morph
-              isn't squeezed; the bottom extends past the gap and clips
-              via overflow:hidden. */}
-          {isPreviewingAt(1) && previewIdeaForActive && (
-            <div style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: '100%',
-              height: previewGapHeight,
-              zIndex: 20,
-            }}>
-              <PreviewMode
-                idea={previewIdeaForActive}
-                position={previewState!.position}
-                totalVariants={activeVariantsForCarousel.length}
-                palette={palette}
-                buttonPack={buttonPack}
-                isRegenerating={previewIdeaForActive?._partial === true}
-                annotations={previewState!.annotations}
-                cardRect={previewState!.cardRect}
-                pillStartRect={previewState!.pillStartRect}
-                exiting={previewState!.exiting}
-                hideAllVariants={!!previewState!.injectedIdea}
-                onExitComplete={() => setPreviewState(null)}
-                onHeightChange={setPreviewMeasuredHeight}
-                onAnnotationsChange={(annotations) =>
-                  setPreviewState(prev => prev ? { ...prev, annotations } : prev)
-                }
-                onAllVariants={() => setPreviewState(prev => prev ? { ...prev, exiting: true } : prev)}
-                onPrev={() => {
-                  if (sortedIdeaPositions.length < 2) return
-                  const idx = sortedIdeaPositions.indexOf(previewState!.position)
-                  if (idx === -1) return
-                  const prevPos = sortedIdeaPositions[(idx - 1 + sortedIdeaPositions.length) % sortedIdeaPositions.length]
-                  setGapSnapMode(true)
-                  setPreviewState(prev => prev ? { ...prev, position: prevPos, annotations: [] } : prev)
-                }}
-                onNext={() => {
-                  if (sortedIdeaPositions.length < 2) return
-                  const idx = sortedIdeaPositions.indexOf(previewState!.position)
-                  if (idx === -1) return
-                  const nextPos = sortedIdeaPositions[(idx + 1) % sortedIdeaPositions.length]
-                  setGapSnapMode(true)
-                  setPreviewState(prev => prev ? { ...prev, position: nextPos, annotations: [] } : prev)
-                }}
-                onAddToPage={() => {
-                  // Skip the reverse morph on commit; the new section appears
-                  // in flow above the divider, which is the visual destination
-                  // anyway. Going through exit-morph would feel wrong (the
-                  // user is committing, not abandoning).
-                  const idea = previewIdeaForActive
-                  setPreviewState(null)
-                  if (idea) commitIdeaToPage(idea, 1)
-                }}
-                onRegenerate={(followUp) => {
-                  if (!previewIdeaForActive) return
-                  const composed = composeRefinementPrompt(
-                    previewIdeaForActive,
-                    previewState!.annotations,
-                    followUp,
-                  )
-                  regenerateIdeaInPlace(previewState!.position, 1, composed).then(() => {
-                    setPreviewState(prev => prev ? { ...prev, annotations: [] } : prev)
-                  })
-                }}
-              />
-            </div>
-          )}
-        </div>
-        <GenerateSectionDivider
-          dividerIndex={1}
-          generating={activeDividerIndex === 1 && isGenerating}
-          phase={activeDividerIndex === 1 ? pipelineStatus.phase : 'idle'}
-          anchor={divider1Anchor}
-          anchorVarPrefix="gsd-d1"
-          closedProximityThreshold={22}
-          onChatOpenChange={setDivider1ChatOpen}
-          onPromptSubmit={(prompt) => onPromptSubmit(prompt, 1)}
-          onAddSectionClick={(e) => onAddSectionClick?.(e, 1)}
-          attachMenuItems={addSectionMenuDivider === 1 ? addSectionMenuItems : undefined}
-        />
-        </div>
-        <FloatingSuggestionRow
-          visible={divider1ChatOpen && activeDividerIndex !== 1}
-        />
-        {addSectionMenuDivider === 1 && addSectionMenuItems && onAddSectionMenuClose && (() => {
-          const wr = dividerWrapperRefs.current[1]?.getBoundingClientRect()
-          const menuLeft = wr && addSectionMenuAnchorX != null ? addSectionMenuAnchorX - wr.left : '50%'
-          const menuTop = wr && addSectionMenuAnchorY != null ? addSectionMenuAnchorY - wr.top : 0
-          return (
-            <div style={{ position: 'absolute', left: menuLeft, top: menuTop, transform: 'translateX(-50%) translateY(calc(-100% + 3px))', zIndex: 99998 }}>
-              <ToolboxDrawer
-                isExiting={isAddSectionMenuExiting}
-                label="Add to prompt"
-                items={addSectionMenuItems}
-                onClose={onAddSectionMenuClose}
-                origin="bottom"
-                style={{ position: 'relative', top: 'auto', right: 'auto' }}
-              />
-            </div>
-          )
-        })()}
-      </div>
+      {/* ── Divider 1 (Raquel: hero ↔ split seam) ───────────────────
+          Powered by the shared renderDividerSeam helper above so the
+          same source renders for River's seams too. */}
+      {renderDividerSeam(1, divider1Anchor, divider1ChatOpen, setDivider1ChatOpen)}
+      {/* The old inline implementation below is now dead — kept
+          temporarily so the surrounding JSX tree compiles while the
+          extraction is verified. */}
 
       {/* ── Section 3: Vertical Split ── */}
       <SectionWrapper
