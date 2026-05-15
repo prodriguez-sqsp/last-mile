@@ -1,4 +1,4 @@
-import { SECTION_THEMES, type SectionTheme } from 'site-builder-foundation'
+import { SECTION_THEMES, emitSectionThemeCSS, type SectionTheme } from 'site-builder-foundation'
 
 /**
  * Vendor's SECTION_THEMES assumes palette slot 2 (accent) has enough
@@ -73,4 +73,47 @@ export function getTunedSectionThemes(
     if (override === undefined) return t
     return { ...t, roles: { ...t.roles, buttonText: override } }
   })
+}
+
+/**
+ * Wrap the foundation's baseline element selectors in `:where()` so they
+ * have ZERO specificity and any author CSS — even a single-class rule —
+ * can override them by cascade order.
+ *
+ * Foundation ships three baseline rules to color anchors and headings
+ * via section-theme roles:
+ *
+ *   [data-section-theme] a            { color: var(--theme-accent); }
+ *   [data-section-theme] h1, h2 …     { color: var(--theme-heading); }
+ *
+ * Specificity (0,0,1,1). LLM-generated CTAs commonly arrive as
+ * `<a class="cta">` with a single-class rule of specificity (0,0,1,0)
+ * — which LOSES the cascade and gets painted with `--theme-accent`
+ * (often the same color the LLM set as the button background, producing
+ * invisible button text).
+ *
+ * Vendor's own `.button-primary.button-primary` double-classes itself
+ * to hit (0,0,2,0) and beat the anchor rule. But not every LLM output
+ * uses .button-primary; custom anchor classes are common. `:where()`
+ * neutralizes specificity, making author rules win by cascade order
+ * regardless of class count.
+ */
+function makeBaselineRulesOverrideable(css: string): string {
+  return css
+    .replace(
+      /\[data-section-theme\] a \{/g,
+      '[data-section-theme] :where(a) {',
+    )
+    .replace(
+      /\[data-section-theme\] h1,\s*\[data-section-theme\] h2,\s*\[data-section-theme\] h3,\s*\[data-section-theme\] h4,\s*\[data-section-theme\] h5,\s*\[data-section-theme\] h6 \{/g,
+      '[data-section-theme] :where(h1, h2, h3, h4, h5, h6) {',
+    )
+}
+
+/** Tuned palette themes + low-specificity baseline rules, emitted as
+ *  the single section-themes-css string used at every call site. */
+export function emitTunedSectionThemeCSS(palette: string[]): string {
+  return makeBaselineRulesOverrideable(
+    emitSectionThemeCSS(palette, getTunedSectionThemes(palette)),
+  )
 }

@@ -20,7 +20,6 @@ import {
   HANDLE_POSITIONS,
   SiteThemes,
   useSiteThemes,
-  emitSectionThemeCSS,
   emitButtonPackCSS,
   EditIcon,
 } from 'site-builder-foundation'
@@ -33,7 +32,7 @@ import PreviewMode from './components/PreviewMode'
 import SectionToolbar from './components/SectionToolbar'
 import type { PreviewState, Annotation } from './components/PreviewMode/types'
 import { parseSectionTheme, assignDefaultTheme, ensureSectionThemeAttr, setSectionThemeAttr } from './utils/sectionThemeAssignment'
-import { getTunedSectionThemes } from './utils/tunedSectionThemes'
+import { emitTunedSectionThemeCSS } from './utils/tunedSectionThemes'
 import { canonicalizeImageUrls } from './utils/canonicalizeImageUrls'
 import { sanitizeSectionBackground } from './utils/sanitizeSectionBackground'
 import PromptPill from './components/PromptPill'
@@ -761,7 +760,7 @@ export default function App() {
   // On any palette change, push a fresh <style id="section-themes-css"> block
   // into every mounted section iframe without rebuilding its srcdoc.
   useEffect(() => {
-    const css = emitSectionThemeCSS(themePalette, getTunedSectionThemes(themePalette))
+    const css = emitTunedSectionThemeCSS(themePalette)
     sectionRefs.current.forEach(el => {
       const iframe = el?.querySelector('iframe') as HTMLIFrameElement | null
       const doc = iframe?.contentDocument
