@@ -2658,8 +2658,13 @@ function SiteCanvas({
   // loop for ~600ms re-writing the anchor CSS vars every frame so the
   // orb / pill stay glued to the lower section's seam during the
   // animation rather than snapping at the start or end.
+  //
+  // MUST mirror isGenAt(1): any condition that opens the gap must also
+  // trigger this rAF loop, or the orb sits at the old (pre-split) y
+  // while the lower section moves out from under it.
   const splitMode1ForAnchor =
     keepDividerOpen === 1 ||
+    clarifyingState?.dividerIndex === 1 ||
     (activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError != null))
   useEffect(() => {
     let rafId = 0
