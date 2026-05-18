@@ -171,13 +171,19 @@ export default function ClarifyingQuestions({
         ))}
 
         {question.allowCustom && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            borderBottom: '1px solid rgba(0,0,0,0.08)',
-            padding: '12px 21px',
-            ...stagger(310 + question.options.length * 60),
-          }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              borderRadius: 9999,
+              padding: '12px 21px',
+              marginBottom: 2,
+              transition: 'background 160ms ease',
+              ...stagger(310 + question.options.length * 60),
+            }}
+            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(0,0,0,0.04)' }}
+            onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
+          >
             <input
               ref={customInputRef}
               type="text"
@@ -290,13 +296,19 @@ function AnswerRow({
         justifyContent: 'space-between',
         width: '100%',
         border: 'none',
-        borderBottom: '1px solid rgba(0,0,0,0.08)',
+        // Pill shape — fills in on hover with the chat-window's
+        // hover tint, no resting divider. Border-radius is always
+        // set so the bg fade reveals the rounded caps cleanly.
+        borderRadius: 9999,
         background: 'transparent',
         // 21px insets match the chat pill below: text left-aligns with
         // the `+` glyph (pill left:6 + button-pad 15 = 21), arrow
         // right-aligns with the submit glyph. Hover shifts text +4px
         // for tactility — base 21, hover 25.
         padding: '12px 21px',
+        // Small breathing room between adjacent rows, replacing the
+        // divider line.
+        marginBottom: 2,
         cursor: 'pointer',
         transition: 'background 160ms ease, padding 160ms ease',
         fontFamily: CLARKSON,
