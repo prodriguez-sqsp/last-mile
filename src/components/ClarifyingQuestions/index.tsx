@@ -116,6 +116,16 @@ export default function ClarifyingQuestions({
     transition: 'opacity 200ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
   }
 
+  // The very first question staggers in element-by-element so it reads as
+  // "we just learned what you need from us" — question text, then options
+  // one by one, then footer. Subsequent step transitions use the slide
+  // animation only (no re-stagger; that'd feel busy).
+  const isFirstAppearance = currentStep === 0
+  const stagger = (delay: number): React.CSSProperties =>
+    isFirstAppearance
+      ? { animation: `clarifyElementIn 280ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms both` }
+      : {}
+
   return (
     <div
       data-clarifying
@@ -128,7 +138,6 @@ export default function ClarifyingQuestions({
         justifyContent: 'center',
         padding: '24px 32px',
         boxSizing: 'border-box',
-        animation: 'clarifyEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both',
       }}
     >
       <div style={{ width: '100%', maxWidth: 600, ...slideStyle }}>
@@ -139,12 +148,18 @@ export default function ClarifyingQuestions({
           color: '#0E0E0E',
           lineHeight: '22px',
           margin: '0 0 16px 0',
+          ...stagger(250),
         }}>
           {question.question}
         </p>
 
         {question.options.map((option, i) => (
-          <AnswerRow key={i} label={option} onClick={() => selectOption(option)} />
+          <AnswerRow
+            key={i}
+            label={option}
+            enterStyle={stagger(310 + i * 60)}
+            onClick={() => selectOption(option)}
+          />
         ))}
 
         {question.allowCustom && (
@@ -153,6 +168,7 @@ export default function ClarifyingQuestions({
             alignItems: 'center',
             borderBottom: '1px solid rgba(0,0,0,0.08)',
             padding: '12px 0',
+            ...stagger(310 + question.options.length * 60),
           }}>
             <input
               ref={customInputRef}
@@ -204,6 +220,7 @@ export default function ClarifyingQuestions({
         alignItems: 'center',
         gap: 14,
         marginTop: 18,
+        ...stagger(310 + question.options.length * 60 + (question.allowCustom ? 60 : 0)),
       }}>
         <FooterButton
           glyph="←"
@@ -230,16 +247,24 @@ export default function ClarifyingQuestions({
       </div>
 
       <style>{`
-        @keyframes clarifyEnter {
-          from { opacity: 0; transform: scale(0.97); }
-          to { opacity: 1; transform: scale(1); }
+        @keyframes clarifyElementIn {
+          from { opacity: 0; transform: translateY(8px); }
+          to   { opacity: 1; transform: translateY(0); }
         }
       `}</style>
     </div>
   )
 }
 
-function AnswerRow({ label, onClick }: { label: string; onClick: () => void }) {
+function AnswerRow({
+  label,
+  enterStyle,
+  onClick,
+}: {
+  label: string
+  enterStyle?: React.CSSProperties
+  onClick: () => void
+}) {
   return (
     <button
       onClick={onClick}
@@ -260,6 +285,7 @@ function AnswerRow({ label, onClick }: { label: string; onClick: () => void }) {
         color: '#0E0E0E',
         textAlign: 'left',
         lineHeight: '18px',
+        ...enterStyle,
       }}
       onMouseEnter={e => {
         e.currentTarget.style.background = 'rgba(0,0,0,0.04)'

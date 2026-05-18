@@ -1588,54 +1588,6 @@ function KeepOpenPlaceholder() {
   return <div ref={ref} />
 }
 
-/**
- * Placeholder rendered in the divider gap during the ~1–3s window between
- * the user hitting submit and the prompt evaluator returning a verdict.
- * Without this, the gap reads as dead air. Clarkson product chrome (same
- * font as the ClarifyingQuestions UI that may follow).
- */
-function EvaluatingPlaceholder() {
-  return (
-    <div
-      style={{
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        animation: 'evalPlaceholderFadeIn 240ms ease both 80ms',
-        opacity: 0,
-      }}
-    >
-      <span
-        style={{
-          fontFamily: 'Clarkson, "Helvetica Neue", Helvetica, Arial, sans-serif',
-          fontSize: 11,
-          fontWeight: 600,
-          letterSpacing: '0.12em',
-          color: '#999',
-          textTransform: 'uppercase',
-          userSelect: 'none',
-        }}
-      >
-        Reading your prompt
-        <span className="eval-dots">…</span>
-      </span>
-      <style>{`
-        @keyframes evalPlaceholderFadeIn { to { opacity: 1; } }
-        @keyframes evalDotsPulse {
-          0%, 60%, 100% { opacity: 0.4; }
-          30% { opacity: 1; }
-        }
-        .eval-dots {
-          display: inline-block;
-          margin-left: 2px;
-          animation: evalDotsPulse 1.2s ease-in-out infinite;
-        }
-      `}</style>
-    </div>
-  )
-}
 
 function ChipButton({ label, hoverLabel, pulsing, onClick }: {
   label: string
@@ -2976,10 +2928,10 @@ function SiteCanvas({
   // trigger and idle state stay as a floating overlay over the seam.
   const isGenAt = (idx: number) =>
     keepDividerOpen === idx ||
-    // Hold the gap open during the pre-flight evaluator and the
-    // clarifying-questions step so the divider feels committed from the
-    // moment the user hits submit — even before generation has started.
-    evaluatingDividerIndex === idx ||
+    // The gap stays CLOSED during the evaluator window — the orb's
+    // collapse-to-seam animation covers that latency instead. The gap
+    // only opens when we actually have content to put in it (clarifying
+    // questions or generating ideas).
     clarifyingState?.dividerIndex === idx ||
     (activeDividerIndex === idx && (isGenerating || ideas.length > 0 || ideaError != null))
   const splitMode0 = isGenAt(0)
@@ -3404,9 +3356,7 @@ function SiteCanvas({
                         onComplete={onClarifyingComplete}
                         onCancel={onClarifyingCancel}
                       />
-                    : evaluatingDividerIndex === idx && !isGenerating && ideas.length === 0
-                      ? <EvaluatingPlaceholder />
-                      : buildGenerationContent(idx, <IdeaCarousel
+                    : buildGenerationContent(idx, <IdeaCarousel
                       palette={palette}
                       buttonPack={buttonPack}
                       ideas={ideas}
@@ -3500,8 +3450,28 @@ function SiteCanvas({
             </div>
             <GenerateSectionDivider
               dividerIndex={idx}
-              generating={activeDividerIndex === idx && isGenerating}
-              phase={activeDividerIndex === idx ? pipelineStatus.phase : 'idle'}
+              // `generating` drives the orb's collapse-to-seam transition.
+              // We send true during three windows:
+              //   1. The pre-flight evaluator is running (eval ~1–3s,
+              //      gap stays closed; the collapse animation covers the
+              //      latency so the empty-scrim moment disappears).
+              //   2. The user is answering clarifying questions.
+              //   3. Actual idea generation is in flight.
+              // The GSD only watches the boolean — it doesn't care which
+              // of these windows we're in.
+              generating={
+                evaluatingDividerIndex === idx ||
+                clarifyingState?.dividerIndex === idx ||
+                (activeDividerIndex === idx && isGenerating)
+              }
+              // `phase` drives the GSD's `thinking → reopening` transition
+              // (fires on `complete`). During eval + clarify we hold at
+              // `preflight` so the orb stays in thinking pose.
+              phase={
+                evaluatingDividerIndex === idx || clarifyingState?.dividerIndex === idx
+                  ? 'preflight'
+                  : (activeDividerIndex === idx ? pipelineStatus.phase : 'idle')
+              }
               anchor={anchor}
               anchorVarPrefix={`gsd-d${idx}`}
               closedProximityThreshold={22}
