@@ -176,7 +176,7 @@ export default function ClarifyingQuestions({
               display: 'flex',
               alignItems: 'center',
               borderRadius: 9999,
-              padding: '12px 21px',
+              padding: '16px 21px',
               marginBottom: 6,
               transition: 'background 160ms ease',
               ...stagger(310 + question.options.length * 60),
@@ -311,11 +311,13 @@ function AnswerRow({
         // set so the bg fade reveals the rounded caps cleanly.
         borderRadius: 9999,
         background: 'transparent',
-        // 21px insets match the chat pill below: text left-aligns with
-        // the `+` glyph (pill left:6 + button-pad 15 = 21), arrow
-        // right-aligns with the submit glyph. Hover shifts text +4px
-        // for tactility — base 21, hover 25.
-        padding: '12px 21px',
+        // 21px horizontal insets match the chat pill below: text
+        // left-aligns with the `+` glyph (pill left:6 + button-pad 15
+        // = 21), arrow right-aligns with the submit glyph. Hover
+        // shifts text +4px for tactility — base 21, hover 25.
+        // 16px vertical brings row height ≈ 50px so the hover tint
+        // has presence without quite matching the chat pill's 56px.
+        padding: '16px 21px',
         // Vertical rhythm between adjacent pill-shaped rows. Replaces
         // the divider line — needs enough breathing room that the
         // rows read as discrete items, but tight enough that they
