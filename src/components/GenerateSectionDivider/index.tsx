@@ -93,6 +93,27 @@ export interface GenerateSectionDividerProps {
    *  the chat is awaiting input — not during transitions or
    *  generation. */
   onChatOpenChange?: (open: boolean) => void
+  /** When this flips false → true while the orb is in `thinking`,
+   *  fire the same `thinking → reopening` transition that the
+   *  pipeline `phase === 'complete'` signal triggers — but earlier,
+   *  driven by the parent. Used to wake the chat into follow-up
+   *  state once the sections have split open and the action has
+   *  moved into the gap (questions / thumbnails). The orb sheds its
+   *  thinking pose and becomes a chat affordance again — ready for
+   *  the user to type an alternative prompt without waiting for the
+   *  current generation to finish.
+   *
+   *  Edge-detection on `generating` keeps the resulting
+   *  `open-followup` from being immediately collapsed: while
+   *  `generating` stays true across the reopen, the open→collapsing
+   *  trigger only fires on the next `generating` rising edge (i.e.,
+   *  a fresh submit from the follow-up pill). */
+  requestFollowupReopen?: boolean
+  /** Placeholder for the textarea when in `open-followup` triggered by
+   *  `requestFollowupReopen`. Default placeholder for the natural
+   *  post-completion case remains "Preview a variant or ask a
+   *  follow-up". */
+  followupPlaceholder?: string
 }
 
 /**
@@ -131,6 +152,8 @@ export default function GenerateSectionDivider({
   anchorVarPrefix,
   closedProximityThreshold = Infinity,
   onChatOpenChange,
+  requestFollowupReopen = false,
+  followupPlaceholder,
 }: GenerateSectionDividerProps) {
   const [chatState, setChatState] = useState<ChatState>({ status: 'closed' })
   const [promptValue, setPromptValue] = useState('')
@@ -278,16 +301,35 @@ export default function GenerateSectionDivider({
     return () => clearTimeout(t)
   }, [chatState.status])
 
+  // Track previous `generating` so the open→collapsing trigger fires
+  // only on a rising edge (a fresh submit), not while `generating` stays
+  // true across an externally-driven reopen via `requestFollowupReopen`.
+  const prevGeneratingRef = useRef(false)
+  // Same for requestFollowupReopen so we only fire the early reopen once
+  // per rising edge, not every render while the prop stays true.
+  const prevRequestReopenRef = useRef(false)
   // Pipeline-driven transitions.
   useEffect(() => {
+    const generatingJustStarted = generating && !prevGeneratingRef.current
+    const reopenJustRequested = requestFollowupReopen && !prevRequestReopenRef.current
+    prevGeneratingRef.current = generating
+    prevRequestReopenRef.current = requestFollowupReopen
+
     if (
-      generating &&
+      generatingJustStarted &&
       (chatState.status === 'open' || chatState.status === 'open-followup')
     ) {
       setChatState({ status: 'collapsing' })
       return
     }
     if (phase === 'complete' && chatState.status === 'thinking') {
+      setChatState({ status: 'reopening' })
+      return
+    }
+    // Parent-driven early reopen: the sections have split open, the action
+    // has moved into the gap, and the orb is freed up to become a chat
+    // affordance again. Fires once on the false→true rising edge.
+    if (reopenJustRequested && chatState.status === 'thinking') {
       setChatState({ status: 'reopening' })
       return
     }
@@ -302,7 +344,7 @@ export default function GenerateSectionDivider({
     ) {
       setChatState({ status: 'cancelling' })
     }
-  }, [generating, phase, chatState.status])
+  }, [generating, phase, requestFollowupReopen, chatState.status])
 
   // Cancelling lifecycle:
   //   - 0ms (entry): orb starts scaling down 1 → 0.65 over 600ms while
@@ -559,9 +601,16 @@ export default function GenerateSectionDivider({
   // 560 → 54 + opacity 1 → 0 (inverse of opening).
   const showPillChrome = chatState.status !== 'closed'
 
+  // Three placeholder cases:
+  //   - default open: "Make it real"
+  //   - completion-reopen (post-generation follow-up): "Preview a variant…"
+  //   - parent-requested reopen (pipeline still running, sections just
+  //     split open): the parent's `followupPlaceholder`, e.g. "Craft
+  //     something else" — semantically distinct from a completion
+  //     follow-up because the current generation hasn't finished yet.
   const placeholder =
     chatState.status === 'open-followup' || chatState.status === 'reopening'
-      ? PLACEHOLDER_FOLLOWUP
+      ? (requestFollowupReopen && followupPlaceholder ? followupPlaceholder : PLACEHOLDER_FOLLOWUP)
       : PLACEHOLDER_INITIAL
 
   // Portal target: render directly into document.body to bypass any

@@ -3477,6 +3477,17 @@ function SiteCanvas({
                   ? 'preflight'
                   : (activeDividerIndex === idx ? pipelineStatus.phase : 'idle')
               }
+              // Once the sections have split open and the action has
+              // moved into the gap (questions or thumbnails), free the
+              // orb to become a chat affordance again. The GSD treats
+              // this as a parent-driven `thinking → reopening` trigger,
+              // fired on the rising edge of this prop. Stays true until
+              // the next round so the chat stays available throughout.
+              requestFollowupReopen={
+                clarifyingState?.dividerIndex === idx ||
+                (activeDividerIndex === idx && (isGenerating || ideas.length > 0))
+              }
+              followupPlaceholder="Craft something else"
               anchor={anchor}
               anchorVarPrefix={`gsd-d${idx}`}
               closedProximityThreshold={22}

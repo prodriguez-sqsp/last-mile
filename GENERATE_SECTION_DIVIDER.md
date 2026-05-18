@@ -53,13 +53,23 @@ closed ⇢ cancelling ⇢ closed   (external generate-cancel mid-thinking)
 | `closing` (500ms) | submit-X → slot | `arrow` → `ai-video` cross-fade | Inverse of opening |
 | `collapsing` (500ms) | submit-X → seam center | `arrow` → `thinking-video` | Triggered by submit; gap opens 0 → 350 |
 | `thinking` | seam center | `thinking-video` | Pipeline running; pill chrome invisible |
-| `reopening` (500ms) | seam center → submit-X | `thinking-video` → `arrow` | On `phase === 'complete'`; mirrors opening |
-| `open-followup` | submit-X | `arrow` | Steady follow-up chat |
+| `reopening` (500ms) | seam center → submit-X | `thinking-video` → `arrow` | On `phase === 'complete'` OR `requestFollowupReopen` rising edge; mirrors opening |
+| `open-followup` | submit-X | `arrow` | Steady follow-up chat. Placeholder = "Preview a variant or ask a follow-up" by default, or `followupPlaceholder` (e.g. "Craft something else") when reached via `requestFollowupReopen` while pipeline is still running |
 | `cancelling` (560ms) | seam center (no slide) | `thinking-video` | External cancel; orb shrinks 1→0.65 + fades opacity 1→0 in place |
 
 Transitions are timed via `setTimeout` in `index.tsx`. Pipeline-driven
 transitions (`open → collapsing`, `thinking → reopening`, `* → cancelling`)
-fire from a `useEffect` watching `generating` + `phase` props.
+fire from a `useEffect` watching `generating` + `phase` + `requestFollowupReopen`
+props.
+
+**Rising-edge detection on `generating`.** The `open → collapsing` trigger
+fires only when `generating` flips false → true (a fresh submit), not while
+it stays true. Without this, a parent-driven reopen via
+`requestFollowupReopen` mid-pipeline would land in `open-followup`, the
+effect would re-run, and `generating=true` would immediately collapse the
+chat again — flicker loop. The `prevGeneratingRef` keeps the trigger
+edge-only. Same pattern on `requestFollowupReopen` itself so the early
+reopen fires once per rising edge, not every render.
 
 ---
 
