@@ -114,6 +114,12 @@ export interface GenerateSectionDividerProps {
    *  post-completion case remains "Preview a variant or ask a
    *  follow-up". */
   followupPlaceholder?: string
+  /** When true, suppress the click-outside / Esc dismiss that normally
+   *  fires in `open` / `open-followup` states. Used during the
+   *  clarifying-questions step so picking an answer (a click on a row
+   *  inside the gap, OUTSIDE the pill) doesn't close the pill — the
+   *  user still needs it for the "Craft something else" escape. */
+  suppressDismiss?: boolean
 }
 
 /**
@@ -154,6 +160,7 @@ export default function GenerateSectionDivider({
   onChatOpenChange,
   requestFollowupReopen = false,
   followupPlaceholder,
+  suppressDismiss = false,
 }: GenerateSectionDividerProps) {
   const [chatState, setChatState] = useState<ChatState>({ status: 'closed' })
   const [promptValue, setPromptValue] = useState('')
@@ -384,7 +391,13 @@ export default function GenerateSectionDivider({
   // Sets status='closing' to play the inverse-of-opening animation
   // (orb slides back to slot, pill collapses, glyph cross-fades to
   // ai-video). The closing → closed timeout above finalizes state.
+  //
+  // `suppressDismiss` opts out of this entirely — used during the
+  // clarifying-questions step, where clicks on answer rows would
+  // otherwise count as click-outside-the-pill and close the chat the
+  // user still needs for the "Craft something else" escape.
   useEffect(() => {
+    if (suppressDismiss) return
     if (chatState.status !== 'open' && chatState.status !== 'open-followup') return
     const dismiss = () => setChatState({ status: 'closing' })
     const onMouseDown = (e: MouseEvent) => {
@@ -406,7 +419,7 @@ export default function GenerateSectionDivider({
       document.removeEventListener('mousedown', onMouseDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [chatState.status])
+  }, [chatState.status, suppressDismiss])
 
   // Measure the slot's position synchronously on every render while in
   // 'closed' state. useLayoutEffect runs after DOM commit but before

@@ -3500,6 +3500,11 @@ function SiteCanvas({
                 (activeDividerIndex === idx && (isGenerating || ideas.length > 0))
               }
               followupPlaceholder="Craft something else"
+              // While the clarifying-questions step is active, clicks
+              // on answer rows count as "outside the pill" and would
+              // otherwise dismiss the chat — but the user still needs
+              // it for the "Craft something else" escape. Pin it open.
+              suppressDismiss={clarifyingState?.dividerIndex === idx}
               anchor={anchor}
               anchorVarPrefix={`gsd-d${idx}`}
               closedProximityThreshold={22}
