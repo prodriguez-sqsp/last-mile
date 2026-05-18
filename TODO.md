@@ -1,5 +1,22 @@
 # Outstanding Items
 
+## River Template — Phase 2 Dividers
+
+The N-divider refactor shipped phase 1 (3 seams: header/hero, hero/value-props, testimonial/programs). Adding the remaining 5 seams is mechanical now that `renderDividerSeam(idx, anchor, chatOpen, setChatOpen)` exists in `SiteCanvas`. See `RIVER_TEMPLATE.md` for the architectural map.
+
+For each new seam: add per-divider `divider{N}Anchor` + `divider{N}ChatOpen` state, register a `useDividerAnchor(N, selector, isRiverActive, setter)` call, drop `{renderDividerSeam(N, ...)}` between the right sections in the River branch, grow `dividerWrapperRefs` from 3-slot to 8-slot.
+
+- [ ] **div 3** — value-props ↔ testimonial
+- [ ] **div 4** — programs ↔ instructor
+- [ ] **div 5** — instructor ↔ stories
+- [ ] **div 6** — stories ↔ offer
+- [ ] **div 7** — offer ↔ footer
+
+Optional cleanup once phase 2 lands:
+- [ ] Migrate Raquel's inert divider 0 (header/hero) to `renderDividerSeam(0, ...)` for full chat parity with River
+- [ ] Testimonial section grid spacing — another pass against the source screenshot to tighten pull-quote letter-spacing + stat row alignment
+- [ ] Replace the Adrienne-specific brand-frame example in `prompts/intent.md` with a neutral generic so all shared system prompts stay site-agnostic
+
 ## Foundation Spinoff
 Spin off `vendor/site-builder-foundation-pkg/` into its own repo with TypeScript source. All 12 historical dist patches have been resolved as of 2026-04-08 — full per-patch resolution in Claude memory `project_vendor_patches.md` (ports 1-3, 5, 7-8, 12 landed in foundation source; 4, 6 obsoleted by better architecture; 9, 10, 11 were already in source; turley patch obsoleted — turley is no longer a separate vendor package, the pipeline lives in `src/pipeline/`). The remaining work is the spinoff itself:
 
