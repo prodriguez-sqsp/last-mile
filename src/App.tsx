@@ -3497,7 +3497,18 @@ function SiteCanvas({
               attachMenuItems={addSectionMenuDivider === idx ? addSectionMenuItems : undefined}
             />
           </div>
-          <FloatingSuggestionRow visible={chatOpen && activeDividerIndex !== idx} />
+          <FloatingSuggestionRow visible={
+            chatOpen &&
+            activeDividerIndex !== idx &&
+            // Suppress starter chips once the pipeline has been kicked
+            // on this divider — eval window, clarifying questions, or
+            // (covered by activeDividerIndex check above) the actual
+            // generation. The pill's placeholder is now "Craft something
+            // else" — the user is choosing to override, not to pick from
+            // a starter suggestion.
+            evaluatingDividerIndex !== idx &&
+            clarifyingState?.dividerIndex !== idx
+          } />
           {addSectionMenuDivider === idx && addSectionMenuItems && onAddSectionMenuClose && (() => {
             const wr = dividerWrapperRefs.current[idx]?.getBoundingClientRect()
             const menuLeft = wr && addSectionMenuAnchorX != null ? addSectionMenuAnchorX - wr.left : '50%'
