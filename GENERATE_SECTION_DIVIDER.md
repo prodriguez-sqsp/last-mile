@@ -133,42 +133,46 @@ useEffect(() => {
 }, [splitMode1ForAnchor])
 ```
 
-#### ⚠️ INVARIANT — keep `splitMode1ForAnchor` in lockstep with `isGenAt(1)`
+#### ⚠️ INVARIANT — keep `gap1Tier` in lockstep with the gap's height expression
 
 **The orb (and chat pill) MUST track the lower section's seam during every
-gap-open animation, including any new ones added later.** The orb's
-position is read from `--gsd-d1-anchor-y`, which only updates while the
-rAF loop is running, which only runs while `splitMode1ForAnchor` is true.
+gap-height animation, including any new height tiers added later.** The
+orb's position is read from `--gsd-d1-anchor-y`, which only updates
+while the rAF loop is running, which only runs when `gap1Tier` changes
+value.
 
-Two conditions in App.tsx control gap behavior — they must mirror each
+Two pieces in App.tsx control gap behavior — they must mirror each
 other:
 
-| Gate | Drives | If it's true, the gap is open |
-| ---- | ------ | ----------------------------- |
-| `isGenAt(1)` | The gap's `height: splitMode ? 350 : 0` | The lower section is pushed down |
-| `splitMode1ForAnchor` | The 600ms rAF re-measure loop | The orb tracks the moving lower section's top |
+| Gate | Drives | Notes |
+| ---- | ------ | ----- |
+| Gap `height` expression on the wrapping `<div>` | The visual gap-height (0 / 350 / 420 today) | Determines where the lower section sits |
+| `gap1Tier` enum (`closed` / `normal` / `clarifying`) | Re-runs the 600ms rAF re-measure loop on every transition | Keeps the orb glued to the moving lower seam |
 
-**Every condition you add to `isGenAt(1)` MUST also be added to
-`splitMode1ForAnchor`.** Otherwise the gap opens (lower section moves
-down) but the rAF loop never fires, the anchor CSS var stays at the
-pre-split y, and the orb sits at the original seam — visually "stuck
-to the upper section's bottom edge" while the lower section drifts
-away below it.
+**Every condition you add that changes the gap's height MUST also be
+reflected in `gap1Tier`.** Animating the gap to a new height without
+updating `gap1Tier` leaves the rAF loop dormant, the anchor CSS var
+stays at the pre-transition y, and the orb sits at the old seam
+while the lower section moves out from under it.
 
-Conditions currently mirrored between the two:
-- `keepDividerOpen === 1`
-- `clarifyingState?.dividerIndex === 1` (clarifying-questions step)
-- `activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError != null)`
+Tiers and their current trigger conditions:
+- `closed` — no other condition true; gap = 0
+- `clarifying` — `clarifyingState?.dividerIndex === 1`; gap = 420 (taller
+  to fit the question stack with breathing room)
+- `normal` — `keepDividerOpen === 1` OR `activeDividerIndex === 1 &&
+  (isGenerating || ideas.length > 0 || ideaError != null)`; gap = 350
+  (sized for the IdeaCarousel)
 
-If you introduce a new state that opens the gap (preview holds, follow-up
-flows, new pre-flight steps, debug freeze, etc.), add it to **both**.
-Tests for this are visual: open the gap, watch the orb during the 400ms
-height-transition — it should glide with the lower section, not snap or
-sit still.
+If you introduce a new height tier (e.g. for a richer preview, a
+follow-up flow with its own surface, a debug freeze, etc.), add a new
+case to the enum so transitions in and out of that tier fire the rAF
+loop. Visual test: open the gap from any new path AND transition
+between two non-`closed` tiers — the orb should glide with the lower
+section in both cases, not snap or sit still.
 
 Divider 0 / 2 / 3 use the shared `useDividerAnchor` helper which today
 only re-measures on scroll/resize, not on gap-open. If those dividers
-ever animate their gaps, port this same rAF pattern (and invariant) over.
+ever animate their gaps, port this same pattern (and invariant) over.
 
 ### 5. MutationObserver-driven `effectiveSubmitActive`
 

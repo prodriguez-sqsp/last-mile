@@ -2665,19 +2665,27 @@ function SiteCanvas({
     return () => window.removeEventListener('mousemove', onMove)
   }, [])
 
-  // While the section gap height transitions (splitMode1 flips), the
-  // lower section's top moves continuously over ~400ms. Run an rAF
-  // loop for ~600ms re-writing the anchor CSS vars every frame so the
-  // orb / pill stay glued to the lower section's seam during the
-  // animation rather than snapping at the start or end.
+  // While the section gap height transitions, the lower section's top
+  // moves continuously over ~400ms. Run an rAF loop for ~600ms
+  // re-writing the anchor CSS vars every frame so the orb / pill stay
+  // glued to the lower section's seam during the animation rather
+  // than snapping at the start or end.
   //
-  // MUST mirror isGenAt(1): any condition that opens the gap must also
-  // trigger this rAF loop, or the orb sits at the old (pre-split) y
-  // while the lower section moves out from under it.
-  const splitMode1ForAnchor =
-    keepDividerOpen === 1 ||
-    clarifyingState?.dividerIndex === 1 ||
-    (activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError != null))
+  // MUST fire on any transition that changes the gap's HEIGHT, not
+  // just the on/off state. The clarifying-questions step uses a
+  // taller gap (420) than the carousel (350), so the handoff between
+  // them is also a height transition the orb has to track.
+  //
+  // `gap1Tier` enumerates the height states ('closed' | 'clarifying' |
+  // 'normal'); any transition between tiers re-runs the rAF loop.
+  const gap1Tier: 'closed' | 'clarifying' | 'normal' =
+    keepDividerOpen === 1
+      ? 'normal'
+      : clarifyingState?.dividerIndex === 1
+        ? 'clarifying'
+        : (activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError != null))
+          ? 'normal'
+          : 'closed'
   useEffect(() => {
     let rafId = 0
     const stopAt = performance.now() + 600
@@ -2696,7 +2704,7 @@ function SiteCanvas({
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
     }
-  }, [splitMode1ForAnchor, divider1Selector])
+  }, [gap1Tier, divider1Selector])
 
   // VariantsCounter + SubmitTooltip used to be portaled into vendor's
   // chat-glow-wrap subtree (driven by an `expandedDivider` MutationObserver
@@ -3359,7 +3367,18 @@ function SiteCanvas({
           />
           <div>
             <div style={{
-              height: isPreviewingAt(idx) ? previewModeGapTarget : (splitMode ? 350 : 0),
+              // 350 is sized for the IdeaCarousel (3 thumbnails). The
+              // clarifying-questions stack is taller — question heading
+              // + 3 option rows (~50px each) + custom-input row + footer.
+              // 420 gives it the same outer breathing room (~24px+) at
+              // top and bottom that 350 gives the carousel. The gap
+              // height-transitions smoothly between the two on the
+              // clarifying → generating handoff via the same 400ms cubic.
+              height: isPreviewingAt(idx)
+                ? previewModeGapTarget
+                : (clarifyingState?.dividerIndex === idx
+                    ? 420
+                    : (splitMode ? 350 : 0)),
               overflow: 'hidden',
               position: 'relative',
               transition: gapSnapMode ? 'none' : 'height 400ms cubic-bezier(0.25, 0.1, 0.25, 1)',
