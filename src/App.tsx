@@ -48,6 +48,8 @@ import AddSectionButton from './components/GenerateSectionDivider/AddSectionButt
 import { BeaconBgIcon } from './components/GenerateSectionDivider/icons'
 import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
 import { useIdeaGeneration } from './hooks/useIdeaGeneration'
+import { usePromptEvaluation, type ClarifyingQuestion, type ClarifyingAnswer } from './hooks/usePromptEvaluation'
+import ClarifyingQuestions from './components/ClarifyingQuestions'
 import turleyContextJson from '../turley.context.json'
 import riverContextJson from '../river.context.json'
 import type { SiteContext } from './pipeline/types'
@@ -463,6 +465,29 @@ export default function App() {
     [activePageId],
   )
   const { ideas, isGenerating, error: ideaError, generate: generateIdeas, regenerateIdeaInPlace, dismiss: dismissIdeas, activeDividerIndex, status: pipelineStatus, failedPositions, retryingPositions, retryPosition, completedPositions } = useIdeaGeneration(apiKey, generatorSiteContext)
+
+  // Pre-flight prompt evaluator. When the user's prompt is too vague to
+  // generate from, returns up to 3 clarifying questions; we render them in
+  // the divider gap (same surface that later hosts the IdeaCarousel) and
+  // forward the answers into generateIdeas() once the user finishes.
+  const { evaluate: evaluatePrompt } = usePromptEvaluation(apiKey)
+
+  // Holds the in-flight clarification: which divider it belongs to, the
+  // original user prompt, and the question set. Non-null between the
+  // moment the evaluator returns vague and the moment the user finishes
+  // (or cancels). Used both to render the questions and to gate the
+  // divider's split-open state below.
+  const [clarifyingState, setClarifyingState] = useState<{
+    dividerIndex: number
+    prompt: string
+    questions: ClarifyingQuestion[]
+  } | null>(null)
+
+  // True while the evaluator API call is in flight. Drives the gap to
+  // split open immediately on submit (before we know whether questions
+  // are coming) — the gap stays empty for the ~0.5–1.5s eval window,
+  // then fills with questions OR cedes to the IdeaCarousel.
+  const [evaluatingDividerIndex, setEvaluatingDividerIndex] = useState<number | null>(null)
   const [previewState, setPreviewState] = useState<PreviewState | null>(null)
   // Iframe content height reported up by PreviewMode. Drives the gap div's
   // height so the previewed section sits flush against the section below
@@ -794,17 +819,49 @@ export default function App() {
     })
   }, [themeButtons])
 
-  const handlePromptSubmit = useCallback((prompt: string, dividerIndex: number) => {
+  const handlePromptSubmit = useCallback(async (prompt: string, dividerIndex: number) => {
     setActivePrompt(prompt)
     setKeepDividerOpen(null)
-    // Both dividers are now in fully local control:
-    //   - Divider 0 is the inert simplified row (no chat).
-    //   - Divider 1 is owned by <GenerateSectionDivider>, which manages
-    //     its own orb travel and follow-up reopen internally.
-    // Just kick the pipeline and dismiss the IDE panel.
-    generateIdeas(prompt, dividerIndex)
     dismissPanelRef.current?.()
-  }, [generateIdeas])
+
+    // Open the divider gap immediately so the submit feels committed even
+    // before we know whether we'll need to clarify. The gap renders an
+    // empty surface during the ~1s evaluator window, then either fills
+    // with questions or hands off to the IdeaCarousel.
+    setEvaluatingDividerIndex(dividerIndex)
+
+    const result = await evaluatePrompt(prompt)
+
+    // Evaluator may have been cancelled by a follow-up submit. If the
+    // active divider has moved on, drop this result.
+    if (!result || (result.needsClarification && !result.questions?.length)) {
+      setEvaluatingDividerIndex(null)
+      generateIdeas(prompt, dividerIndex)
+      return
+    }
+
+    if (result.needsClarification && result.questions && result.questions.length > 0) {
+      setClarifyingState({ dividerIndex, prompt, questions: result.questions })
+      // Keep evaluatingDividerIndex set — the gap stays open in clarifying mode.
+    } else {
+      setEvaluatingDividerIndex(null)
+      generateIdeas(prompt, dividerIndex)
+    }
+  }, [generateIdeas, evaluatePrompt])
+
+  const handleClarifyingComplete = useCallback((answers: ClarifyingAnswer[]) => {
+    const pending = clarifyingState
+    if (!pending) return
+    setClarifyingState(null)
+    setEvaluatingDividerIndex(null)
+    generateIdeas(pending.prompt, pending.dividerIndex, answers)
+  }, [clarifyingState, generateIdeas])
+
+  const handleClarifyingCancel = useCallback(() => {
+    setClarifyingState(null)
+    setEvaluatingDividerIndex(null)
+    setActivePrompt('')
+  }, [])
 
   const handleApiKeySave = useCallback((key: string) => {
     setApiKey(key)
@@ -1138,6 +1195,10 @@ export default function App() {
           activeDividerIndex={activeDividerIndex}
           pipelineStatus={pipelineStatus}
           onPromptSubmit={handlePromptSubmit}
+          evaluatingDividerIndex={evaluatingDividerIndex}
+          clarifyingState={clarifyingState}
+          onClarifyingComplete={handleClarifyingComplete}
+          onClarifyingCancel={handleClarifyingCancel}
           onDismissIdeas={dismissIdeas}
           onIdeaTransform={handleIdeaTransform}
           previewState={previewState}
@@ -2326,6 +2387,10 @@ function SiteCanvas({
   isAddSectionMenuExiting,
   addSectionMenuItems,
   onAddSectionMenuClose,
+  evaluatingDividerIndex,
+  clarifyingState,
+  onClarifyingComplete,
+  onClarifyingCancel,
 }: {
   isSelected: boolean
   isAnnotationExiting: boolean
@@ -2390,6 +2455,10 @@ function SiteCanvas({
   isAddSectionMenuExiting?: boolean
   addSectionMenuItems?: Array<{ label: string; action: () => void; icon?: React.ReactNode; border?: boolean }>
   onAddSectionMenuClose?: () => void
+  evaluatingDividerIndex: number | null
+  clarifyingState: { dividerIndex: number; prompt: string; questions: ClarifyingQuestion[] } | null
+  onClarifyingComplete: (answers: ClarifyingAnswer[]) => void
+  onClarifyingCancel: () => void
 }) {
   const { content: pageContent } = useSitePage()
   const isRiverActive = pageContent.brandWordmark === 'river'
@@ -2858,6 +2927,11 @@ function SiteCanvas({
   // trigger and idle state stay as a floating overlay over the seam.
   const isGenAt = (idx: number) =>
     keepDividerOpen === idx ||
+    // Hold the gap open during the pre-flight evaluator and the
+    // clarifying-questions step so the divider feels committed from the
+    // moment the user hits submit — even before generation has started.
+    evaluatingDividerIndex === idx ||
+    clarifyingState?.dividerIndex === idx ||
     (activeDividerIndex === idx && (isGenerating || ideas.length > 0 || ideaError != null))
   const splitMode0 = isGenAt(0)
   const splitMode1 = isGenAt(1)
@@ -3275,7 +3349,15 @@ function SiteCanvas({
               {splitMode && (
                 keepDividerOpen === idx
                   ? <KeepOpenPlaceholder />
-                  : buildGenerationContent(idx, <IdeaCarousel
+                  : clarifyingState?.dividerIndex === idx
+                    ? <ClarifyingQuestions
+                        questions={clarifyingState.questions}
+                        onComplete={onClarifyingComplete}
+                        onCancel={onClarifyingCancel}
+                      />
+                    : evaluatingDividerIndex === idx && !isGenerating && ideas.length === 0
+                      ? <div /> /* Empty gap during the eval window — the divider's orb already shows "thinking" thanks to the GSD state machine, so no inner indicator needed. */
+                      : buildGenerationContent(idx, <IdeaCarousel
                       palette={palette}
                       buttonPack={buttonPack}
                       ideas={ideas}

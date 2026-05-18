@@ -1,0 +1,315 @@
+import { useState, useRef, useEffect } from 'react'
+import type { ClarifyingQuestion, ClarifyingAnswer } from '../../hooks/usePromptEvaluation'
+
+// Editor product chrome — Clarkson is the prototype's UI font on every branch,
+// independent of which site's content is being generated inside the iframe.
+const CLARKSON = 'Clarkson, "Helvetica Neue", Helvetica, Arial, sans-serif'
+
+interface ClarifyingQuestionsProps {
+  questions: ClarifyingQuestion[]
+  onComplete: (answers: ClarifyingAnswer[]) => void
+  onCancel: () => void
+}
+
+/**
+ * Step-through clarifying questions UI. Designed to sit inside the
+ * GenerateSectionDivider's 350px split gap — once answers complete, the
+ * parent swaps this component out for the IdeaCarousel (replace-in-place,
+ * not stacked).
+ *
+ * The flow:
+ *   - One question on screen at a time, 600px max-width, centered.
+ *   - Options render as full-width rows with hover scrim; click to advance.
+ *   - If `allowCustom`, an inline text input below the options accepts free-form
+ *     answers (Enter or chevron-click to submit).
+ *   - Footer: back (faded when at step 1) — uppercase "1 OF N" counter — skip.
+ *   - 200ms slide between steps (left when advancing, right when going back).
+ *   - 320ms scale-from-0.97 entrance on initial mount.
+ */
+export default function ClarifyingQuestions({
+  questions,
+  onComplete,
+  onCancel,
+}: ClarifyingQuestionsProps) {
+  const [currentStep, setCurrentStep] = useState(0)
+  const [answers, setAnswers] = useState<ClarifyingAnswer[]>([])
+  const [customText, setCustomText] = useState('')
+  const [direction, setDirection] = useState<'forward' | 'back'>('forward')
+  const [isAnimating, setIsAnimating] = useState(false)
+  const customInputRef = useRef<HTMLInputElement>(null)
+
+  const total = questions.length
+  const question = questions[currentStep]
+
+  useEffect(() => {
+    setCustomText('')
+  }, [currentStep])
+
+  // Esc dismisses the whole sequence. The parent reopens the prompt pill so
+  // the user can revise their prompt instead of forcing them through Qs.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onCancel()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onCancel])
+
+  const advance = (answer: ClarifyingAnswer) => {
+    if (isAnimating) return
+    const next = [...answers]
+    next[currentStep] = answer
+    setAnswers(next)
+
+    if (currentStep + 1 >= total) {
+      // Backfill any skipped/un-reached questions as skipped so the parent
+      // always receives one answer per question.
+      const final = questions.map((q, i) =>
+        next[i] || { question: q.question, answer: '', skipped: true }
+      )
+      onComplete(final)
+    } else {
+      setDirection('forward')
+      setIsAnimating(true)
+      setTimeout(() => {
+        setCurrentStep(prev => prev + 1)
+        setIsAnimating(false)
+      }, 200)
+    }
+  }
+
+  const selectOption = (option: string) => {
+    if (!question) return
+    advance({ question: question.question, answer: option, skipped: false })
+  }
+
+  const submitCustom = () => {
+    if (!customText.trim() || !question) return
+    advance({ question: question.question, answer: customText.trim(), skipped: false })
+  }
+
+  const skip = () => {
+    if (!question) return
+    advance({ question: question.question, answer: '', skipped: true })
+  }
+
+  const goBack = () => {
+    if (currentStep <= 0) return
+    setDirection('back')
+    setIsAnimating(true)
+    setTimeout(() => {
+      setCurrentStep(prev => prev - 1)
+      setIsAnimating(false)
+    }, 200)
+  }
+
+  if (!question) return null
+
+  const slideStyle: React.CSSProperties = {
+    opacity: isAnimating ? 0 : 1,
+    transform: isAnimating
+      ? `translateX(${direction === 'forward' ? '-24px' : '24px'})`
+      : 'translateX(0)',
+    transition: 'opacity 200ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+  }
+
+  return (
+    <div
+      data-clarifying
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '24px 32px',
+        boxSizing: 'border-box',
+        animation: 'clarifyEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both',
+      }}
+    >
+      <div style={{ width: '100%', maxWidth: 600, ...slideStyle }}>
+        <p style={{
+          fontFamily: CLARKSON,
+          fontSize: 15,
+          fontWeight: 500,
+          color: '#0E0E0E',
+          lineHeight: '22px',
+          margin: '0 0 16px 0',
+        }}>
+          {question.question}
+        </p>
+
+        {question.options.map((option, i) => (
+          <AnswerRow key={i} label={option} onClick={() => selectOption(option)} />
+        ))}
+
+        {question.allowCustom && (
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            borderBottom: '1px solid rgba(0,0,0,0.08)',
+            padding: '12px 0',
+          }}>
+            <input
+              ref={customInputRef}
+              type="text"
+              value={customText}
+              onChange={e => setCustomText(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') submitCustom() }}
+              placeholder="Type something else…"
+              style={{
+                flex: 1,
+                border: 'none',
+                outline: 'none',
+                background: 'transparent',
+                fontFamily: CLARKSON,
+                fontSize: 13,
+                fontWeight: 400,
+                color: '#0E0E0E',
+                minWidth: 0,
+              }}
+            />
+            <button
+              onClick={submitCustom}
+              disabled={!customText.trim()}
+              aria-label="Submit answer"
+              style={{
+                width: 24,
+                height: 24,
+                border: 'none',
+                background: 'transparent',
+                cursor: customText.trim() ? 'pointer' : 'default',
+                padding: 0,
+                opacity: customText.trim() ? 0.55 : 0.18,
+                transition: 'opacity 200ms ease',
+                fontSize: 16,
+                color: '#0E0E0E',
+                lineHeight: 1,
+              }}
+              onMouseEnter={e => { if (customText.trim()) e.currentTarget.style.opacity = '0.85' }}
+              onMouseLeave={e => { if (customText.trim()) e.currentTarget.style.opacity = '0.55' }}
+            >
+              →
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 14,
+        marginTop: 18,
+      }}>
+        <FooterButton
+          glyph="←"
+          ariaLabel="Previous question"
+          disabled={currentStep === 0}
+          onClick={goBack}
+        />
+        <span style={{
+          fontFamily: CLARKSON,
+          fontSize: 10,
+          fontWeight: 600,
+          letterSpacing: '0.12em',
+          color: '#999',
+          textTransform: 'uppercase',
+          userSelect: 'none',
+        }}>
+          {currentStep + 1} of {total}
+        </span>
+        <FooterButton
+          glyph="→"
+          ariaLabel="Skip question"
+          onClick={skip}
+        />
+      </div>
+
+      <style>{`
+        @keyframes clarifyEnter {
+          from { opacity: 0; transform: scale(0.97); }
+          to { opacity: 1; transform: scale(1); }
+        }
+      `}</style>
+    </div>
+  )
+}
+
+function AnswerRow({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        width: '100%',
+        border: 'none',
+        borderBottom: '1px solid rgba(0,0,0,0.08)',
+        background: 'transparent',
+        padding: '12px 4px',
+        cursor: 'pointer',
+        transition: 'background 160ms ease, padding 160ms ease',
+        fontFamily: CLARKSON,
+        fontSize: 13,
+        fontWeight: 400,
+        color: '#0E0E0E',
+        textAlign: 'left',
+        lineHeight: '18px',
+      }}
+      onMouseEnter={e => {
+        e.currentTarget.style.background = 'rgba(0,0,0,0.04)'
+        e.currentTarget.style.paddingLeft = '8px'
+      }}
+      onMouseLeave={e => {
+        e.currentTarget.style.background = 'transparent'
+        e.currentTarget.style.paddingLeft = '4px'
+      }}
+    >
+      <span>{label}</span>
+      <span style={{ fontSize: 14, opacity: 0.35, flexShrink: 0, marginLeft: 12 }}>→</span>
+    </button>
+  )
+}
+
+function FooterButton({
+  glyph,
+  ariaLabel,
+  disabled,
+  onClick,
+}: {
+  glyph: string
+  ariaLabel: string
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      style={{
+        width: 22,
+        height: 22,
+        border: 'none',
+        background: 'transparent',
+        cursor: disabled ? 'default' : 'pointer',
+        opacity: disabled ? 0 : 0.4,
+        pointerEvents: disabled ? 'none' : 'auto',
+        transition: 'opacity 200ms ease',
+        fontSize: 14,
+        color: '#0E0E0E',
+        lineHeight: 1,
+        padding: 0,
+      }}
+      onMouseEnter={e => { if (!disabled) e.currentTarget.style.opacity = '0.7' }}
+      onMouseLeave={e => { if (!disabled) e.currentTarget.style.opacity = '0.4' }}
+    >
+      {glyph}
+    </button>
+  )
+}
