@@ -136,11 +136,18 @@ export default function ClarifyingQuestions({
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '24px 32px',
+        padding: '24px 0',
         boxSizing: 'border-box',
       }}
     >
-      <div style={{ width: '100%', maxWidth: 600, ...slideStyle }}>
+      {/*
+        Width-matched to the chat pill below (560px). Internal content
+        inset to 21px so question text left-aligns with the `+` glyph
+        inside the pill, and the row → arrows right-align with the
+        submit glyph at right:21. Divider lines span the full 560px
+        (chat-window overall size) per the design direction.
+      */}
+      <div style={{ width: '100%', maxWidth: 560, ...slideStyle }}>
         <p style={{
           fontFamily: CLARKSON,
           fontSize: 15,
@@ -148,6 +155,7 @@ export default function ClarifyingQuestions({
           color: '#0E0E0E',
           lineHeight: '22px',
           margin: '0 0 16px 0',
+          paddingLeft: 21,
           ...stagger(250),
         }}>
           {question.question}
@@ -167,7 +175,7 @@ export default function ClarifyingQuestions({
             display: 'flex',
             alignItems: 'center',
             borderBottom: '1px solid rgba(0,0,0,0.08)',
-            padding: '12px 0',
+            padding: '12px 21px',
             ...stagger(310 + question.options.length * 60),
           }}>
             <input
@@ -276,7 +284,11 @@ function AnswerRow({
         border: 'none',
         borderBottom: '1px solid rgba(0,0,0,0.08)',
         background: 'transparent',
-        padding: '12px 4px',
+        // 21px insets match the chat pill below: text left-aligns with
+        // the `+` glyph (pill left:6 + button-pad 15 = 21), arrow
+        // right-aligns with the submit glyph. Hover shifts text +4px
+        // for tactility — base 21, hover 25.
+        padding: '12px 21px',
         cursor: 'pointer',
         transition: 'background 160ms ease, padding 160ms ease',
         fontFamily: CLARKSON,
@@ -289,11 +301,11 @@ function AnswerRow({
       }}
       onMouseEnter={e => {
         e.currentTarget.style.background = 'rgba(0,0,0,0.04)'
-        e.currentTarget.style.paddingLeft = '8px'
+        e.currentTarget.style.paddingLeft = '25px'
       }}
       onMouseLeave={e => {
         e.currentTarget.style.background = 'transparent'
-        e.currentTarget.style.paddingLeft = '4px'
+        e.currentTarget.style.paddingLeft = '21px'
       }}
     >
       <span>{label}</span>
