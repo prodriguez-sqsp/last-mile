@@ -295,7 +295,17 @@ function AnswerRow({
         alignItems: 'center',
         justifyContent: 'space-between',
         width: '100%',
+        // `border: none` alone isn't enough on some UA stylesheets —
+        // a faint inner border / focus ring can still draw, and with
+        // border-radius: 9999 it traces the pill shape (the curved
+        // "divider lines" the user reported). Layer the suppressors:
+        // appearance to kill native button chrome, outline + boxShadow
+        // to kill any focus or default ring.
+        appearance: 'none',
+        WebkitAppearance: 'none',
         border: 'none',
+        outline: 'none',
+        boxShadow: 'none',
         // Pill shape — fills in on hover with the chat-window's
         // hover tint, no resting divider. Border-radius is always
         // set so the bg fade reveals the rounded caps cleanly.
