@@ -824,10 +824,22 @@ export default function App() {
     setKeepDividerOpen(null)
     dismissPanelRef.current?.()
 
-    // Open the divider gap immediately so the submit feels committed even
-    // before we know whether we'll need to clarify. The gap renders an
-    // empty surface during the ~1s evaluator window, then either fills
-    // with questions or hands off to the IdeaCarousel.
+    // Wipe-out semantics: a follow-up submit from the "Craft something
+    // else" pill replaces whatever pipeline state is currently in this
+    // gap — half-answered clarifying questions, in-flight generation,
+    // completed thumbnails. Clearing both pieces here makes isGenAt(idx)
+    // return false, the gap closes (350 → 0), and the GSD orb collapses
+    // back to seam thinking-pose before re-running the eval below. The
+    // GSD's handleSubmit already imperatively sets chatState to
+    // 'collapsing' so the pill chrome shrinks in parallel.
+    setClarifyingState(null)
+    dismissIdeas(dividerIndex)
+
+    // The gap will re-open once we know what to show — either when
+    // setClarifyingState fires below (questions) or when generateIdeas
+    // flips isGenerating to true (thumbnails). During the eval window
+    // itself, isGenAt is false so the gap stays closed and the orb
+    // covers the latency in thinking pose at the seam.
     setEvaluatingDividerIndex(dividerIndex)
 
     const result = await evaluatePrompt(prompt)
@@ -847,7 +859,7 @@ export default function App() {
       setEvaluatingDividerIndex(null)
       generateIdeas(prompt, dividerIndex)
     }
-  }, [generateIdeas, evaluatePrompt])
+  }, [generateIdeas, evaluatePrompt, dismissIdeas])
 
   const handleClarifyingComplete = useCallback((answers: ClarifyingAnswer[]) => {
     const pending = clarifyingState
