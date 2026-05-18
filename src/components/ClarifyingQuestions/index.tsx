@@ -202,15 +202,23 @@ export default function ClarifyingQuestions({
               disabled={!customText.trim()}
               aria-label="Submit answer"
               style={{
+                // 24×24 hit area preserved, but the glyph itself is
+                // right-aligned within the button so its right edge
+                // lands at x=539 — same as the AnswerRow → arrows
+                // above. Default `text-align: center` would shift it
+                // ~6px left of the others and break vertical alignment.
                 width: 24,
                 height: 24,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
                 border: 'none',
                 background: 'transparent',
                 cursor: customText.trim() ? 'pointer' : 'default',
                 padding: 0,
-                opacity: customText.trim() ? 0.55 : 0.18,
+                opacity: customText.trim() ? 0.55 : 0.35,
                 transition: 'opacity 200ms ease',
-                fontSize: 16,
+                fontSize: 14,
                 color: '#0E0E0E',
                 lineHeight: 1,
               }}
