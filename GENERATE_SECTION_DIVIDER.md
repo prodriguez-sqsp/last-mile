@@ -123,6 +123,43 @@ useEffect(() => {
 }, [splitMode1ForAnchor])
 ```
 
+#### ⚠️ INVARIANT — keep `splitMode1ForAnchor` in lockstep with `isGenAt(1)`
+
+**The orb (and chat pill) MUST track the lower section's seam during every
+gap-open animation, including any new ones added later.** The orb's
+position is read from `--gsd-d1-anchor-y`, which only updates while the
+rAF loop is running, which only runs while `splitMode1ForAnchor` is true.
+
+Two conditions in App.tsx control gap behavior — they must mirror each
+other:
+
+| Gate | Drives | If it's true, the gap is open |
+| ---- | ------ | ----------------------------- |
+| `isGenAt(1)` | The gap's `height: splitMode ? 350 : 0` | The lower section is pushed down |
+| `splitMode1ForAnchor` | The 600ms rAF re-measure loop | The orb tracks the moving lower section's top |
+
+**Every condition you add to `isGenAt(1)` MUST also be added to
+`splitMode1ForAnchor`.** Otherwise the gap opens (lower section moves
+down) but the rAF loop never fires, the anchor CSS var stays at the
+pre-split y, and the orb sits at the original seam — visually "stuck
+to the upper section's bottom edge" while the lower section drifts
+away below it.
+
+Conditions currently mirrored between the two:
+- `keepDividerOpen === 1`
+- `clarifyingState?.dividerIndex === 1` (clarifying-questions step)
+- `activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError != null)`
+
+If you introduce a new state that opens the gap (preview holds, follow-up
+flows, new pre-flight steps, debug freeze, etc.), add it to **both**.
+Tests for this are visual: open the gap, watch the orb during the 400ms
+height-transition — it should glide with the lower section, not snap or
+sit still.
+
+Divider 0 / 2 / 3 use the shared `useDividerAnchor` helper which today
+only re-measures on scroll/resize, not on gap-open. If those dividers
+ever animate their gaps, port this same rAF pattern (and invariant) over.
+
 ### 5. MutationObserver-driven `effectiveSubmitActive`
 
 Hovering a starter chip ghost-types the verbose prompt into the textarea.
