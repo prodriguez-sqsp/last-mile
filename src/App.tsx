@@ -1588,6 +1588,55 @@ function KeepOpenPlaceholder() {
   return <div ref={ref} />
 }
 
+/**
+ * Placeholder rendered in the divider gap during the ~1–3s window between
+ * the user hitting submit and the prompt evaluator returning a verdict.
+ * Without this, the gap reads as dead air. Clarkson product chrome (same
+ * font as the ClarifyingQuestions UI that may follow).
+ */
+function EvaluatingPlaceholder() {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        animation: 'evalPlaceholderFadeIn 240ms ease both 80ms',
+        opacity: 0,
+      }}
+    >
+      <span
+        style={{
+          fontFamily: 'Clarkson, "Helvetica Neue", Helvetica, Arial, sans-serif',
+          fontSize: 11,
+          fontWeight: 600,
+          letterSpacing: '0.12em',
+          color: '#999',
+          textTransform: 'uppercase',
+          userSelect: 'none',
+        }}
+      >
+        Reading your prompt
+        <span className="eval-dots">…</span>
+      </span>
+      <style>{`
+        @keyframes evalPlaceholderFadeIn { to { opacity: 1; } }
+        @keyframes evalDotsPulse {
+          0%, 60%, 100% { opacity: 0.4; }
+          30% { opacity: 1; }
+        }
+        .eval-dots {
+          display: inline-block;
+          margin-left: 2px;
+          animation: evalDotsPulse 1.2s ease-in-out infinite;
+        }
+      `}</style>
+    </div>
+  )
+}
+
 function ChipButton({ label, hoverLabel, pulsing, onClick }: {
   label: string
   hoverLabel?: string
@@ -3356,7 +3405,7 @@ function SiteCanvas({
                         onCancel={onClarifyingCancel}
                       />
                     : evaluatingDividerIndex === idx && !isGenerating && ideas.length === 0
-                      ? <div /> /* Empty gap during the eval window — the divider's orb already shows "thinking" thanks to the GSD state machine, so no inner indicator needed. */
+                      ? <EvaluatingPlaceholder />
                       : buildGenerationContent(idx, <IdeaCarousel
                       palette={palette}
                       buttonPack={buttonPack}
