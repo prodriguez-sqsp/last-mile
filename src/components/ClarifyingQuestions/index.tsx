@@ -133,7 +133,7 @@ export default function ClarifyingQuestions({
           Inner div carries the stagger entrance animation, which finishes
           at translateY(0) of its own and so can't compete with the lift.
         */}
-        <div style={{ transform: 'translateY(-22px)', margin: '0 0 12px 0' }}>
+        <div style={{ transform: 'translateY(-11px)', margin: '0 0 12px 0' }}>
           <div style={{
             fontFamily: CLARKSON,
             fontSize: 10,
