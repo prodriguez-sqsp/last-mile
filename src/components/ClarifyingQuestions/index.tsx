@@ -18,13 +18,14 @@ interface ClarifyingQuestionsProps {
  * not stacked).
  *
  * The flow:
- *   - One question on screen at a time, 600px max-width, centered.
- *   - Options render as full-width rows with hover scrim; click to advance.
+ *   - "1 OF N" counter at the top (small uppercase Clarkson, mid-gray).
+ *   - One question on screen at a time, 560px max-width, centered.
+ *   - Options render as pill-shaped hover rows; click to advance.
  *   - If `allowCustom`, an inline text input below the options accepts free-form
  *     answers (Enter or chevron-click to submit).
- *   - Footer: back (faded when at step 1) — uppercase "1 OF N" counter — skip.
- *   - 200ms slide between steps (left when advancing, right when going back).
- *   - 320ms scale-from-0.97 entrance on initial mount.
+ *   - 200ms forward-slide between steps. No back/skip — picking an
+ *     option (or typing custom) is the only path forward; Esc cancels.
+ *   - Per-element stagger entrance on first appearance.
  */
 export default function ClarifyingQuestions({
   questions,
@@ -34,7 +35,6 @@ export default function ClarifyingQuestions({
   const [currentStep, setCurrentStep] = useState(0)
   const [answers, setAnswers] = useState<ClarifyingAnswer[]>([])
   const [customText, setCustomText] = useState('')
-  const [direction, setDirection] = useState<'forward' | 'back'>('forward')
   const [isAnimating, setIsAnimating] = useState(false)
   const customInputRef = useRef<HTMLInputElement>(null)
 
@@ -65,14 +65,8 @@ export default function ClarifyingQuestions({
     setAnswers(next)
 
     if (currentStep + 1 >= total) {
-      // Backfill any skipped/un-reached questions as skipped so the parent
-      // always receives one answer per question.
-      const final = questions.map((q, i) =>
-        next[i] || { question: q.question, answer: '', skipped: true }
-      )
-      onComplete(final)
+      onComplete(next)
     } else {
-      setDirection('forward')
       setIsAnimating(true)
       setTimeout(() => {
         setCurrentStep(prev => prev + 1)
@@ -91,28 +85,13 @@ export default function ClarifyingQuestions({
     advance({ question: question.question, answer: customText.trim(), skipped: false })
   }
 
-  const skip = () => {
-    if (!question) return
-    advance({ question: question.question, answer: '', skipped: true })
-  }
-
-  const goBack = () => {
-    if (currentStep <= 0) return
-    setDirection('back')
-    setIsAnimating(true)
-    setTimeout(() => {
-      setCurrentStep(prev => prev - 1)
-      setIsAnimating(false)
-    }, 200)
-  }
-
   if (!question) return null
 
+  // Step-transition: outgoing content slides left + fades; new step slides
+  // in from the right. Direction is always forward — there's no back arrow.
   const slideStyle: React.CSSProperties = {
     opacity: isAnimating ? 0 : 1,
-    transform: isAnimating
-      ? `translateX(${direction === 'forward' ? '-24px' : '24px'})`
-      : 'translateX(0)',
+    transform: isAnimating ? 'translateX(-24px)' : 'translateX(0)',
     transition: 'opacity 200ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
   }
 
@@ -148,6 +127,21 @@ export default function ClarifyingQuestions({
         (chat-window overall size) per the design direction.
       */}
       <div style={{ width: '100%', maxWidth: 560, ...slideStyle }}>
+        <div style={{
+          fontFamily: CLARKSON,
+          fontSize: 10,
+          fontWeight: 600,
+          letterSpacing: '0.12em',
+          color: '#999',
+          textTransform: 'uppercase',
+          userSelect: 'none',
+          paddingLeft: 21,
+          margin: '0 0 12px 0',
+          ...stagger(200),
+        }}>
+          {currentStep + 1} of {total}
+        </div>
+
         <p style={{
           fontFamily: CLARKSON,
           fontSize: 15,
@@ -156,7 +150,7 @@ export default function ClarifyingQuestions({
           lineHeight: '22px',
           margin: '0 0 16px 0',
           paddingLeft: 21,
-          ...stagger(250),
+          ...stagger(280),
         }}>
           {question.question}
         </p>
@@ -165,7 +159,7 @@ export default function ClarifyingQuestions({
           <AnswerRow
             key={i}
             label={option}
-            enterStyle={stagger(310 + i * 60)}
+            enterStyle={stagger(340 + i * 60)}
             onClick={() => selectOption(option)}
           />
         ))}
@@ -179,7 +173,7 @@ export default function ClarifyingQuestions({
               padding: '16px 21px',
               marginBottom: 6,
               transition: 'background 160ms ease',
-              ...stagger(310 + question.options.length * 60),
+              ...stagger(340 + question.options.length * 60),
             }}
             onMouseEnter={e => { e.currentTarget.style.background = 'rgba(0,0,0,0.04)' }}
             onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
@@ -235,37 +229,6 @@ export default function ClarifyingQuestions({
             </button>
           </div>
         )}
-      </div>
-
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 14,
-        marginTop: 18,
-        ...stagger(310 + question.options.length * 60 + (question.allowCustom ? 60 : 0)),
-      }}>
-        <FooterButton
-          glyph="←"
-          ariaLabel="Previous question"
-          disabled={currentStep === 0}
-          onClick={goBack}
-        />
-        <span style={{
-          fontFamily: CLARKSON,
-          fontSize: 10,
-          fontWeight: 600,
-          letterSpacing: '0.12em',
-          color: '#999',
-          textTransform: 'uppercase',
-          userSelect: 'none',
-        }}>
-          {currentStep + 1} of {total}
-        </span>
-        <FooterButton
-          glyph="→"
-          ariaLabel="Skip question"
-          onClick={skip}
-        />
       </div>
 
       <style>{`
@@ -348,40 +311,3 @@ function AnswerRow({
   )
 }
 
-function FooterButton({
-  glyph,
-  ariaLabel,
-  disabled,
-  onClick,
-}: {
-  glyph: string
-  ariaLabel: string
-  disabled?: boolean
-  onClick: () => void
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={ariaLabel}
-      style={{
-        width: 22,
-        height: 22,
-        border: 'none',
-        background: 'transparent',
-        cursor: disabled ? 'default' : 'pointer',
-        opacity: disabled ? 0 : 0.4,
-        pointerEvents: disabled ? 'none' : 'auto',
-        transition: 'opacity 200ms ease',
-        fontSize: 14,
-        color: '#0E0E0E',
-        lineHeight: 1,
-        padding: 0,
-      }}
-      onMouseEnter={e => { if (!disabled) e.currentTarget.style.opacity = '0.7' }}
-      onMouseLeave={e => { if (!disabled) e.currentTarget.style.opacity = '0.4' }}
-    >
-      {glyph}
-    </button>
-  )
-}
