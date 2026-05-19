@@ -310,11 +310,15 @@ function AnswerRow({
       }}
       onMouseEnter={e => {
         e.currentTarget.style.background = 'rgba(0,0,0,0.04)'
+        // Symmetric +4px inward shift on both ends: text moves right,
+        // arrow moves left. Reads as the row "tightening" on hover.
         e.currentTarget.style.paddingLeft = '25px'
+        e.currentTarget.style.paddingRight = '25px'
       }}
       onMouseLeave={e => {
         e.currentTarget.style.background = 'transparent'
         e.currentTarget.style.paddingLeft = '21px'
+        e.currentTarget.style.paddingRight = '21px'
       }}
     >
       <span>{label}</span>
