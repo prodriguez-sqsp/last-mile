@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { EditIcon } from 'site-builder-foundation'
 import type { ClarifyingQuestion, ClarifyingAnswer } from '../../hooks/usePromptEvaluation'
 
 // Editor product chrome — Clarkson is the prototype's UI font on every branch,
@@ -216,11 +217,9 @@ export default function ClarifyingQuestions({
               disabled={!customText.trim()}
               aria-label="Submit answer"
               style={{
-                // 24×24 hit area preserved, but the glyph itself is
-                // right-aligned within the button so its right edge
-                // lands at x=539 — same as the AnswerRow → arrows
-                // above. Default `text-align: center` would shift it
-                // ~6px left of the others and break vertical alignment.
+                // 24×24 hit area; EditIcon scales to fill a 14×14 inner
+                // box that's right-aligned so its right edge lands at
+                // x=539 — same as the AnswerRow → arrows above.
                 width: 24,
                 height: 24,
                 display: 'flex',
@@ -232,14 +231,14 @@ export default function ClarifyingQuestions({
                 padding: 0,
                 opacity: customText.trim() ? 0.55 : 0.35,
                 transition: 'opacity 200ms ease',
-                fontSize: 14,
                 color: '#0E0E0E',
-                lineHeight: 1,
               }}
               onMouseEnter={e => { if (customText.trim()) e.currentTarget.style.opacity = '0.85' }}
               onMouseLeave={e => { if (customText.trim()) e.currentTarget.style.opacity = '0.55' }}
             >
-              →
+              <div style={{ width: 14, height: 14, display: 'flex' }}>
+                <EditIcon />
+              </div>
             </button>
           </div>
         )}
