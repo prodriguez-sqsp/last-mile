@@ -136,10 +136,10 @@ export default function ClarifyingQuestions({
           textTransform: 'uppercase',
           userSelect: 'none',
           paddingLeft: 21,
-          // Sit 11px higher than the natural flex-centered block, so
+          // Sit 22px higher than the natural flex-centered block, so
           // the counter reads as an overline floating above the
           // question rather than a stacked label.
-          margin: '-11px 0 12px 0',
+          margin: '-22px 0 12px 0',
           ...stagger(200),
         }}>
           {currentStep + 1} of {total}
