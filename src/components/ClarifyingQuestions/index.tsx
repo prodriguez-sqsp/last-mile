@@ -130,13 +130,16 @@ export default function ClarifyingQuestions({
         <div style={{
           fontFamily: CLARKSON,
           fontSize: 10,
-          fontWeight: 600,
+          fontWeight: 400,
           letterSpacing: '0.12em',
           color: '#999',
           textTransform: 'uppercase',
           userSelect: 'none',
           paddingLeft: 21,
-          margin: '0 0 12px 0',
+          // Sit 11px higher than the natural flex-centered block, so
+          // the counter reads as an overline floating above the
+          // question rather than a stacked label.
+          margin: '-11px 0 12px 0',
           ...stagger(200),
         }}>
           {currentStep + 1} of {total}
