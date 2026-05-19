@@ -186,7 +186,6 @@ export default function ClarifyingQuestions({
               borderRadius: 9999,
               padding: '0 21px',
               minHeight: 57,
-              marginBottom: 6,
               transition: 'background 160ms ease',
               ...stagger(340 + question.options.length * 60),
             }}
@@ -299,11 +298,6 @@ function AnswerRow({
         // default rendering). Without this, options would render
         // ~50px while the custom row renders ~57px — visible mismatch.
         minHeight: 57,
-        // Vertical rhythm between adjacent pill-shaped rows. Replaces
-        // the divider line — needs enough breathing room that the
-        // rows read as discrete items, but tight enough that they
-        // still feel like one cluster pointing at the chat pill below.
-        marginBottom: 6,
         cursor: 'pointer',
         transition: 'background 160ms ease, padding 160ms ease',
         fontFamily: CLARKSON,
