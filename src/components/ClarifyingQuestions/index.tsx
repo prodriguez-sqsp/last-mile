@@ -114,8 +114,14 @@ export default function ClarifyingQuestions({
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        justifyContent: 'center',
-        padding: '24px 0',
+        // Bottom-anchored: content sits a fixed distance above the
+        // chat pill regardless of content height. Pill is 54px tall
+        // and anchored to the gap's bottom edge, so padding-bottom
+        // of (pill height + desired margin above pill) locks the
+        // distance between the last answer row and the pill's top
+        // edge. 54 + 8 = 62 → ~8px of clean air between them.
+        justifyContent: 'flex-end',
+        padding: '24px 0 62px 0',
         boxSizing: 'border-box',
       }}
     >
