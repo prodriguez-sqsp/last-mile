@@ -135,7 +135,7 @@ export default function ClarifyingQuestions({
         */}
         <div style={{
           position: 'absolute',
-          top: -11,
+          top: -28,
           left: 0,
           fontFamily: CLARKSON,
           fontSize: 10,
