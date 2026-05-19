@@ -127,22 +127,26 @@ export default function ClarifyingQuestions({
         (chat-window overall size) per the design direction.
       */}
       <div style={{ width: '100%', maxWidth: 560, ...slideStyle }}>
-        <div style={{
-          fontFamily: CLARKSON,
-          fontSize: 10,
-          fontWeight: 400,
-          letterSpacing: '0.12em',
-          color: '#999',
-          textTransform: 'uppercase',
-          userSelect: 'none',
-          paddingLeft: 21,
-          // Sit 22px higher than the natural flex-centered block, so
-          // the counter reads as an overline floating above the
-          // question rather than a stacked label.
-          margin: '-22px 0 12px 0',
-          ...stagger(200),
-        }}>
-          {currentStep + 1} of {total}
+        {/*
+          Outer wrapper carries the visual lift (translateY) — keeps the
+          layout box in place so the question + options below don't shift.
+          Inner div carries the stagger entrance animation, which finishes
+          at translateY(0) of its own and so can't compete with the lift.
+        */}
+        <div style={{ transform: 'translateY(-22px)', margin: '0 0 12px 0' }}>
+          <div style={{
+            fontFamily: CLARKSON,
+            fontSize: 10,
+            fontWeight: 400,
+            letterSpacing: '0.12em',
+            color: '#999',
+            textTransform: 'uppercase',
+            userSelect: 'none',
+            paddingLeft: 21,
+            ...stagger(200),
+          }}>
+            {currentStep + 1} of {total}
+          </div>
         </div>
 
         <p style={{
