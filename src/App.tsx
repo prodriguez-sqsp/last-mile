@@ -3369,15 +3369,17 @@ function SiteCanvas({
             <div style={{
               // 350 is sized for the IdeaCarousel (3 thumbnails). The
               // clarifying-questions stack is taller — question heading
-              // + 3 option rows (~50px each) + custom-input row + footer.
-              // 420 gives it the same outer breathing room (~24px+) at
-              // top and bottom that 350 gives the carousel. The gap
+              // + 3 option rows (~50px each) + custom-input row. 396
+              // brings the chat pill (56px above the seam) up close
+              // enough to the last answer row that the cluster reads
+              // as one lockup, while still leaving comfortable
+              // breathing room above the question. The gap
               // height-transitions smoothly between the two on the
               // clarifying → generating handoff via the same 400ms cubic.
               height: isPreviewingAt(idx)
                 ? previewModeGapTarget
                 : (clarifyingState?.dividerIndex === idx
-                    ? 420
+                    ? 396
                     : (splitMode ? 350 : 0)),
               overflow: 'hidden',
               position: 'relative',
