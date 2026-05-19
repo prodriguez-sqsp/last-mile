@@ -180,17 +180,14 @@ export default function ClarifyingQuestions({
 
         {question.allowCustom && (
           <div
+            className="clarify-custom-row"
             style={{
               display: 'flex',
               alignItems: 'center',
               borderRadius: 9999,
-              padding: '0 21px',
               minHeight: 57,
-              transition: 'background 160ms ease',
               ...stagger(340 + question.options.length * 60),
             }}
-            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(0,0,0,0.04)' }}
-            onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
           >
             <input
               ref={customInputRef}
@@ -212,14 +209,16 @@ export default function ClarifyingQuestions({
               }}
             />
             <button
+              className="clarify-custom-arrow"
+              data-active={customText.trim() ? 'true' : undefined}
               onClick={submitCustom}
               disabled={!customText.trim()}
               aria-label="Submit answer"
               style={{
-                // 24×24 hit area always present; the → glyph only
-                // renders when the user has typed something. Empty by
-                // default — no glyph competing with the option-row
-                // arrows when there's nothing to submit.
+                // 24×24 hit area always present. Opacity is controlled
+                // entirely by the CSS rules below — invisible at rest,
+                // disabled-gray on row hover, dark when there's text
+                // (active), darker on button hover.
                 width: 24,
                 height: 24,
                 display: 'flex',
@@ -229,16 +228,10 @@ export default function ClarifyingQuestions({
                 background: 'transparent',
                 cursor: customText.trim() ? 'pointer' : 'default',
                 padding: 0,
-                // Fade the arrow in/out via opacity so its appearance
-                // feels considered rather than popping in.
-                opacity: customText.trim() ? 0.55 : 0,
-                transition: 'opacity 200ms ease',
                 fontSize: 14,
                 color: '#0E0E0E',
                 lineHeight: 1,
               }}
-              onMouseEnter={e => { if (customText.trim()) e.currentTarget.style.opacity = '0.85' }}
-              onMouseLeave={e => { if (customText.trim()) e.currentTarget.style.opacity = '0.55' }}
             >
               →
             </button>
@@ -250,6 +243,41 @@ export default function ClarifyingQuestions({
         @keyframes clarifyElementIn {
           from { opacity: 0; transform: translateY(8px); }
           to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Custom-input row — pill-shaped hover w/ symmetric +4px
+           inward indent (mirrors AnswerRow). Padding is owned by
+           the rule (not inline) so the :hover selector can change
+           it without specificity wars with inline styles. */
+        .clarify-custom-row {
+          padding-left: 21px;
+          padding-right: 21px;
+          background: transparent;
+          transition: background 160ms ease, padding 160ms ease;
+        }
+        .clarify-custom-row:hover {
+          background: rgba(0,0,0,0.04);
+          padding-left: 25px;
+          padding-right: 25px;
+        }
+
+        /* → arrow has four states driven by row-hover + data-active.
+           - rest, empty:   invisible
+           - hover, empty:  faint gray (disabled hint)
+           - rest, active:  dark (user has typed)
+           - hover, active: darker still */
+        .clarify-custom-arrow {
+          opacity: 0;
+          transition: opacity 200ms ease;
+        }
+        .clarify-custom-row:hover .clarify-custom-arrow {
+          opacity: 0.25;
+        }
+        .clarify-custom-arrow[data-active="true"] {
+          opacity: 0.55;
+        }
+        .clarify-custom-row:hover .clarify-custom-arrow[data-active="true"] {
+          opacity: 0.85;
         }
       `}</style>
     </div>
