@@ -126,27 +126,28 @@ export default function ClarifyingQuestions({
         submit glyph at right:21. Divider lines span the full 560px
         (chat-window overall size) per the design direction.
       */}
-      <div style={{ width: '100%', maxWidth: 560, ...slideStyle }}>
+      <div style={{ position: 'relative', width: '100%', maxWidth: 560, ...slideStyle }}>
         {/*
-          Outer wrapper carries the visual lift (translateY) — keeps the
-          layout box in place so the question + options below don't shift.
-          Inner div carries the stagger entrance animation, which finishes
-          at translateY(0) of its own and so can't compete with the lift.
+          Counter is `position: absolute` so it sits at a precise Y
+          near the top of the lockup WITHOUT contributing height to
+          the flex-centered column below. Adjust `top` to move just
+          the counter; question/options stay anchored.
         */}
-        <div style={{ transform: 'translateY(-11px)', margin: '0 0 12px 0' }}>
-          <div style={{
-            fontFamily: CLARKSON,
-            fontSize: 10,
-            fontWeight: 400,
-            letterSpacing: '0.12em',
-            color: '#999',
-            textTransform: 'uppercase',
-            userSelect: 'none',
-            paddingLeft: 21,
-            ...stagger(200),
-          }}>
-            {currentStep + 1} of {total}
-          </div>
+        <div style={{
+          position: 'absolute',
+          top: -11,
+          left: 0,
+          fontFamily: CLARKSON,
+          fontSize: 10,
+          fontWeight: 400,
+          letterSpacing: '0.12em',
+          color: '#999',
+          textTransform: 'uppercase',
+          userSelect: 'none',
+          paddingLeft: 21,
+          ...stagger(200),
+        }}>
+          {currentStep + 1} of {total}
         </div>
 
         <p style={{
