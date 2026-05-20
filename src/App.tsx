@@ -39,15 +39,16 @@ import PromptPill from './components/PromptPill'
 import VariantsCounter, { VARIANTS_COUNTER_CSS } from './components/VariantsCounter'
 import SubmitTooltip, { SUBMIT_TOOLTIP_CSS } from './components/SubmitTooltip'
 import ThinkingStatusRow from './components/ThinkingStatusRow'
-import GenerateSectionDivider from './components/GenerateSectionDivider'
+import SeamRail from './components/SeamRail'
 import CreditModule from './components/CreditModule'
 import PageNameDropdown from './components/PageNameDropdown'
-import RiverHomepage, { RiverHero, RiverValueProps, RiverTestimonial, RiverAfterDiv2 } from './components/RiverHomepage'
+import RiverHomepage, { RiverHero, RiverValueProps, RiverTestimonial, RiverPrograms, RiverInstructor, RiverStories, RiverOffer, RiverFooter, RiverAfterDiv2 } from './components/RiverHomepage'
 import { SITE_PAGES, getSitePage, loadActivePageId, saveActivePageId, SitePageContext, useSitePage, type SitePageId, type StarterSuggestion } from './utils/sitePages'
 import AddSectionButton from './components/GenerateSectionDivider/AddSectionButton'
 import { BeaconBgIcon } from './components/GenerateSectionDivider/icons'
 import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
 import { useIdeaGeneration } from './hooks/useIdeaGeneration'
+import { buildSeamKey, useDiscoveredSeams } from './hooks/useDiscoveredSeams'
 import turleyContextJson from '../turley.context.json'
 import riverContextJson from '../river.context.json'
 import type { SiteContext } from './pipeline/types'
@@ -57,7 +58,6 @@ import { transformIdeaToComponent, buildSchemaUpdateMessage, inferBindings, ensu
 import { buildContainerTransform, anchorToTransformOrigin, isListField } from './types/schema-extensions'
 import type { TabbedSchemaField, AnySchemaField, TabbedListSchemaField, TabbedComponentSchema } from './types/schema-extensions'
 import DitheringShader from './components/DitheringShader'
-import ToolboxDrawer from './components/ToolboxDrawer'
 import { FaRegImages } from 'react-icons/fa'
 import { FiGrid } from 'react-icons/fi'
 import { CgShoppingCart } from 'react-icons/cg'
@@ -462,7 +462,22 @@ export default function App() {
     () => (activePageId === 'river' ? riverContextJson : turleyContextJson) as SiteContext,
     [activePageId],
   )
-  const { ideas, isGenerating, error: ideaError, generate: generateIdeas, regenerateIdeaInPlace, dismiss: dismissIdeas, activeDividerIndex, status: pipelineStatus, failedPositions, retryingPositions, retryPosition, completedPositions } = useIdeaGeneration(apiKey, generatorSiteContext)
+  const { ideas, isGenerating, error: ideaError, generate: generateIdeas, regenerateIdeaInPlace, dismiss: dismissIdeas, activeSeamKey, status: pipelineStatus, failedPositions, retryingPositions, retryPosition, completedPositions } = useIdeaGeneration(apiKey, generatorSiteContext, activePageId)
+
+  // Canonical home seam — the seam between the hero and the section
+  // below it on each page. Used as a fragile shortcut for the ESC handler
+  // and the preview-mode pointer-events guard (both of which used to
+  // hardcode `dividerIndex === 1`). When the seam topology changes (new
+  // homepage layout, hero renamed, etc.) this must be updated alongside.
+  // 1.0.e and 1.0.c eventually drive the preview-mode guard off
+  // `activeSeamKey` directly so the "canonical home" notion can go away.
+  const homeSeamKey = useMemo(() => {
+    if (activePageId === 'river') {
+      return buildSeamKey('river', 'river-hero', 'river-value-props')
+    }
+    // Raquel — hero ↔ split.
+    return buildSeamKey('raquel', 'hero', 'split')
+  }, [activePageId])
   const [previewState, setPreviewState] = useState<PreviewState | null>(null)
   // Iframe content height reported up by PreviewMode. Drives the gap div's
   // height so the previewed section sits flush against the section below
@@ -482,7 +497,7 @@ export default function App() {
     return () => window.clearTimeout(t)
   }, [gapSnapMode])
   const [activePrompt, setActivePrompt] = useState('')
-  const [keepDividerOpen, setKeepDividerOpen] = useState<number | null>(null)
+  const [keepOpenSeamKey, setKeepOpenSeamKey] = useState<string | null>(null)
   const [containerStyles, updateContainerStyles] = useContainerStyles()
   const [isTransforming, setIsTransforming] = useState(false)
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null)
@@ -490,7 +505,7 @@ export default function App() {
   const transformAbortRef = useRef<AbortController | null>(null)
 
   // Add Section floating menu state
-  const [addSectionMenu, setAddSectionMenu] = useState<{ anchorX: number; anchorY: number; dividerIndex: number } | null>(null)
+  const [addSectionMenu, setAddSectionMenu] = useState<{ anchorX: number; anchorY: number; seamKey: string } | null>(null)
   const [isAddSectionMenuExiting, setIsAddSectionMenuExiting] = useState(false)
   const plusIconRef = useRef<SVGElement | null>(null)
   const plusBtnRef = useRef<HTMLElement | null>(null)
@@ -509,18 +524,18 @@ export default function App() {
     }, 120)
   }, [])
 
-  const handleAddSectionClick = useCallback((e: React.MouseEvent, dividerIndex: number) => {
+  const handleAddSectionClick = useCallback((e: React.MouseEvent, seamKey: string) => {
     // Check if click is from the chat input's plus button (inside .chat-glow-wrap)
     const isFromChatInput = (e.target as HTMLElement).closest('.chat-glow-wrap')
     if (isFromChatInput) {
       // Open "Add to Prompt" dropdown
-      if (addSectionMenu && addSectionMenu.dividerIndex === dividerIndex) {
+      if (addSectionMenu && addSectionMenu.seamKey === seamKey) {
         handleAddSectionMenuClose()
         return
       }
       const btn = (e.target as HTMLElement).closest('button') ?? (e.target as HTMLElement)
       const btnRect = btn.getBoundingClientRect()
-      setAddSectionMenu({ anchorX: btnRect.left + btnRect.width / 2, anchorY: btnRect.top, dividerIndex })
+      setAddSectionMenu({ anchorX: btnRect.left + btnRect.width / 2, anchorY: btnRect.top, seamKey })
       // Mark the divider wrapper so CSS can style the active button
       const wrapper = btn.closest('[data-divider]')
       if (wrapper) (wrapper as HTMLElement).setAttribute('data-menu-open', 'true')
@@ -538,7 +553,11 @@ export default function App() {
   const [insertedSections, setInsertedSections] = useState<Array<{
     id: string
     html: string
-    dividerIndex: number
+    /** FK to the seam this section was inserted at. Composite key
+     *  (`${pageId}::${aboveId}::${belowId}`) stays stable across DOM-order
+     *  shifts caused by subsequent insertions — see GENERATE_SECTION_DIVIDER.md
+     *  G16. Replaced the prior `dividerIndex: number` schema in 1.0.a. */
+    dividerKey: string
     code: string
     schemaValues: Record<string, unknown>
     title: string
@@ -659,7 +678,7 @@ export default function App() {
     sid: string,
     rawHtml: string,
     title: string,
-    dividerIndex: number,
+    dividerKey: string,
     providedSchema?: TabbedComponentSchema,
   ) => {
     // Canonicalize image URLs at ingest so stored HTML and iframe-rendered
@@ -684,7 +703,7 @@ export default function App() {
       queueMicrotask(() => setSectionTheme(sid, themeId))
       return [
         ...prev,
-        { id: sid, html, dividerIndex, code: '', schemaValues: {}, title, providedSchema },
+        { id: sid, html, dividerKey, code: '', schemaValues: {}, title, providedSchema },
       ]
     })
   }, [setSectionTheme])
@@ -794,15 +813,12 @@ export default function App() {
     })
   }, [themeButtons])
 
-  const handlePromptSubmit = useCallback((prompt: string, dividerIndex: number) => {
+  const handlePromptSubmit = useCallback((prompt: string, seamKey: string) => {
     setActivePrompt(prompt)
-    setKeepDividerOpen(null)
-    // Both dividers are now in fully local control:
-    //   - Divider 0 is the inert simplified row (no chat).
-    //   - Divider 1 is owned by <GenerateSectionDivider>, which manages
-    //     its own orb travel and follow-up reopen internally.
-    // Just kick the pipeline and dismiss the IDE panel.
-    generateIdeas(prompt, dividerIndex)
+    setKeepOpenSeamKey(null)
+    // The seam-system tracks the active seam via `activeSeamKey`. The
+    // GSD owns its own orb travel + follow-up reopen internally.
+    generateIdeas(prompt, seamKey)
     dismissPanelRef.current?.()
   }, [generateIdeas])
 
@@ -840,16 +856,21 @@ export default function App() {
         setBlockPositions({})
       }
       if (e.key === 'Escape') {
-        if (keepDividerOpen !== null) {
-          setKeepDividerOpen(null)
+        if (keepOpenSeamKey !== null) {
+          setKeepOpenSeamKey(null)
         } else if (isPanelOpen) {
           dismissPanelRef.current?.()
-        } else if (activeDividerIndex !== null && !isCarouselExiting) {
-          // For divider 1 (GSD-driven), dismiss immediately so the gap
-          // close + orb cancelling animations start at the moment of
-          // ESC rather than after the carousel's own exit animation.
-          if (activeDividerIndex === 1) {
-            dismissIdeas(activeDividerIndex)
+        } else if (activeSeamKey !== null && !isCarouselExiting) {
+          // Fragile shortcut — the canonical "home" seam (hero ↔ next)
+          // is GSD-driven and dismisses immediately so the gap-close +
+          // orb cancelling animations start at the moment of ESC rather
+          // than after the carousel's own exit animation. Every other
+          // seam routes through the carousel-exit animation. Revisit in
+          // Phase 3 (see plan); until then, keep `homeSeamKey` aligned
+          // with whichever seam carries the GSD chat in the current
+          // template.
+          if (activeSeamKey === homeSeamKey) {
+            dismissIdeas(activeSeamKey)
           } else {
             setIsCarouselExiting(true)
           }
@@ -858,7 +879,7 @@ export default function App() {
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [activeDividerIndex, dismissIdeas, isPanelOpen, keepDividerOpen, isCarouselExiting])
+  }, [activeSeamKey, dismissIdeas, isPanelOpen, keepOpenSeamKey, isCarouselExiting, homeSeamKey])
 
   const handleCodeChange = useCallback((val: string) => {
     updateFileContent(activeFileId, val)
@@ -962,7 +983,7 @@ export default function App() {
       position: startPosition,
     }
     setPreviewState({
-      dividerIndex: section.dividerIndex,
+      seamKey: section.dividerKey,
       position: startPosition,
       annotations: [],
       cardRect: null,
@@ -1121,7 +1142,7 @@ export default function App() {
           isAnnotationExiting={isAnnotationExiting}
           isPanelOpen={isPanelOpen}
           onSelectBlock={() => setIsBlockSelected(true)}
-          onDeselectBlock={() => { setIsBlockSelected(false); setKeepDividerOpen(null); if (isPanelOpen) handleDismissPanel() }}
+          onDeselectBlock={() => { setIsBlockSelected(false); setKeepOpenSeamKey(null); if (isPanelOpen) handleDismissPanel() }}
           onOpenIDE={handleOpenIDE}
           showGrid={showGrid}
           blockRef={blockRef}
@@ -1135,7 +1156,7 @@ export default function App() {
           ideas={ideas}
           isGenerating={isGenerating}
           ideaError={ideaError}
-          activeDividerIndex={activeDividerIndex}
+          activeSeamKey={activeSeamKey}
           pipelineStatus={pipelineStatus}
           onPromptSubmit={handlePromptSubmit}
           onDismissIdeas={dismissIdeas}
@@ -1169,16 +1190,16 @@ export default function App() {
           onSectionRemove={handleSectionRemove}
           onArchiveVariants={archiveVariants}
           isCarouselExiting={isCarouselExiting}
-          onCarouselExitComplete={() => { dismissIdeas(activeDividerIndex!); setIsCarouselExiting(false) }}
+          onCarouselExitComplete={() => { dismissIdeas(activeSeamKey!); setIsCarouselExiting(false) }}
           activePrompt={activePrompt}
-          keepDividerOpen={keepDividerOpen}
-          onChipFollowUp={(dividerIndex: number) => {
+          keepOpenSeamKey={keepOpenSeamKey}
+          onChipFollowUp={(seamKey: string) => {
             const prevPrompt = activePrompt
-            setKeepDividerOpen(dividerIndex)
+            setKeepOpenSeamKey(seamKey)
             setActivePrompt('')
-            // Defer dismiss so keepDividerOpen renders the placeholder first
+            // Defer dismiss so keepOpenSeamKey renders the placeholder first
             setTimeout(() => {
-              dismissIdeas(dividerIndex)
+              dismissIdeas(seamKey)
             }, 50)
             // Inject previous prompt into textarea after divider re-renders
             setTimeout(() => {
@@ -1196,7 +1217,7 @@ export default function App() {
             }, 100)
           }}
           onAddSectionClick={handleAddSectionClick}
-          addSectionMenuDivider={addSectionMenu?.dividerIndex ?? null}
+          addSectionMenuSeamKey={addSectionMenu?.seamKey ?? null}
           addSectionMenuAnchorX={addSectionMenu?.anchorX}
           addSectionMenuAnchorY={addSectionMenu?.anchorY}
           isAddSectionMenuExiting={isAddSectionMenuExiting}
@@ -1992,7 +2013,7 @@ const FOLLOW_BOOST_PX = 3
 // (vendor z:2) — while the chip row stays inside the divider's z:50 wrapper
 // above the outline. The result: hovering a block while the chat is open
 // renders the block's blue ring *over* the blur but *under* the chips.
-function FloatingBlurScrim({ visible }: { visible: boolean }) {
+function FloatingBlurScrim({ visible, anchorY }: { visible: boolean; anchorY: number | null }) {
   const [mounted, setMounted] = useState(visible)
   // Separate `entered` flag so the scrim can mount at opacity:0 and
   // then transition to opacity:1 on the next frame. Without this,
@@ -2036,7 +2057,7 @@ function FloatingBlurScrim({ visible }: { visible: boolean }) {
         position: 'fixed',
         left: 0,
         right: 0,
-        top: 'var(--gsd-d1-anchor-y, 0px)',
+        top: anchorY ?? 0,
         height: 200,
         pointerEvents: 'none',
         zIndex: 39,
@@ -2056,7 +2077,7 @@ function FloatingBlurScrim({ visible }: { visible: boolean }) {
         position: 'fixed',
         left: 0,
         right: 0,
-        top: 'var(--gsd-d1-anchor-y, 0px)',
+        top: anchorY ?? 0,
         height: 380,
         pointerEvents: 'none',
         zIndex: 40,
@@ -2072,7 +2093,7 @@ function FloatingBlurScrim({ visible }: { visible: boolean }) {
   return ReactDOM.createPortal(<>{strongLayer}{softLayer}</>, document.body)
 }
 
-function FloatingSuggestionRow({ visible }: { visible: boolean }) {
+function FloatingSuggestionRow({ visible, anchorY }: { visible: boolean; anchorY: number | null }) {
   // Stay mounted briefly after `visible` flips to false so the fade-out runs.
   const [mounted, setMounted] = useState(visible)
   useEffect(() => {
@@ -2222,7 +2243,7 @@ function FloatingSuggestionRow({ visible }: { visible: boolean }) {
           // for multi-line ghost text. (The hover-loop that this
           // tracking used to trigger is now broken by ghostTypeValue's
           // soft-stop + resume — see comments in SuggestionChip.)
-          top: `calc(var(--gsd-d1-anchor-y, 0px) + ${pillHeight / 2 + SEAM_TO_CHIP_GAP}px)`,
+          top: (anchorY ?? 0) + pillHeight / 2 + SEAM_TO_CHIP_GAP,
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
@@ -2281,7 +2302,7 @@ function SiteCanvas({
   ideas,
   isGenerating,
   ideaError,
-  activeDividerIndex,
+  activeSeamKey,
   pipelineStatus,
   onPromptSubmit,
   onDismissIdeas,
@@ -2317,10 +2338,10 @@ function SiteCanvas({
   isCarouselExiting,
   onCarouselExitComplete,
   activePrompt = '',
-  keepDividerOpen = null,
+  keepOpenSeamKey = null,
   onChipFollowUp,
   onAddSectionClick,
-  addSectionMenuDivider,
+  addSectionMenuSeamKey,
   addSectionMenuAnchorX,
   addSectionMenuAnchorY,
   isAddSectionMenuExiting,
@@ -2345,14 +2366,14 @@ function SiteCanvas({
   ideas: import('./hooks/useIdeaGeneration').IdeaItem[]
   isGenerating: boolean
   ideaError: string | null
-  activeDividerIndex: number | null
+  activeSeamKey: string | null
   pipelineStatus: import('./hooks/useIdeaGeneration').PipelineStatus
-  onPromptSubmit: (prompt: string, dividerIndex: number) => void
-  onDismissIdeas: (dividerIndex: number) => void
+  onPromptSubmit: (prompt: string, seamKey: string) => void
+  onDismissIdeas: (seamKey: string) => void
   onIdeaTransform?: (htmlContent: string, title: string, sectionId: string) => void
   previewState: PreviewState | null
   setPreviewState: React.Dispatch<React.SetStateAction<PreviewState | null>>
-  regenerateIdeaInPlace: (position: number, dividerIndex: number, composedPrompt: string) => Promise<void>
+  regenerateIdeaInPlace: (position: number, seamKey: string, composedPrompt: string) => Promise<void>
   failedPositions: Set<number>
   retryingPositions: Set<number>
   retryPosition: (position: number) => Promise<void>
@@ -2361,9 +2382,9 @@ function SiteCanvas({
   setPreviewMeasuredHeight: React.Dispatch<React.SetStateAction<number>>
   gapSnapMode: boolean
   setGapSnapMode: React.Dispatch<React.SetStateAction<boolean>>
-  insertedSections: Array<{ id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string; providedSchema?: TabbedComponentSchema }>
-  setInsertedSections: React.Dispatch<React.SetStateAction<Array<{ id: string; html: string; dividerIndex: number; code: string; schemaValues: Record<string, unknown>; title: string; providedSchema?: TabbedComponentSchema }>>>
-  onInsertSection: (sid: string, rawHtml: string, title: string, dividerIndex: number, schema?: TabbedComponentSchema) => void
+  insertedSections: Array<{ id: string; html: string; dividerKey: string; code: string; schemaValues: Record<string, unknown>; title: string; providedSchema?: TabbedComponentSchema }>
+  setInsertedSections: React.Dispatch<React.SetStateAction<Array<{ id: string; html: string; dividerKey: string; code: string; schemaValues: Record<string, unknown>; title: string; providedSchema?: TabbedComponentSchema }>>>
+  onInsertSection: (sid: string, rawHtml: string, title: string, dividerKey: string, schema?: TabbedComponentSchema) => void
   palette: string[]
   buttonPack: ButtonPack
   sectionThemeBgs: Record<string, string>
@@ -2381,10 +2402,10 @@ function SiteCanvas({
   isCarouselExiting?: boolean
   onCarouselExitComplete?: () => void
   activePrompt?: string
-  keepDividerOpen?: number | null
-  onChipFollowUp?: (dividerIndex: number) => void
-  onAddSectionClick?: (e: React.MouseEvent, dividerIndex: number) => void
-  addSectionMenuDivider?: number | null
+  keepOpenSeamKey?: string | null
+  onChipFollowUp?: (seamKey: string) => void
+  onAddSectionClick?: (e: React.MouseEvent, seamKey: string) => void
+  addSectionMenuSeamKey?: string | null
   addSectionMenuAnchorX?: number
   addSectionMenuAnchorY?: number
   isAddSectionMenuExiting?: boolean
@@ -2393,82 +2414,120 @@ function SiteCanvas({
 }) {
   const { content: pageContent } = useSitePage()
   const isRiverActive = pageContent.brandWordmark === 'river'
-  // 4 slots — divider 0 (header/hero), divider 1 (hero/value-or-split),
-  // divider 2 (testimonial/programs, River-only), divider 3 (valueprops/
-  // testimonial, River-only). Easy to grow further as more seams are wired.
-  const dividerWrapperRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null])
+  const pageId = isRiverActive ? 'river' : 'raquel'
+  // Seam-key builder bound to the active page. Call sites construct keys
+  // for explicit (above, below) section-id pairs — these are the FKs in
+  // `insertedSections[].dividerKey` and the keys for chatOpenKeys /
+  // dividerWrapperRefs. 1.0.c switches to deriving these from
+  // useDiscoveredSeams() directly; for now they're hardcoded to match
+  // existing seam topology.
+  const seam = useCallback(
+    (above: string | null, below: string | null) => buildSeamKey(pageId, above, below),
+    [pageId],
+  )
 
-  // Open state of the GSD-driven divider 1 chat. Sourced via callback
-  // from <GenerateSectionDivider onChatOpenChange={...}>. Drives the
-  // FloatingBlurScrim, FloatingSuggestionRow, and the EditSection FAB
+  // Wrapper refs keyed by seamKey. Each renderDividerSeam call writes its
+  // wrapper element into this map; the four consumers (commitIdeaToPage,
+  // previewScroll, addSectionMenu positioning, the wrapper-ref slot) read
+  // by seamKey. Replaced the prior numeric-array model in 1.0.a so the
+  // ref slot survives the insertion-order shift the new seam discovery
+  // model produces.
+  const dividerWrapperRefs = useRef<Map<string, HTMLDivElement | null>>(new Map())
+
+  // Which seams currently have their GSD chat open. Replaces the prior
+  // divider0/1/2/3ChatOpen quartet so the multi-chat capability survives
+  // the foundation refactor (see plan §1.0.a + 1.0.c). Drives
+  // FloatingBlurScrim, FloatingSuggestionRow, and EditSection FAB
   // suppression on neighboring sections.
-  const [divider1ChatOpen, setDivider1ChatOpen] = useState(false)
+  const [chatOpenKeys, setChatOpenKeys] = useState<Set<string>>(() => new Set())
+  const setSeamChatOpen = useCallback((seamKey: string, open: boolean) => {
+    setChatOpenKeys(prev => {
+      const has = prev.has(seamKey)
+      if (open === has) return prev
+      const next = new Set(prev)
+      if (open) next.add(seamKey)
+      else next.delete(seamKey)
+      return next
+    })
+  }, [])
 
-  // Divider 0 (header ↔ hero) — proximity hover state for the inert
-  // AddSection + DummyAIOrb row. Same 22px band behavior as divider 1's
-  // closed-row gate. Side-effect: hovering the header hides the row
-  // (mouse is far above the seam), which is what the user wants when
-  // the Edit Site Header scrim is active.
-  const [divider0Hovered, setDivider0Hovered] = useState(false)
+  // Header ↔ hero seam — proximity hover state for the inert
+  // AddSection + DummyAIOrb row (Raquel-only). Same 22px band behavior
+  // as the GSD's closed-row gate. Side-effect: hovering the header
+  // hides the row (mouse is far above the seam), which is what the
+  // user wants when the Edit Site Header scrim is active. River uses
+  // the full chat XP here, so this hover state is unused there.
+  const raquelTopSeamKey = useMemo(() => seam('__top__', 'hero'), [seam])
+  const [topSeamHovered, setTopSeamHovered] = useState(false)
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
-      const wrap = dividerWrapperRefs.current[0]
+      const wrap = dividerWrapperRefs.current.get(raquelTopSeamKey)
       if (!wrap) return
       const rect = wrap.getBoundingClientRect()
       // Wrapper has height 0 (floatWrapStyle idle), so rect.top IS the
       // seam Y. Use a tolerance band of 22px above and below.
       const dy = Math.abs(e.clientY - rect.top)
-      setDivider0Hovered(dy <= 22)
+      setTopSeamHovered(dy <= 22)
     }
     window.addEventListener('mousemove', onMove)
     return () => window.removeEventListener('mousemove', onMove)
-  }, [])
+  }, [raquelTopSeamKey])
 
-  // Anchor for the new <GenerateSectionDivider> at divider 1 — pinned
-  // to the top of the static split section, which is the seam between
-  // hero and split. We split state into two paths:
-  //   - React state (`divider1Anchor`) drives initial mount + non-scroll
-  //     updates (mounted, resize, layout shifts).
-  //   - CSS variables (`--gsd-d1-anchor-x` / `-y`) on document.body are
-  //     written DIRECTLY in a scroll listener via rAF, bypassing the
-  //     React render cycle. GSD's elements use these vars for `top` /
-  //     `left`, so position tracking is sub-frame instead of waiting
-  //     for React to commit a re-render.
-  const [divider1Anchor, setDivider1Anchor] = useState<{ x: number; y: number } | null>(null)
-  // Divider 1's anchor target depends on active page:
-  // - Raquel: top of "split" section (between hero and split)
-  // - River:  top of "river-value-props" section (between hero and value)
-  const divider1Selector = isRiverActive
-    ? '[data-section-id="river-value-props"]'
-    : '[data-section-id="split"]'
+  // ── Seam discovery + single anchor loop ────────────────────────────────
+  // useDiscoveredSeams walks the canvas for [data-section-id] children and
+  // builds SeamDescriptors keyed by `${pageId}::${aboveId}::${belowId}`.
+  // It's the source of truth for which seams exist on the active page —
+  // replacing the per-divider hardcoded anchor selectors (divider0Anchor,
+  // divider1Anchor, divider2Anchor, divider3Anchor) and the useDividerAnchor
+  // hook that 1.0.d retires.
+  const canvasRef = useRef<HTMLDivElement>(null)
+  const discoveredSeams = useDiscoveredSeams(canvasRef, pageId)
+  const discoveredSeamMap = useMemo(() => {
+    const m = new Map<string, typeof discoveredSeams[number]>()
+    for (const s of discoveredSeams) m.set(s.key, s)
+    return m
+  }, [discoveredSeams])
+
+  // Per-seam React anchor state. Drives non-active GSDs' positioning
+  // (closed-row hover affordance, etc.) where sub-frame freshness
+  // doesn't matter. Active-seam sub-frame tracking happens via the
+  // rAF loop below, which writes `--gsd-active-anchor-*` directly.
+  const [seamAnchors, setSeamAnchors] = useState<Map<string, { x: number; y: number }>>(() => new Map())
   useEffect(() => {
+    const measure = () => {
+      const next = new Map<string, { x: number; y: number }>()
+      for (const seam of discoveredSeams) {
+        const el = seam.sectionBelowEl
+        if (!el) continue
+        const r = el.getBoundingClientRect()
+        next.set(seam.key, { x: r.left + r.width / 2, y: r.top })
+      }
+      setSeamAnchors(prev => {
+        if (prev.size !== next.size) return next
+        for (const [k, v] of next) {
+          const p = prev.get(k)
+          if (!p || p.x !== v.x || p.y !== v.y) return next
+        }
+        return prev
+      })
+    }
+    // Scroll must re-measure too, otherwise non-active seams' anchors go
+    // stale the moment the user scrolls — their GSDs read `anchor.y`
+    // straight from this Map (no CSS-var fallback for non-active seams),
+    // so a stale anchor leaves the closed-row pinned to the old viewport
+    // Y while the actual seam scrolls away. That breaks the proximity
+    // gate and the lockup never appears at the seam the user is hovering
+    // (manifests as: orb activates ONLY at the topmost seam, which
+    // happens to be at the page top and never needs scrolling). Capture
+    // phase catches scroll from the canvas scroller as well as window.
     let rafScheduled = false
     let rafId = 0
-    const writeVars = (x: number, y: number) => {
-      document.body.style.setProperty('--gsd-d1-anchor-x', `${x}px`)
-      document.body.style.setProperty('--gsd-d1-anchor-y', `${y}px`)
-    }
-    const measure = () => {
-      const el = document.querySelector<HTMLElement>(divider1Selector)
-      if (!el) {
-        setDivider1Anchor(null)
-        return
-      }
-      const r = el.getBoundingClientRect()
-      const x = r.left + r.width / 2
-      const y = r.top
-      writeVars(x, y)
-      setDivider1Anchor({ x, y })
-    }
     const onScroll = () => {
       if (rafScheduled) return
       rafScheduled = true
       rafId = requestAnimationFrame(() => {
         rafScheduled = false
-        const el = document.querySelector<HTMLElement>(divider1Selector)
-        if (!el) return
-        const r = el.getBoundingClientRect()
-        writeVars(r.left + r.width / 2, r.top)
+        measure()
       })
     }
     measure()
@@ -2479,137 +2538,62 @@ function SiteCanvas({
       window.removeEventListener('scroll', onScroll, true)
       if (rafId) cancelAnimationFrame(rafId)
     }
-  }, [insertedSections, divider1Selector])
+  }, [discoveredSeams, insertedSections])
 
-  // ── Parallel state for River's additional dividers (0 + 2) ─────────────
-  // Phase 1 of the N-divider refactor: divider 0 (river-hero seam) and
-  // divider 2 (river-programs seam) get their own anchor + chat-open state
-  // mirroring divider 1's model. Each measures the section AFTER its seam
-  // and writes per-divider CSS vars (`--gsd-d{idx}-anchor-x/y`) for the
-  // GSD instance to pick up.
-  const [divider0Anchor, setDivider0Anchor] = useState<{ x: number; y: number } | null>(null)
-  const [divider0ChatOpen, setDivider0ChatOpen] = useState(false)
-  const [divider2Anchor, setDivider2Anchor] = useState<{ x: number; y: number } | null>(null)
-  const [divider2ChatOpen, setDivider2ChatOpen] = useState(false)
-  const [divider3Anchor, setDivider3Anchor] = useState<{ x: number; y: number } | null>(null)
-  const [divider3ChatOpen, setDivider3ChatOpen] = useState(false)
+  // Single rAF anchor loop — unbounded while activeSeamKey or
+  // keepOpenSeamKey is set. Replaces:
+  //   (a) splitMode1ForAnchor's 600ms bounded loop
+  //   (b) divider1Anchor's inline scroll listener
+  //   (c) useDividerAnchor's per-seam scroll/resize listeners
+  // Writes `--gsd-active-anchor-x/y` to document.body. SeamRail
+  // forwards `gsd-active` as the anchorVarPrefix to its GSD when
+  // the seam is active, so the active pill gets sub-frame anchor
+  // freshness through scroll + the gap-expand animation.
+  // keepOpenSeamKey is OR'd in so the brief window between dismiss
+  // and re-prompt during Ask Follow Up keeps tracking alive.
+  const liveAnchorKey = activeSeamKey ?? keepOpenSeamKey
+  useEffect(() => {
+    if (!liveAnchorKey) {
+      document.body.style.removeProperty('--gsd-active-anchor-x')
+      document.body.style.removeProperty('--gsd-active-anchor-y')
+      return
+    }
+    const seam = discoveredSeamMap.get(liveAnchorKey)
+    const el = seam?.sectionBelowEl ?? null
+    if (!el) return
+    let rafId = 0
+    const tick = () => {
+      const r = el.getBoundingClientRect()
+      document.body.style.setProperty('--gsd-active-anchor-x', `${r.left + r.width / 2}px`)
+      document.body.style.setProperty('--gsd-active-anchor-y', `${r.top}px`)
+      rafId = requestAnimationFrame(tick)
+    }
+    rafId = requestAnimationFrame(tick)
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId)
+    }
+  }, [liveAnchorKey, discoveredSeamMap])
 
-  // Selector for each divider's anchor target — the section that follows
-  // the seam. (`isRiverActive` and the dynamic divider1 selector are
-  // declared above so the divider 1 anchor effect can reference them.)
-  const divider0SelectorTarget = '[data-section-id="river-hero"]'
-  const divider2SelectorTarget = '[data-section-id="river-programs"]'
-  // Divider 3 sits between value-props and testimonial; its anchor target
-  // is the testimonial section that follows the seam.
-  const divider3SelectorTarget = '[data-section-id="river-testimonial"]'
-
-  const useDividerAnchor = (
-    idx: number,
-    selector: string,
-    enabled: boolean,
-    setAnchor: (a: { x: number; y: number } | null) => void,
-  ) => {
-    useEffect(() => {
-      if (!enabled) {
-        setAnchor(null)
-        document.body.style.removeProperty(`--gsd-d${idx}-anchor-x`)
-        document.body.style.removeProperty(`--gsd-d${idx}-anchor-y`)
-        return
-      }
-      let rafScheduled = false
-      let rafId = 0
-      const writeVars = (x: number, y: number) => {
-        document.body.style.setProperty(`--gsd-d${idx}-anchor-x`, `${x}px`)
-        document.body.style.setProperty(`--gsd-d${idx}-anchor-y`, `${y}px`)
-      }
-      const measure = () => {
-        const el = document.querySelector<HTMLElement>(selector)
-        if (!el) {
-          setAnchor(null)
-          return
-        }
-        const r = el.getBoundingClientRect()
-        const x = r.left + r.width / 2
-        const y = r.top
-        writeVars(x, y)
-        setAnchor({ x, y })
-      }
-      const onScroll = () => {
-        if (rafScheduled) return
-        rafScheduled = true
-        rafId = requestAnimationFrame(() => {
-          rafScheduled = false
-          const el = document.querySelector<HTMLElement>(selector)
-          if (!el) return
-          const r = el.getBoundingClientRect()
-          writeVars(r.left + r.width / 2, r.top)
-        })
-      }
-      measure()
-      window.addEventListener('resize', measure)
-      window.addEventListener('scroll', onScroll, true)
-      return () => {
-        window.removeEventListener('resize', measure)
-        window.removeEventListener('scroll', onScroll, true)
-        if (rafId) cancelAnimationFrame(rafId)
-      }
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selector, enabled, insertedSections])
-  }
-  useDividerAnchor(0, divider0SelectorTarget, isRiverActive, setDivider0Anchor)
-  useDividerAnchor(2, divider2SelectorTarget, isRiverActive, setDivider2Anchor)
-  useDividerAnchor(3, divider3SelectorTarget, isRiverActive, setDivider3Anchor)
-
-  // Track per-divider mouse proximity so the seam line + Add Section / AI
-  // lockup fade in together. Mirrors GSD's internal 22px threshold; we
-  // bias slightly wider (28px) so the line lights up just before the
-  // lockup appears, smoothing the perceived activation.
-  const [nearSeamByDivider, setNearSeamByDivider] = useState<Set<number>>(() => new Set())
+  // Mouse proximity → seam keys within 28px. Drives the edge-to-edge
+  // seam line opacity at each <SeamRail />. Reads seamAnchors (React
+  // state — frame-stale during gap animation, but the active seam
+  // doesn't need the line cue while generating so the staleness is
+  // imperceptible).
+  const [nearSeamKeys, setNearSeamKeys] = useState<Set<string>>(() => new Set())
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
-      const next = new Set<number>()
-      for (let i = 0; i <= 3; i++) {
-        const yStr = document.body.style.getPropertyValue(`--gsd-d${i}-anchor-y`)
-        if (!yStr) continue
-        const y = parseFloat(yStr)
-        if (Number.isFinite(y) && Math.abs(e.clientY - y) <= 28) next.add(i)
+      const next = new Set<string>()
+      for (const [key, anchor] of seamAnchors) {
+        if (Math.abs(e.clientY - anchor.y) <= 28) next.add(key)
       }
-      setNearSeamByDivider(prev => {
+      setNearSeamKeys(prev => {
         if (prev.size === next.size && [...prev].every(v => next.has(v))) return prev
         return next
       })
     }
     window.addEventListener('mousemove', onMove)
     return () => window.removeEventListener('mousemove', onMove)
-  }, [])
-
-  // While the section gap height transitions (splitMode1 flips), the
-  // lower section's top moves continuously over ~400ms. Run an rAF
-  // loop for ~600ms re-writing the anchor CSS vars every frame so the
-  // orb / pill stay glued to the lower section's seam during the
-  // animation rather than snapping at the start or end.
-  const splitMode1ForAnchor =
-    keepDividerOpen === 1 ||
-    (activeDividerIndex === 1 && (isGenerating || ideas.length > 0 || ideaError != null))
-  useEffect(() => {
-    let rafId = 0
-    const stopAt = performance.now() + 600
-    const tick = () => {
-      const el = document.querySelector<HTMLElement>(divider1Selector)
-      if (el) {
-        const r = el.getBoundingClientRect()
-        document.body.style.setProperty('--gsd-d1-anchor-x', `${r.left + r.width / 2}px`)
-        document.body.style.setProperty('--gsd-d1-anchor-y', `${r.top}px`)
-      }
-      if (performance.now() < stopAt) {
-        rafId = requestAnimationFrame(tick)
-      }
-    }
-    rafId = requestAnimationFrame(tick)
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId)
-    }
-  }, [splitMode1ForAnchor, divider1Selector])
+  }, [seamAnchors])
 
   // VariantsCounter + SubmitTooltip used to be portaled into vendor's
   // chat-glow-wrap subtree (driven by an `expandedDivider` MutationObserver
@@ -2622,7 +2606,7 @@ function SiteCanvas({
 
   // Clicking outside the AddSection dropdown should dismiss it.
   useEffect(() => {
-    if (addSectionMenuDivider == null || !onAddSectionMenuClose) return
+    if (addSectionMenuSeamKey == null || !onAddSectionMenuClose) return
     const handleMouseDown = (e: MouseEvent) => {
       const menu = document.querySelector('[role="menu"]')
       if (menu?.contains(e.target as Node)) return
@@ -2638,7 +2622,7 @@ function SiteCanvas({
       cancelAnimationFrame(raf)
       document.removeEventListener('mousedown', handleMouseDown, true)
     }
-  }, [addSectionMenuDivider, onAddSectionMenuClose])
+  }, [addSectionMenuSeamKey, onAddSectionMenuClose])
 
   // Scroll newly added section to center of viewport where carousel was
   const lastSectionCount = useRef(insertedSections.length)
@@ -2696,7 +2680,6 @@ function SiteCanvas({
   // ESC cancels FLIP animation
 
   const [isBlockHovered, setIsBlockHovered] = useState(false)
-  const canvasRef = useRef<HTMLDivElement>(null)
   const codeBlockInnerRef = useRef<HTMLDivElement>(null)
   const heroMaskRef = useHeroMaskMorph()
   const [blockTransform, setBlockTransform] = useState<string | null>(null)
@@ -2852,15 +2835,13 @@ function SiteCanvas({
     }
   }, [focusedCanvas, snappedSide, editorPanelWidth, blockRef])
 
-  // Per-divider "is generating" flag — once a prompt is submitted at this
-  // divider, we want the divider to revert to its native split-the-sections
-  // behavior (gray scrim, drop shadows, sections push apart). Initial chat
-  // trigger and idle state stay as a floating overlay over the seam.
-  const isGenAt = (idx: number) =>
-    keepDividerOpen === idx ||
-    (activeDividerIndex === idx && (isGenerating || ideas.length > 0 || ideaError != null))
-  const splitMode0 = isGenAt(0)
-  const splitMode1 = isGenAt(1)
+  // Per-seam "is generating" flag — once a prompt is submitted at this
+  // seam, we want the seam to revert to its native split-the-sections
+  // behavior (gray scrim, drop shadows, sections push apart). Initial
+  // chat trigger and idle state stay as a floating overlay over the seam.
+  const isGenAt = (key: string) =>
+    keepOpenSeamKey === key ||
+    (activeSeamKey === key && (isGenerating || ideas.length > 0 || ideaError != null))
 
   // Variants source for the carousel. During an active generation this is
   // the live `ideas[]` array; on Ask Follow Up re-entry (after Add to Page
@@ -2915,10 +2896,10 @@ function SiteCanvas({
       previewScrollFiredRef.current = null
       return
     }
-    const key = `${previewState.dividerIndex}:${previewState.position}`
+    const key = `${previewState.seamKey}:${previewState.position}`
     if (previewScrollFiredRef.current === key) return
     previewScrollFiredRef.current = key
-    const wrapper = dividerWrapperRefs.current[previewState.dividerIndex]
+    const wrapper = dividerWrapperRefs.current.get(previewState.seamKey) ?? null
     const scroller = canvasRef.current
     if (!wrapper || !scroller) return
     // Defer to allow the gap-div height transition + morph to begin.
@@ -2968,8 +2949,8 @@ function SiteCanvas({
   // reported its measured content height. Once measured, the gap matches
   // the section's natural height for a flush, gap-free layout.
   const PREVIEW_PLACEHOLDER_HEIGHT = 600
-  const isPreviewingAt = (dividerIndex: number) =>
-    previewState !== null && previewState.dividerIndex === dividerIndex
+  const isPreviewingAt = (seamKey: string) =>
+    previewState !== null && previewState.seamKey === seamKey
   // Active idea for the preview. Look in the carousel source first so
   // Prev/Next on the Ask Follow Up re-entry path lands on the archived
   // variant at that position; fall back to the injectedIdea (the committed
@@ -2999,7 +2980,7 @@ function SiteCanvas({
   // with a sliver of context above. Same UX as committing today; lifted out
   // so both the legacy direct-tap path and the Preview Mode "Add to Page"
   // button reuse it.
-  const commitIdeaToPage = (idea: import('./hooks/useIdeaGeneration').IdeaItem, dividerIndex: number) => {
+  const commitIdeaToPage = (idea: import('./hooks/useIdeaGeneration').IdeaItem, seamKey: string) => {
     if (!idea.htmlContent) return
     // If this idea was wrapped from an existing committed section (the
     // Ask Follow Up path stamps idea.id with the section's id), update
@@ -3021,12 +3002,12 @@ function SiteCanvas({
       // (the typical Ask Follow Up path without re-generation), the
       // archive helper no-ops and the prior snapshot is preserved.
       onArchiveVariants?.(existing.id, ideas, idea.position ?? 0)
-      onDismissIdeas(dividerIndex)
+      onDismissIdeas(seamKey)
       return
     }
     const sid = `idea-${Date.now()}`
     const title = truncateTitle(idea.title || 'Section')
-    const wrapper = dividerWrapperRefs.current[dividerIndex]
+    const wrapper = dividerWrapperRefs.current.get(seamKey) ?? null
     const scroller = canvasRef.current
     let carouselViewportCenterY = 0
     if (wrapper && scroller) {
@@ -3034,11 +3015,11 @@ function SiteCanvas({
       const sr = scroller.getBoundingClientRect()
       carouselViewportCenterY = wr.top + wr.height / 2 - sr.top
     }
-    onInsertSection(sid, idea.htmlContent!, title, dividerIndex, idea.schema)
+    onInsertSection(sid, idea.htmlContent!, title, seamKey, idea.schema)
     // Snapshot the original variants under the new section's id so a later
     // Ask Follow Up re-entry can hydrate the carousel.
     onArchiveVariants?.(sid, ideas, idea.position ?? 0)
-    onDismissIdeas(dividerIndex)
+    onDismissIdeas(seamKey)
     onIdeaTransform?.(idea.htmlContent!, title, sid)
     const scrollToCenter = (attempt = 0) => {
       const el = sectionRefs.current.get(sid)
@@ -3132,17 +3113,16 @@ function SiteCanvas({
     transition: 'opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
   }
 
-  const buildGenerationContent = (dividerIndex: number, carouselNode: React.ReactNode) => {
-    // Only render the cycling status row for the divider that's actually
-    // active (generating OR running a slot retry) — otherwise both dividers
-    // would show the same string while one is idle. After completion the
-    // row dissolves. Retry is gated on retryingPositions.size > 0 since
-    // retryPosition deliberately doesn't flip isGenerating (so other
-    // failed slots in the carousel don't get falsely re-rendered as
-    // SkeletonCards).
-    const isThisDividerActive = activeDividerIndex === dividerIndex && (isGenerating || retryingPositions.size > 0)
-    const phaseForThisDivider = isThisDividerActive ? pipelineStatus.phase : 'idle'
-    const showStatus = isThisDividerActive && pipelineStatus.phase !== 'idle' && pipelineStatus.phase !== 'complete' && pipelineStatus.phase !== 'error'
+  const buildGenerationContent = (seamKey: string, carouselNode: React.ReactNode) => {
+    // Only render the cycling status row for the seam that's actually
+    // active (generating OR running a slot retry) — otherwise idle seams
+    // would also show the string. After completion the row dissolves.
+    // Retry is gated on retryingPositions.size > 0 since retryPosition
+    // deliberately doesn't flip isGenerating (so other failed slots in
+    // the carousel don't get falsely re-rendered as SkeletonCards).
+    const isThisSeamActive = activeSeamKey === seamKey && (isGenerating || retryingPositions.size > 0)
+    const phaseForThisSeam = isThisSeamActive ? pipelineStatus.phase : 'idle'
+    const showStatus = isThisSeamActive && pipelineStatus.phase !== 'idle' && pipelineStatus.phase !== 'complete' && pipelineStatus.phase !== 'error'
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
@@ -3169,7 +3149,7 @@ function SiteCanvas({
           background: 'var(--scrim-bg, #fdf6f6)',
         }}>
           <ThinkingStatusRow
-            phase={phaseForThisDivider}
+            phase={phaseForThisSeam}
             briefCount={pipelineStatus.briefCount}
             completedPositions={completedPositions}
             visible={showStatus}
@@ -3195,216 +3175,216 @@ function SiteCanvas({
   }
 
   // ── Divider seam helper ──────────────────────────────────────────────────
-  // Renders ONE Add Section / AI Orb seam (inserted-sections list + chat
-  // pill + carousel/preview gap + GSD instance + addSectionMenu dropdown).
-  // Same JSX as the inline divider 1 block but parameterized so the same
-  // source can render for divider 0, 1, 2... — phase 1 of the N-divider
-  // refactor. The per-divider anchor + chat-open scalars are passed in;
-  // everything else (ideas, previewState, palette, handlers, etc.) is
-  // pulled from this SiteCanvas closure.
-  const renderDividerSeam = (
-    idx: number,
-    anchor: { x: number; y: number } | null,
-    chatOpen: boolean,
-    setChatOpen: (open: boolean) => void,
-  ) => {
-    const splitMode = isGenAt(idx)
-    return (
-      <>
-        {insertedSections
-          .filter(s => s.dividerIndex === idx)
-          .filter(s => previewState?.injectedIdea?.id !== s.id)
-          .map(s => (
-            <InsertedSection
-              key={s.id}
-              sectionId={s.id}
-              html={s.html}
-              activeSectionId={activeSectionId}
-              schema={s.id === activeSectionId ? activeSectionSchema : null}
-              schemaValues={s.id === activeSectionId ? activeSectionSchemaValues : undefined}
-              containerStyles={s.id === activeSectionId ? containerStylesProp : undefined}
-              wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
-              onVisibilityChange={onSectionVisibility}
-              onSelect={onSectionSelect}
-              onAskFollowUp={onSectionAskFollowUp}
-              onRemove={onSectionRemove}
-              isPanelOpen={isPanelOpen}
-              chatOpen={chatOpen}
+  // Constructs the props + closure-rich child nodes (inserted sections,
+  // carousel / preview) for a single seam and renders <SeamRail />. The
+  // chrome (wrapper, seam line, gap container, GSD mount, AddSection
+  // menu) lives in src/components/SeamRail/. Identified by `seamKey`
+  // (composite `${pageId}::${above}::${below}`) — see SeamRail's header
+  // doc + GENERATE_SECTION_DIVIDER.md G16 for the FK invariant.
+  // The anchor is sourced from `seamAnchors` (per-seam React state
+  // populated by the single measurement effect that subscribes to
+  // discoveredSeams + insertedSections). When this seam is the live
+  // anchor target, SeamRail's GSD reads `--gsd-active-anchor-*` for
+  // sub-frame freshness through scroll + gap-expand animation.
+  const renderDividerSeam = (seamKey: string) => {
+    const splitMode = isGenAt(seamKey)
+    const chatOpen = chatOpenKeys.has(seamKey)
+    const isActive = activeSeamKey === seamKey
+    const isLiveAnchor = liveAnchorKey === seamKey
+    const previewing = isPreviewingAt(seamKey)
+    const anchor = seamAnchors.get(seamKey) ?? null
+
+    const insertedSectionsNode = insertedSections
+      .filter(s => s.dividerKey === seamKey)
+      .filter(s => previewState?.injectedIdea?.id !== s.id)
+      .map(s => (
+        <InsertedSection
+          key={s.id}
+          sectionId={s.id}
+          html={s.html}
+          activeSectionId={activeSectionId}
+          schema={s.id === activeSectionId ? activeSectionSchema : null}
+          schemaValues={s.id === activeSectionId ? activeSectionSchemaValues : undefined}
+          containerStyles={s.id === activeSectionId ? containerStylesProp : undefined}
+          wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
+          onVisibilityChange={onSectionVisibility}
+          onSelect={onSectionSelect}
+          onAskFollowUp={onSectionAskFollowUp}
+          onRemove={onSectionRemove}
+          isPanelOpen={isPanelOpen}
+          chatOpen={chatOpen}
+          palette={palette}
+          buttonPack={buttonPack}
+          themeBg={sectionThemeBgs[s.id]}
+          sectionThemeId={sectionThemeIds[s.id]}
+        />
+      ))
+
+    const splitModeNode = splitMode
+      ? keepOpenSeamKey === seamKey
+        ? <KeepOpenPlaceholder />
+        : buildGenerationContent(seamKey, <IdeaCarousel
+            palette={palette}
+            buttonPack={buttonPack}
+            ideas={ideas}
+            isGenerating={isGenerating}
+            error={ideaError}
+            isExiting={isCarouselExiting && isActive}
+            onDismiss={() => onCarouselExitComplete?.()}
+            failedPositions={failedPositions}
+            retryingPositions={retryingPositions}
+            onRetryPosition={retryPosition}
+            onSelectIdea={(idea, cardRect) => {
+              if (!idea.htmlContent || idea.position === undefined) return
+              const pillEl = document.querySelector<HTMLElement>('.chat-glow-wrap')
+              const pr = pillEl?.getBoundingClientRect() ?? null
+              const pillStartRect = pr
+                ? { top: pr.top, left: pr.left, width: pr.width, height: pr.height }
+                : null
+              setPreviewState({
+                seamKey,
+                position: idea.position,
+                annotations: [],
+                cardRect: { top: cardRect.top, left: cardRect.left, width: cardRect.width, height: cardRect.height },
+                pillStartRect,
+                exiting: false,
+              })
+            }}
+          />)
+      : null
+
+    const previewNode = previewing && previewIdeaForActive
+      ? (
+          <div style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: previewGapHeight,
+            zIndex: 20,
+          }}>
+            <PreviewMode
+              idea={previewIdeaForActive}
+              position={previewState!.position}
+              totalVariants={activeVariantsForCarousel.length}
               palette={palette}
               buttonPack={buttonPack}
-              themeBg={sectionThemeBgs[s.id]}
-              sectionThemeId={sectionThemeIds[s.id]}
-            />
-          ))}
-        <FloatingBlurScrim visible={chatOpen && activeDividerIndex !== idx} />
-        <div
-          ref={(el) => { dividerWrapperRefs.current[idx] = el }}
-          data-divider={idx}
-          data-state={splitMode ? 'generating' : 'idle'}
-          style={{ position: 'relative', zIndex: 50, ...dissolveStyle }}
-        >
-          {/* Edge-to-edge seam line — matches the SectionWrapper hover
-              outline. 3px so it reads cleanly when the section above
-              isn't actively hovered (and therefore not contributing its
-              own outline at the same y). Centered on the seam (translated
-              up half its height) so the line sits ON the seam rather than
-              below it, matching the hover stroke's perceived position. */}
-          <div
-            aria-hidden
-            style={{
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              top: 0,
-              height: 3,
-              transform: 'translateY(-50%)',
-              background: '#0072f0',
-              opacity: nearSeamByDivider.has(idx) ? 1 : 0,
-              transition: 'opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)',
-              pointerEvents: 'none',
-              zIndex: 1,
-            }}
-          />
-          <div>
-            <div style={{
-              height: isPreviewingAt(idx) ? previewModeGapTarget : (splitMode ? 350 : 0),
-              overflow: 'hidden',
-              position: 'relative',
-              transition: gapSnapMode ? 'none' : 'height 400ms cubic-bezier(0.25, 0.1, 0.25, 1)',
-            }}>
-              {splitMode && (
-                keepDividerOpen === idx
-                  ? <KeepOpenPlaceholder />
-                  : buildGenerationContent(idx, <IdeaCarousel
-                      palette={palette}
-                      buttonPack={buttonPack}
-                      ideas={ideas}
-                      isGenerating={isGenerating}
-                      error={ideaError}
-                      isExiting={isCarouselExiting && activeDividerIndex === idx}
-                      onDismiss={() => onCarouselExitComplete?.()}
-                      failedPositions={failedPositions}
-                      retryingPositions={retryingPositions}
-                      onRetryPosition={retryPosition}
-                      onSelectIdea={(idea, cardRect) => {
-                        if (!idea.htmlContent || idea.position === undefined) return
-                        const pillEl = document.querySelector<HTMLElement>('.chat-glow-wrap')
-                        const pr = pillEl?.getBoundingClientRect() ?? null
-                        const pillStartRect = pr
-                          ? { top: pr.top, left: pr.left, width: pr.width, height: pr.height }
-                          : null
-                        setPreviewState({
-                          dividerIndex: idx,
-                          position: idea.position,
-                          annotations: [],
-                          cardRect: { top: cardRect.top, left: cardRect.left, width: cardRect.width, height: cardRect.height },
-                          pillStartRect,
-                          exiting: false,
-                        })
-                      }}
-                    />)
-              )}
-              {isPreviewingAt(idx) && previewIdeaForActive && (
-                <div style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  width: '100%',
-                  height: previewGapHeight,
-                  zIndex: 20,
-                }}>
-                  <PreviewMode
-                    idea={previewIdeaForActive}
-                    position={previewState!.position}
-                    totalVariants={activeVariantsForCarousel.length}
-                    palette={palette}
-                    buttonPack={buttonPack}
-                    isRegenerating={previewIdeaForActive?._partial === true}
-                    annotations={previewState!.annotations}
-                    cardRect={previewState!.cardRect}
-                    pillStartRect={previewState!.pillStartRect}
-                    exiting={previewState!.exiting}
-                    hideAllVariants={!!previewState!.injectedIdea}
-                    onExitComplete={() => setPreviewState(null)}
-                    onHeightChange={setPreviewMeasuredHeight}
-                    onAnnotationsChange={(annotations) =>
-                      setPreviewState(prev => prev ? { ...prev, annotations } : prev)
-                    }
-                    onAllVariants={() => setPreviewState(prev => prev ? { ...prev, exiting: true } : prev)}
-                    onPrev={() => {
-                      if (sortedIdeaPositions.length < 2) return
-                      const i = sortedIdeaPositions.indexOf(previewState!.position)
-                      if (i === -1) return
-                      const prevPos = sortedIdeaPositions[(i - 1 + sortedIdeaPositions.length) % sortedIdeaPositions.length]
-                      setGapSnapMode(true)
-                      setPreviewState(prev => prev ? { ...prev, position: prevPos, annotations: [] } : prev)
-                    }}
-                    onNext={() => {
-                      if (sortedIdeaPositions.length < 2) return
-                      const i = sortedIdeaPositions.indexOf(previewState!.position)
-                      if (i === -1) return
-                      const nextPos = sortedIdeaPositions[(i + 1) % sortedIdeaPositions.length]
-                      setGapSnapMode(true)
-                      setPreviewState(prev => prev ? { ...prev, position: nextPos, annotations: [] } : prev)
-                    }}
-                    onAddToPage={() => {
-                      const idea = previewIdeaForActive
-                      setPreviewState(null)
-                      if (idea) commitIdeaToPage(idea, idx)
-                    }}
-                    onRegenerate={(followUp) => {
-                      if (!previewIdeaForActive) return
-                      const composed = composeRefinementPrompt(
-                        previewIdeaForActive,
-                        previewState!.annotations,
-                        followUp,
-                      )
-                      regenerateIdeaInPlace(previewState!.position, idx, composed).then(() => {
-                        setPreviewState(prev => prev ? { ...prev, annotations: [] } : prev)
-                      })
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-            <GenerateSectionDivider
-              dividerIndex={idx}
-              generating={activeDividerIndex === idx && isGenerating}
-              phase={activeDividerIndex === idx ? pipelineStatus.phase : 'idle'}
-              anchor={anchor}
-              anchorVarPrefix={`gsd-d${idx}`}
-              closedProximityThreshold={22}
-              onChatOpenChange={setChatOpen}
-              onPromptSubmit={(prompt) => onPromptSubmit(prompt, idx)}
-              onAddSectionClick={(e) => onAddSectionClick?.(e, idx)}
-              attachMenuItems={addSectionMenuDivider === idx ? addSectionMenuItems : undefined}
+              isRegenerating={previewIdeaForActive?._partial === true}
+              annotations={previewState!.annotations}
+              cardRect={previewState!.cardRect}
+              pillStartRect={previewState!.pillStartRect}
+              exiting={previewState!.exiting}
+              hideAllVariants={!!previewState!.injectedIdea}
+              onExitComplete={() => setPreviewState(null)}
+              onHeightChange={setPreviewMeasuredHeight}
+              onAnnotationsChange={(annotations) =>
+                setPreviewState(prev => prev ? { ...prev, annotations } : prev)
+              }
+              onAllVariants={() => setPreviewState(prev => prev ? { ...prev, exiting: true } : prev)}
+              onPrev={() => {
+                if (sortedIdeaPositions.length < 2) return
+                const i = sortedIdeaPositions.indexOf(previewState!.position)
+                if (i === -1) return
+                const prevPos = sortedIdeaPositions[(i - 1 + sortedIdeaPositions.length) % sortedIdeaPositions.length]
+                setGapSnapMode(true)
+                setPreviewState(prev => prev ? { ...prev, position: prevPos, annotations: [] } : prev)
+              }}
+              onNext={() => {
+                if (sortedIdeaPositions.length < 2) return
+                const i = sortedIdeaPositions.indexOf(previewState!.position)
+                if (i === -1) return
+                const nextPos = sortedIdeaPositions[(i + 1) % sortedIdeaPositions.length]
+                setGapSnapMode(true)
+                setPreviewState(prev => prev ? { ...prev, position: nextPos, annotations: [] } : prev)
+              }}
+              onAddToPage={() => {
+                const idea = previewIdeaForActive
+                setPreviewState(null)
+                if (idea) commitIdeaToPage(idea, seamKey)
+              }}
+              onRegenerate={(followUp) => {
+                if (!previewIdeaForActive) return
+                const composed = composeRefinementPrompt(
+                  previewIdeaForActive,
+                  previewState!.annotations,
+                  followUp,
+                )
+                regenerateIdeaInPlace(previewState!.position, seamKey, composed).then(() => {
+                  setPreviewState(prev => prev ? { ...prev, annotations: [] } : prev)
+                })
+              }}
             />
           </div>
-          <FloatingSuggestionRow visible={chatOpen && activeDividerIndex !== idx} />
-          {addSectionMenuDivider === idx && addSectionMenuItems && onAddSectionMenuClose && (() => {
-            const wr = dividerWrapperRefs.current[idx]?.getBoundingClientRect()
-            const menuLeft = wr && addSectionMenuAnchorX != null ? addSectionMenuAnchorX - wr.left : '50%'
-            const menuTop = wr && addSectionMenuAnchorY != null ? addSectionMenuAnchorY - wr.top : 0
-            return (
-              <div style={{ position: 'absolute', left: menuLeft, top: menuTop, transform: 'translateX(-50%) translateY(calc(-100% + 3px))', zIndex: 99998 }}>
-                <ToolboxDrawer
-                  isExiting={isAddSectionMenuExiting}
-                  label="Add to prompt"
-                  items={addSectionMenuItems}
-                  onClose={onAddSectionMenuClose}
-                  origin="bottom"
-                  style={{ position: 'relative', top: 'auto', right: 'auto' }}
-                />
-              </div>
-            )
-          })()}
-        </div>
+        )
+      : null
+
+    const gapContentNode = (
+      <>
+        {splitModeNode}
+        {previewNode}
       </>
+    )
+
+    const setWrapperRef = (el: HTMLDivElement | null) => {
+      if (el) dividerWrapperRefs.current.set(seamKey, el)
+      else dividerWrapperRefs.current.delete(seamKey)
+    }
+
+    return (
+      <SeamRail
+        seamKey={seamKey}
+        anchor={anchor}
+        anchorVarPrefix={isLiveAnchor ? 'gsd-active' : undefined}
+        isActive={isActive}
+        splitMode={splitMode}
+        chatOpen={chatOpen}
+        isPreviewing={previewing}
+        generating={isActive && isGenerating}
+        phase={isActive ? pipelineStatus.phase : 'idle'}
+        nearSeam={nearSeamKeys.has(seamKey)}
+        dissolveStyle={dissolveStyle}
+        previewModeGapTarget={previewModeGapTarget}
+        gapSnapMode={gapSnapMode}
+        insertedSectionsNode={insertedSectionsNode}
+        gapContentNode={gapContentNode}
+        blurScrim={<FloatingBlurScrim visible={chatOpen && !isActive} anchorY={anchor?.y ?? null} />}
+        suggestionRow={<FloatingSuggestionRow visible={chatOpen && !isActive} anchorY={anchor?.y ?? null} />}
+        setWrapperRef={setWrapperRef}
+        onPromptSubmit={(prompt) => onPromptSubmit(prompt, seamKey)}
+        onAddSectionClick={(e) => onAddSectionClick?.(e, seamKey)}
+        onChatOpenChange={(open) => setSeamChatOpen(seamKey, open)}
+        attachMenuItems={addSectionMenuSeamKey === seamKey ? addSectionMenuItems : undefined}
+        showAddSectionMenu={addSectionMenuSeamKey === seamKey}
+        addSectionMenuAnchorX={addSectionMenuAnchorX}
+        addSectionMenuAnchorY={addSectionMenuAnchorY}
+        isAddSectionMenuExiting={isAddSectionMenuExiting}
+        addSectionMenuItems={addSectionMenuItems}
+        onAddSectionMenuClose={onAddSectionMenuClose}
+      />
     )
   }
 
+  // Seam-scoped preview-mode pointer-events carve-out. The static
+  // stylesheet below disables pointer-events on every [data-section-id]
+  // wrapper while previewing; this dynamic rule re-enables them inside
+  // the seam wrapper that's actually hosting the preview — keyed off
+  // `activeSeamKey`, which equals `previewState.seamKey` whenever a
+  // preview is mounted (preview is reached from the carousel of the
+  // active generation, so the two stay aligned). Fixes the latent bug
+  // where preview at any non-seam-1 seam was broken because the prior
+  // hardcoded `[data-divider="1"]` carve-out never matched.
+  const previewCarveOutKey = activeSeamKey ?? '__no-active-seam__'
+  const previewSeamCss = `
+    body[data-preview-active="true"] [data-divider="${previewCarveOutKey}"],
+    body[data-preview-active="true"] [data-divider="${previewCarveOutKey}"] * {
+      pointer-events: auto !important;
+      user-select: auto !important;
+    }
+  `
+
   return (
     <>
+    <style>{previewSeamCss}</style>
     {/* Suppress every visual cue the vendored AddSectionDivider draws to
         signal "this is a band of UI between sections" — gray scrim, top &
         bottom 60px drop-shadow gradients, and 1px edge strokes. For the
@@ -3429,33 +3409,25 @@ function SiteCanvas({
         opacity: 0 !important;
       }
       /* Preview Mode: lock down every section wrapper outside the preview
-         slot. The preview iframe lives inside [data-divider="1"] without a
-         [data-section-id] of its own, and the bottom chrome / comment
-         modal / pins are portaled to <body>, so neither matches these
-         selectors. Surrounding sections (hero, split, inserted) all carry
-         data-section-id; divider 0 carries data-divider="0".
+         slot. The preview iframe lives inside the active-seam wrapper
+         without a [data-section-id] of its own, and the bottom chrome /
+         comment modal / pins are portaled to <body>, so neither matches
+         these selectors. Surrounding sections (hero, split, inserted)
+         all carry data-section-id; the seam wrappers themselves carry
+         [data-divider="seamKey"].
 
          The :has(> [data-section-id]) selector also disables vendor's
          SectionWrapper outer div — it owns the section-level hover state
          that surfaces the Add Block toolbar + outline border. Without
          this, pointer-events:none on the inner [data-section-id] still
-         leaves the vendor wrapper hot. */
+         leaves the vendor wrapper hot. The seam-specific carve-out for
+         the active preview seam is injected dynamically below (the
+         home-seam style element) so the literal seam key isn't pinned
+         into this static stylesheet. */
       body[data-preview-active="true"] [data-section-id],
-      body[data-preview-active="true"] :has(> [data-section-id]),
-      body[data-preview-active="true"] [data-divider="0"] {
+      body[data-preview-active="true"] :has(> [data-section-id]) {
         pointer-events: none !important;
         user-select: none !important;
-      }
-      /* Re-enable pointer-events for the divider 1 subtree — :has(>
-         [data-section-id]) will also match the canvas scroller (since
-         InsertedSection wrappers carry data-section-id directly), which
-         would otherwise cascade pointer-events:none into the preview
-         iframe. The carve-out restores interactivity for the preview
-         and its descendants. */
-      body[data-preview-active="true"] [data-divider="1"],
-      body[data-preview-active="true"] [data-divider="1"] * {
-        pointer-events: auto !important;
-        user-select: auto !important;
       }
       /* Hide the GenerateSectionDivider's chat pill (and its glow) during
          preview — BottomChrome takes over with the same component. The
@@ -3723,30 +3695,29 @@ function SiteCanvas({
 
       {!isRiverActive && (<>
       {/* ── Add Section divider — between header and hero (SIMPLIFIED) ──
-          Divider 0 is intentionally NOT wired to the chat / Generate
-          Section experience. Both buttons (Add Section + AI orb) just
-          fire the prototype's confetti effect. The header/hero seam
-          isn't a natural place for the chat XP — divider 1 (hero/split)
-          is the canonical location.
+          On Raquel, the header↔hero seam is intentionally NOT wired to
+          the full chat / Generate Section experience. Both buttons
+          (Add Section + AI orb) just fire the prototype's confetti
+          effect; the canonical chat seam is hero↔split below.
 
           River uses the full chat experience here via
-          renderDividerSeam(0, ...) below; the inert lockup is Raquel-
-          only.
+          renderDividerSeam(seam(null, 'river-hero')) above; the inert
+          lockup is Raquel-only.
 
-          Future: if divider 0 needs the full chat experience, swap the
-          inert row below for `<GenerateSectionDivider dividerIndex={0}
-          anchorVarPrefix="gsd-d0" ...>` plus the parallel scroll
-          listener / rAF loop / orb gating shown in the divider 1
-          implementation. See `GENERATE_SECTION_DIVIDER.md` →
-          "How to extend → Migrate divider 0".
+          Future: if Raquel wants the full chat experience here, swap
+          the inert row for a renderDividerSeam(seam(null, 'hero'))
+          call. See `GENERATE_SECTION_DIVIDER.md` → "How to extend".
 
           Wrapper takes 0 height in flow + overflow:visible so the row
           floats on the seam without pushing sections apart. zIndex 200
           stacks above the Edit Site Header scrim (z-101) so the row
           paints on top of the header overlay when both are visible. */}
       <div
-        ref={(el) => { dividerWrapperRefs.current[0] = el }}
-        data-divider="0"
+        ref={(el) => {
+          if (el) dividerWrapperRefs.current.set(raquelTopSeamKey, el)
+          else dividerWrapperRefs.current.delete(raquelTopSeamKey)
+        }}
+        data-divider={raquelTopSeamKey}
         data-state="idle"
         style={{
           ...floatWrapStyle(false),
@@ -3767,7 +3738,7 @@ function SiteCanvas({
             height: 2,
             transform: 'translateY(-50%)',
             background: '#0072f0',
-            opacity: divider0Hovered ? 1 : 0,
+            opacity: topSeamHovered ? 1 : 0,
             transition: 'opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)',
             pointerEvents: 'none',
             zIndex: 0,
@@ -3781,8 +3752,8 @@ function SiteCanvas({
               justifyContent: 'center',
               gap: 16,
               whiteSpace: 'nowrap',
-              opacity: divider0Hovered ? 1 : 0,
-              pointerEvents: divider0Hovered ? 'auto' : 'none',
+              opacity: topSeamHovered ? 1 : 0,
+              pointerEvents: topSeamHovered ? 'auto' : 'none',
               transition: 'opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
@@ -3791,7 +3762,7 @@ function SiteCanvas({
           </div>
         </div>
       </div>
-      {insertedSections.filter(s => s.dividerIndex === 0).map(s => (
+      {insertedSections.filter(s => s.dividerKey === raquelTopSeamKey).map(s => (
         <InsertedSection
           key={s.id}
           sectionId={s.id}
@@ -3818,35 +3789,50 @@ function SiteCanvas({
 
       {pageContent.brandWordmark === 'river' ? (
         <>
-          {/* River — full N-divider seams. Divider 0 sits above the hero
-              (replacing the inert AddSection+orb lockup), divider 1
-              between hero and value-props, divider 3 between value-props
-              and testimonial, divider 2 between testimonial and programs.
-              Indices are insertion-order, not visual-order: divider 3 was
-              added later so it kept index 3 to avoid renumbering existing
-              insertedSections.dividerIndex values. Each seam routes its
-              own Add Section / AI chat / preview / commit flow via the
-              shared renderDividerSeam helper. */}
-          {renderDividerSeam(0, divider0Anchor, divider0ChatOpen, setDivider0ChatOpen)}
-          <RiverHero
-            disabled={focusedCanvas || isPanelOpen}
-            onSectionPicked={onBlockPicked}
-          />
-          {renderDividerSeam(1, divider1Anchor, divider1ChatOpen, setDivider1ChatOpen)}
-          <RiverValueProps
-            disabled={focusedCanvas || isPanelOpen}
-            onSectionPicked={onBlockPicked}
-          />
-          {renderDividerSeam(3, divider3Anchor, divider3ChatOpen, setDivider3ChatOpen)}
-          <RiverTestimonial
-            disabled={focusedCanvas || isPanelOpen}
-            onSectionPicked={onBlockPicked}
-          />
-          {renderDividerSeam(2, divider2Anchor, divider2ChatOpen, setDivider2ChatOpen)}
-          <RiverAfterDiv2
-            disabled={focusedCanvas || isPanelOpen}
-            onSectionPicked={onBlockPicked}
-          />
+          {/* River — full N-seam auto-coverage. Section ordering is declared
+              by `RIVER_SECTIONS` (sections must mount before they can be
+              discovered); seam keys come from `useDiscoveredSeams`, which
+              walks the rendered DOM for `[data-section-id]` and emits a
+              SeamDescriptor for every gap (above-first, every adjacent pair,
+              and a synthetic post-footer append slot). The lookup below
+              keys discovered seams by their `sectionAboveId`, so each
+              section in the JSX list is preceded by its "above" seam and
+              the append seam is dropped after the last section. Adding a
+              new River section is now a single line in `RIVER_SECTIONS` —
+              no per-seam JSX. Active-seam anchor freshness still comes
+              from `--gsd-active-anchor-*` via the rAF loop. */}
+          {(() => {
+            const RIVER_SECTIONS: ReadonlyArray<readonly [string, React.ComponentType<{ disabled?: boolean; onSectionPicked?: (s: string, b: string) => void }>]> = [
+              ['river-hero', RiverHero],
+              ['river-value-props', RiverValueProps],
+              ['river-testimonial', RiverTestimonial],
+              ['river-programs', RiverPrograms],
+              ['river-instructor', RiverInstructor],
+              ['river-stories', RiverStories],
+              ['river-offer', RiverOffer],
+              ['river-footer', RiverFooter],
+            ]
+            // Map sectionAboveId → seamKey. `null` keys the above-first
+            // seam (header ↔ hero). Sections discovered but not in the
+            // hardcoded list still get their above-seam rendered.
+            const seamByAboveId = new Map<string | null, string>()
+            for (const s of discoveredSeams) seamByAboveId.set(s.sectionAboveId, s.key)
+            const nodes: React.ReactNode[] = []
+            const topSeam = seamByAboveId.get(null)
+            if (topSeam) nodes.push(<React.Fragment key={topSeam}>{renderDividerSeam(topSeam)}</React.Fragment>)
+            for (const [id, Comp] of RIVER_SECTIONS) {
+              nodes.push(
+                <Comp
+                  key={id}
+                  disabled={focusedCanvas || isPanelOpen}
+                  onSectionPicked={onBlockPicked}
+                />,
+              )
+              const belowSeam = seamByAboveId.get(id)
+              if (belowSeam) nodes.push(<React.Fragment key={belowSeam}>{renderDividerSeam(belowSeam)}</React.Fragment>)
+            }
+            return nodes
+          })()}
         </>
       ) : (
       <>
@@ -3865,7 +3851,7 @@ function SiteCanvas({
           overflow: 'visible',
         }}>
           {/* Edit Section FAB — hero */}
-          {!isPanelOpen && !focusedCanvas && !divider1ChatOpen && <EditSectionFab onClick={(e) => spawnBlackConfetti(e)} />}
+          {!isPanelOpen && !focusedCanvas && !chatOpenKeys.has(seam('hero', 'split')) && <EditSectionFab onClick={(e) => spawnBlackConfetti(e)} />}
           {/* FE grid — inside section content, above bg, below blocks */}
           {(showGrid === 'fluid' || anyBlockDragging) && <FluidEngineGrid fadeIn={anyBlockDragging && showGrid !== 'fluid'} />}
           {/* Hero headline — Text block (text from active page) */}
@@ -4113,10 +4099,12 @@ function SiteCanvas({
         </div>
       </SectionWrapper>
 
-      {/* ── Divider 1 (Raquel: hero ↔ split seam) ───────────────────
+      {/* ── Raquel hero ↔ split seam ───────────────────
           Powered by the shared renderDividerSeam helper above so the
-          same source renders for River's seams too. */}
-      {renderDividerSeam(1, divider1Anchor, divider1ChatOpen, setDivider1ChatOpen)}
+          same source renders for River's seams too. Anchor comes from
+          the seamAnchors map; the active seam gets sub-frame freshness
+          via `--gsd-active-anchor-*` written by the rAF loop. */}
+      {renderDividerSeam(seam('hero', 'split'))}
       {/* The old inline implementation below is now dead — kept
           temporarily so the surrounding JSX tree compiles while the
           extraction is verified. */}
@@ -4126,13 +4114,12 @@ function SiteCanvas({
         sectionId="split"
         sectionLabel="Text"
         onBlockPicked={onBlockPicked}
-        // Suppress section outline when the chat above this section
-        // (divider 1) is open — `divider1ChatOpen` is the GSD callback
-        // signal.
-        disabled={focusedCanvas || isPanelOpen || divider1ChatOpen}
+        // Suppress section outline when the home-seam chat (hero ↔ split)
+        // is open — derived from chatOpenKeys via the explicit seam pair.
+        disabled={focusedCanvas || isPanelOpen || chatOpenKeys.has(seam('hero', 'split'))}
       >
         <div aria-hidden="true" className="section-hover-zone" data-section-id="split" style={{ ...dissolveStyle, position: 'relative', height: splitHeight }}>
-          {!isPanelOpen && !focusedCanvas && !divider1ChatOpen && <EditSectionFab onClick={(e) => spawnBlackConfetti(e)} />}
+          {!isPanelOpen && !focusedCanvas && !chatOpenKeys.has(seam('hero', 'split')) && <EditSectionFab onClick={(e) => spawnBlackConfetti(e)} />}
           {(showGrid === 'fluid' || anyBlockDragging) && <FluidEngineGrid fadeIn={anyBlockDragging && showGrid !== 'fluid'} />}
           <VerticalSplitSection disabled={focusedCanvas || isPanelOpen} canvasWidth={canvasWidth} sectionHeight={splitHeight} blockPositions={blockPositions} onBlockDrop={setBlockPos} onDragStateChange={handleDragStateChange} />
         </div>

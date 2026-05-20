@@ -525,14 +525,17 @@ export default function PreviewMode({
           box-shadow: inset 0 0 0 2px #0072f0;
         }
         /* Specificity guard. App.tsx applies 'pointer-events: auto !important'
-           to every descendant of [data-divider="1"] during preview to keep the
-           iframe interactive — that rule (specificity 0,2,1 + !important) wins
-           over the plain '.preview-section-ring' rule above and turns this
-           overlay into a click-eater. Re-assert 'none' with higher specificity
-           (0,3,0) + !important so the overlay stays transparent to clicks and
-           events fall through to the iframe. */
-        body[data-preview-active="true"] [data-divider="1"] .preview-section-ring,
-        body[data-preview-active="true"] [data-divider="1"] .preview-section-shimmer {
+           to every descendant of the active-seam wrapper during preview to
+           keep the iframe interactive — that rule (specificity 0,2,1 +
+           !important) wins over the plain '.preview-section-ring' rule above
+           and turns this overlay into a click-eater. Re-assert 'none' with
+           higher specificity (0,3,0) + !important so the overlay stays
+           transparent to clicks and events fall through to the iframe.
+           Matches any [data-divider] since only one PreviewMode is mounted
+           at a time — the seam-key value is parameterized in App.tsx and
+           we don't need to mirror it here. */
+        body[data-preview-active="true"] [data-divider] .preview-section-ring,
+        body[data-preview-active="true"] [data-divider] .preview-section-shimmer {
           pointer-events: none !important;
         }
         @keyframes preview-section-shimmer-sweep {
@@ -608,7 +611,7 @@ export default function PreviewMode({
             cue rather than a blank section.
 
             Only mounted while isRegenerating is true. The inner sweep
-            div has no class, so the App.tsx '[data-divider="1"] *'
+            div has no class, so the App.tsx active-seam wrapper's
             pointer-events: auto !important rule turns it into a
             click-eater whenever it's in the DOM — even at opacity:0.
             Conditional render avoids that entirely; the shimmer only

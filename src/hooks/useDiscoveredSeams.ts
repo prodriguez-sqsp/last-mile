@@ -8,11 +8,17 @@ export type SeamDescriptor = {
   sectionBelowEl: HTMLElement | null
 }
 
-const TOP_MARKER = '__top__'
-const BOTTOM_MARKER = '__bottom__'
+export const SEAM_TOP_MARKER = '__top__'
+export const SEAM_BOTTOM_MARKER = '__bottom__'
 
-const buildSeamKey = (pageId: string, aboveId: string | null, belowId: string | null) =>
-  `${pageId}::${aboveId ?? TOP_MARKER}::${belowId ?? BOTTOM_MARKER}`
+/** Composite seam key — `${pageId}::${above}::${below}`. Stable across
+ *  DOM-order shifts caused by section insertion. `null` above/below
+ *  collapses to the top/bottom sentinel so a key always has 3 parts. */
+export const buildSeamKey = (
+  pageId: string,
+  aboveId: string | null,
+  belowId: string | null,
+) => `${pageId}::${aboveId ?? SEAM_TOP_MARKER}::${belowId ?? SEAM_BOTTOM_MARKER}`
 
 const collectTopLevelSections = (root: HTMLElement): HTMLElement[] => {
   const all = Array.from(root.querySelectorAll<HTMLElement>('[data-section-id]'))
@@ -123,6 +129,6 @@ export function useDiscoveredSeams(
 export const __testing__ = {
   buildSeamKey,
   collectTopLevelSections,
-  TOP_MARKER,
-  BOTTOM_MARKER,
+  TOP_MARKER: SEAM_TOP_MARKER,
+  BOTTOM_MARKER: SEAM_BOTTOM_MARKER,
 }

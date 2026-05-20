@@ -54,7 +54,7 @@ If needsClarification is false, omit the questions array or set it to [].`
  * Pre-flight evaluator for user prompts. When a prompt is too vague to generate
  * a high-quality section from, returns up to 3 clarifying questions whose
  * answers can be appended to the user message via
- * `useIdeaGeneration.generate(prompt, dividerIndex, clarifyingAnswers)`.
+ * `useIdeaGeneration.generate(prompt, seamKey, clarifyingAnswers)`.
  *
  * Fail-soft: any error (network, parse, timeout) returns
  * `{ needsClarification: false }` so generation always proceeds.

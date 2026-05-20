@@ -395,29 +395,38 @@ intact and was the right fix in the end. If you find yourself
 introducing a "freeze pillHeight during typing" mechanism, you're
 solving the wrong half of the problem.
 
-### G16. Divider indices are insertion-order, not visual-order
+### G16. Seam identity is a composite of stable section-id pairs — never derive it from DOM order or index
 
-River has four seams that render top-to-bottom as `0 → 1 → 3 → 2`.
-That's not a typo: divider 3 (value-props ↔ testimonial) was added
-later than 0/1/2 and kept index `3` so existing
-`insertedSections.dividerIndex` values would not shift. The visual
-position of a seam is governed by where its `renderDividerSeam(idx,…)`
-call appears in `App.tsx`'s React tree, not by the numeric index.
+Seam keys are composed via the `buildSeamKey(pageId, aboveId, belowId)`
+helper in `src/hooks/useDiscoveredSeams.ts`:
 
-Do NOT renumber to "tidy up" the sequence. The numeric index is the
-foreign key for inserted sections (`insertedSections[].dividerIndex`),
-the anchor CSS vars (`--gsd-d{idx}-anchor-x/y`), the per-divider
-state hooks (`divider2Anchor`, `divider3Anchor`, etc.), and the
-`dividerWrapperRefs.current[idx]` slot. Renumbering means walking all
-of those in lockstep, which is rarely worth the cosmetic win.
+```
+${pageId}::${sectionAboveId ?? '__top__'}::${sectionBelowId ?? '__bottom__'}
+```
 
-If you add another seam: pick the next free integer (probably 4),
-even if it ends up visually between two existing seams. Update the
-`dividerWrapperRefs` initial array length, the `nearSeamByDivider`
-loop's upper bound, the comment block on the seam-tracking refs, and
-the comment block above the `renderDividerSeam` calls explaining the
-visual order vs. index order. See commit `5a40a3c` for the divider-3
-addition as a template.
+The key is **stable** across DOM-order shifts caused by section
+insertion: inserting a section between A and B replaces the
+`A::B` seam with `A::inserted::B` and `inserted::B` (plus the
+unchanged seams elsewhere on the page), but no existing seam's
+identity drifts. `insertedSections[].dividerKey` foreign keys
+survive intact.
+
+Do NOT derive seam identity from any of: array index inside
+`discoveredSeams`, DOM-order position of the seam wrapper, a counter
+you incremented while iterating sections, the rendered y-coordinate.
+All of those shift the moment a new section lands. The composite key
+is the only stable handle.
+
+If you need a seam identity for a NEW conceptual seam (e.g., a
+synthetic "after the last section" append seam), build the key
+explicitly with sentinels — see `SEAM_TOP_MARKER` / `SEAM_BOTTOM_MARKER`
+exported from `useDiscoveredSeams.ts`. Do not invent a new numbering
+scheme.
+
+Historical context: this replaces a numeric `dividerIndex` foreign
+key that was insertion-order (not visual-order) and required
+walking every consumer in lockstep when adding a new seam. The
+composite-key model removes that whole class of coordination cost.
 
 ---
 

@@ -34,7 +34,7 @@ export interface Annotation {
 }
 
 export interface PreviewState {
-  dividerIndex: number
+  seamKey: string
   position: number
   annotations: Annotation[]
   cardRect: { top: number; left: number; width: number; height: number } | null

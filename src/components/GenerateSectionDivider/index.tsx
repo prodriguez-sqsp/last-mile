@@ -54,7 +54,6 @@ type ChatStateStatus =
 type ChatState = { status: ChatStateStatus }
 
 export interface GenerateSectionDividerProps {
-  dividerIndex: number
   generating: boolean
   phase: PipelinePhase
   anchor: { x: number; y: number } | null
@@ -118,7 +117,6 @@ export interface GenerateSectionDividerProps {
  *   collapsing / thinking                            → 54 (also opacity 0)
  */
 export default function GenerateSectionDivider({
-  dividerIndex: _dividerIndex,
   generating,
   phase,
   anchor,

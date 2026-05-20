@@ -7,6 +7,7 @@ import { generateIntent, generateIntentForPosition } from '../pipeline/generateI
 import { fetchWithRetry } from '../pipeline/fetchWithRetry'
 import { DEFAULT_POSITIONS, DEFAULT_CONFIG, type PreparedRequest, type SiteContext } from '../pipeline/types'
 import { buildClarifyingContext, type ClarifyingAnswer } from './usePromptEvaluation'
+import { findDemoIdeasForPrompt } from '../pipeline/demoOverrides'
 import turleyContext from '../../turley.context.json'
 
 export interface IdeaItem {
@@ -50,12 +51,16 @@ export interface PipelineStatus {
  * working. River pages pass their own context so the LLM only references
  * River's vendored assets + brand voice.
  */
-export function useIdeaGeneration(apiKey: string, siteContext: SiteContext = turleyContext as SiteContext) {
+export function useIdeaGeneration(
+  apiKey: string,
+  siteContext: SiteContext = turleyContext as SiteContext,
+  activePageId: string = '',
+) {
   const context = siteContext
   const [ideas, setIdeas] = useState<IdeaItem[]>([])
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [activeDividerIndex, setActiveDividerIndex] = useState<number | null>(null)
+  const [activeSeamKey, setActiveSeamKey] = useState<string | null>(null)
   const [status, setStatus] = useState<PipelineStatus>({ phase: 'idle', briefCount: null })
   // Positions whose generation failed (either at intent preflight or
   // during idea-gen streaming). The carousel renders these as
@@ -82,38 +87,62 @@ export function useIdeaGeneration(apiKey: string, siteContext: SiteContext = tur
   // the LLM always references only the assets vendored for the active site.
   const imageCatalog = useMemo(() => buildImageCatalog(context.imageDescriptions), [context.imageDescriptions])
 
-  const dismiss = useCallback((dividerIndex: number) => {
-    if (activeDividerIndex === dividerIndex) {
+  const dismiss = useCallback((seamKey: string) => {
+    if (activeSeamKey === seamKey) {
       abortRef.current?.abort()
       setIdeas([])
       setIsGenerating(false)
       setError(null)
-      setActiveDividerIndex(null)
+      setActiveSeamKey(null)
       setStatus({ phase: 'idle', briefCount: null })
       setFailedPositions(new Set())
       setRetryingPositions(new Set())
       setCompletedPositions([])
     }
-  }, [activeDividerIndex])
+  }, [activeSeamKey])
 
   const generate = useCallback(async (
     prompt: string,
-    dividerIndex: number,
+    seamKey: string,
     clarifyingAnswers?: ClarifyingAnswer[],
   ) => {
+    if (!prompt.trim()) return
+
+    // demoOverrides short-circuit. Phase 1.0.f ships the plumbing with a
+    // stub that always returns null; Phase 1.5 wires the real lookup. When
+    // a match exists we bypass the LLM entirely (including the apiKey
+    // gate, so the All Hands demo runs offline) and seed the carousel with
+    // the staged ideas as if a real generation completed. Mirror every
+    // state reset the live pipeline performs so the UI behaves identically
+    // — phase lands on 'complete', activeSeamKey is set, retry / failure
+    // sets are cleared, lastPromptRef is stashed for any subsequent retry.
+    const demoIdeas = findDemoIdeasForPrompt(activePageId, prompt)
+    if (demoIdeas) {
+      abortRef.current?.abort()
+      setActiveSeamKey(seamKey)
+      setError(null)
+      setFailedPositions(new Set())
+      setRetryingPositions(new Set())
+      lastPromptRef.current = prompt
+      setIdeas(demoIdeas)
+      setIsGenerating(false)
+      setStatus({ phase: 'complete', briefCount: demoIdeas.length })
+      setCompletedPositions(demoIdeas.map(i => i.position!).filter(p => p !== undefined))
+      return
+    }
+
     if (!apiKey) {
-      setActiveDividerIndex(dividerIndex)
+      setActiveSeamKey(seamKey)
       setError('Set your Anthropic API key in the toolbar first')
       return
     }
-    if (!prompt.trim()) return
 
     // Cancel any in-flight generation
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
 
-    setActiveDividerIndex(dividerIndex)
+    setActiveSeamKey(seamKey)
     setIdeas([])
     setIsGenerating(true)
     setError(null)
@@ -347,7 +376,7 @@ export function useIdeaGeneration(apiKey: string, siteContext: SiteContext = tur
         setIsGenerating(false)
       }
     }
-  }, [apiKey, imageCatalog])
+  }, [apiKey, imageCatalog, activePageId])
 
   // Per-slot retry. Triggered from the carousel's FailedCard when the
   // user taps "Try Again" on a slot that didn't produce content during
@@ -518,7 +547,7 @@ export function useIdeaGeneration(apiKey: string, siteContext: SiteContext = tur
   // variants untouched.
   const regenerateIdeaInPlace = useCallback(async (
     position: number,
-    dividerIndex: number,
+    seamKey: string,
     composedPrompt: string,
   ) => {
     if (!apiKey) {
@@ -530,7 +559,7 @@ export function useIdeaGeneration(apiKey: string, siteContext: SiteContext = tur
     const controller = new AbortController()
     abortRef.current = controller
 
-    setActiveDividerIndex(dividerIndex)
+    setActiveSeamKey(seamKey)
     setIsGenerating(true)
     setError(null)
     setStatus({ phase: 'streaming', briefCount: 1 })
@@ -630,5 +659,5 @@ export function useIdeaGeneration(apiKey: string, siteContext: SiteContext = tur
     }
   }, [apiKey, imageCatalog])
 
-  return { ideas, isGenerating, error, generate, regenerateIdeaInPlace, dismiss, activeDividerIndex, status, failedPositions, retryingPositions, retryPosition, completedPositions }
+  return { ideas, isGenerating, error, generate, regenerateIdeaInPlace, dismiss, activeSeamKey, status, failedPositions, retryingPositions, retryPosition, completedPositions }
 }

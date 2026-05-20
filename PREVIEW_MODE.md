@@ -88,20 +88,42 @@ non-interactive surface.
 ### 4. CSS specificity guard for overlays
 
 `App.tsx` applies `pointer-events: auto !important` to every
-descendant of `[data-divider="1"]` while preview is active (it's the
-only way to keep the iframe + chrome interactive when the canvas
+descendant of the active-seam wrapper while preview is active (it's
+the only way to keep the iframe + chrome interactive when the canvas
 ancestor matches `:has(> [data-section-id])` and gets
-`pointer-events: none`).
+`pointer-events: none`). The active wrapper is matched by a
+**dynamically-injected stylesheet keyed off `activeSeamKey`** —
+see `previewSeamCss` in `src/App.tsx` (around line 3377):
+
+```ts
+const previewCarveOutKey = activeSeamKey ?? '__no-active-seam__'
+const previewSeamCss = `
+  body[data-preview-active="true"] [data-divider="${previewCarveOutKey}"],
+  body[data-preview-active="true"] [data-divider="${previewCarveOutKey}"] * {
+    pointer-events: auto !important;
+    user-select: auto !important;
+  }
+`
+```
+
+There is **no literal `[data-divider="1"]` selector anywhere**. Preview
+Mode works at every seam because the carve-out follows the active
+key. The `__no-active-seam__` fallback is a deliberate no-match
+sentinel so the stylesheet is always present (avoids React unmount
+flicker) but the rule matches nothing when no seam is active.
 
 Side effect: any overlay inside PreviewMode that wants to be
-**transparent to clicks** needs a higher-specificity rule. The ring
-overlay (`.preview-section-ring`) and shimmer
+**transparent to clicks** still needs a higher-specificity rule. The
+ring overlay (`.preview-section-ring`) and shimmer
 (`.preview-section-shimmer`) both have explicit guards in
-PreviewMode's `<style>` block:
+PreviewMode's `<style>` block. The selector uses bare `[data-divider]`
+(not `[data-divider="1"]`) since only one PreviewMode is mounted at a
+time and the seam-key value is parameterized in App.tsx — see
+PreviewMode/index.tsx around line 537:
 
 ```css
-body[data-preview-active="true"] [data-divider="1"] .preview-section-ring,
-body[data-preview-active="true"] [data-divider="1"] .preview-section-shimmer {
+body[data-preview-active="true"] [data-divider] .preview-section-ring,
+body[data-preview-active="true"] [data-divider] .preview-section-shimmer {
   pointer-events: none !important;
 }
 ```

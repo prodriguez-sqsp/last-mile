@@ -62,15 +62,14 @@ export function RiverHero({ disabled = false, onSectionPicked = noop }: RiverHom
   )
 }
 
-// Sections grouped so App.tsx can interleave divider seams at:
-//   div 0: header ↔ hero               (before RiverHero)
-//   div 1: hero ↔ valueprops           (between RiverHero and RiverValueProps)
-//   div 3: valueprops ↔ testimonial    (between RiverValueProps and RiverTestimonial)
-//   div 2: testimonial ↔ programs      (between RiverTestimonial and RiverAfterDiv2)
+// Per-section exports so App.tsx can interleave a SeamRail between every
+// adjacent pair. The seam topology itself is discovered at runtime by
+// useDiscoveredSeams (walks the rendered DOM for `data-section-id`); these
+// exports just give the homepage's section ordering a name for JSX
+// interleaving. Order matches the demo: hero → value-props → testimonial →
+// programs → instructor → stories → offer → footer.
 //
-// `RiverAfterDiv1` is kept as a back-compat alias rendering the value-props +
-// testimonial pair without an internal seam; new call sites compose the two
-// halves directly so a divider can sit between them.
+// `RiverAfterDiv1` / `RiverAfterDiv2` are kept as back-compat aliases.
 
 export function RiverValueProps({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
   return <ValueProps disabled={disabled} onSectionPicked={onSectionPicked} />
@@ -78,6 +77,26 @@ export function RiverValueProps({ disabled = false, onSectionPicked = noop }: Ri
 
 export function RiverTestimonial({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
   return <Testimonial disabled={disabled} onSectionPicked={onSectionPicked} />
+}
+
+export function RiverPrograms({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
+  return <Programs disabled={disabled} onSectionPicked={onSectionPicked} />
+}
+
+export function RiverInstructor({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
+  return <Instructor disabled={disabled} onSectionPicked={onSectionPicked} />
+}
+
+export function RiverStories({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
+  return <Stories disabled={disabled} onSectionPicked={onSectionPicked} />
+}
+
+export function RiverOffer({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
+  return <Offer disabled={disabled} onSectionPicked={onSectionPicked} />
+}
+
+export function RiverFooter({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
+  return <FooterSection disabled={disabled} onSectionPicked={onSectionPicked} />
 }
 
 export function RiverAfterDiv1({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {

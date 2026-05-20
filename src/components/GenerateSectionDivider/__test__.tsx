@@ -148,7 +148,6 @@ export default function GenerateSectionDividerTestPage() {
       )}
 
       <GenerateSectionDivider
-        dividerIndex={0}
         generating={generating}
         phase={phase}
         anchor={anchor}
