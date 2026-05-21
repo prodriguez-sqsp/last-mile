@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode } from 'react'
 import { SectionWrapper } from 'site-builder-foundation'
+import { RIVER_PROD_CLUB } from '../river/shared'
 
 // ── River homepage — faithful clone ──────────────────────────────────────────
 //
@@ -31,16 +32,17 @@ const BLUE_MIST = '#DDE3E8'
 interface RiverHomepageProps {
   disabled?: boolean
   onSectionPicked?: (sectionId: string, blockName: string) => void
+  onNavigateToPdp?: (slug: string) => void
 }
 
-export default function RiverHomepage({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
+export default function RiverHomepage({ disabled = false, onSectionPicked = noop, onNavigateToPdp }: RiverHomepageProps) {
   return (
     <>
       <FluidStyles />
       <Hero disabled={disabled} onSectionPicked={onSectionPicked} />
       <ValueProps disabled={disabled} onSectionPicked={onSectionPicked} />
       <Testimonial disabled={disabled} onSectionPicked={onSectionPicked} />
-      <Programs disabled={disabled} onSectionPicked={onSectionPicked} />
+      <Programs disabled={disabled} onSectionPicked={onSectionPicked} onNavigateToPdp={onNavigateToPdp} />
       <Instructor disabled={disabled} onSectionPicked={onSectionPicked} />
       <Stories disabled={disabled} onSectionPicked={onSectionPicked} />
       <Offer disabled={disabled} onSectionPicked={onSectionPicked} />
@@ -79,8 +81,8 @@ export function RiverTestimonial({ disabled = false, onSectionPicked = noop }: R
   return <Testimonial disabled={disabled} onSectionPicked={onSectionPicked} />
 }
 
-export function RiverPrograms({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
-  return <Programs disabled={disabled} onSectionPicked={onSectionPicked} />
+export function RiverPrograms({ disabled = false, onSectionPicked = noop, onNavigateToPdp }: RiverHomepageProps) {
+  return <Programs disabled={disabled} onSectionPicked={onSectionPicked} onNavigateToPdp={onNavigateToPdp} />
 }
 
 export function RiverInstructor({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
@@ -96,7 +98,16 @@ export function RiverOffer({ disabled = false, onSectionPicked = noop }: RiverHo
 }
 
 export function RiverFooter({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
-  return <FooterSection disabled={disabled} onSectionPicked={onSectionPicked} />
+  // Self-contained for cross-page reuse — the FooterSection uses .river-fluid
+  // / .river-h2 / .river-eyebrow CSS defined inside <FluidStyles>. When the
+  // homepage renders this footer it already has FluidStyles mounted at the
+  // top of its render path; duplicate <style> tags are inert.
+  return (
+    <>
+      <FluidStyles />
+      <FooterSection disabled={disabled} onSectionPicked={onSectionPicked} />
+    </>
+  )
 }
 
 export function RiverAfterDiv1({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
@@ -108,10 +119,10 @@ export function RiverAfterDiv1({ disabled = false, onSectionPicked = noop }: Riv
   )
 }
 
-export function RiverAfterDiv2({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
+export function RiverAfterDiv2({ disabled = false, onSectionPicked = noop, onNavigateToPdp }: RiverHomepageProps) {
   return (
     <>
-      <Programs disabled={disabled} onSectionPicked={onSectionPicked} />
+      <Programs disabled={disabled} onSectionPicked={onSectionPicked} onNavigateToPdp={onNavigateToPdp} />
       <Instructor disabled={disabled} onSectionPicked={onSectionPicked} />
       <Stories disabled={disabled} onSectionPicked={onSectionPicked} />
       <Offer disabled={disabled} onSectionPicked={onSectionPicked} />
@@ -618,14 +629,17 @@ const programs = [
     description: 'Diagnostic intake covering ball flight, contact, mechanics, and goals. Forms the basis of every plan.',
   },
   {
-    name: '9-Hole Game Assessment',
-    image: 'program-9hole.jpg',
-    price: '$240',
-    description: 'A guided 9-hole evaluation on course — strategic, mental, and shot-making review in real conditions.',
+    name: 'Club Fitting',
+    image: RIVER_PROD_CLUB,
+    price: 'From $200',
+    description: 'A guided equipment session to help you choose the right clubs for your swing, style, and goals — removing guesswork and improving feel, fit, and performance.',
   },
 ]
 
-function Programs({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void }) {
+// The Club Fitting card is the only program that currently routes to a PDP.
+const CLUB_FITTING_SLUG = 'club-fitting'
+
+function Programs({ disabled, onSectionPicked, onNavigateToPdp }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void; onNavigateToPdp?: (slug: string) => void }) {
   return (
     <Section
       id="river-programs"
@@ -671,18 +685,27 @@ function Programs({ disabled, onSectionPicked }: { disabled: boolean; onSectionP
       <ProgramCard area="7 / 2 / 21 / 8"   {...programs[0]} />
       <ProgramCard area="7 / 8 / 21 / 14"  {...programs[1]} />
       <ProgramCard area="22 / 2 / 33 / 8"  {...programs[2]} />
-      <ProgramCard area="22 / 8 / 33 / 14" {...programs[3]} />
+      <ProgramCard
+        area="22 / 8 / 33 / 14"
+        {...programs[3]}
+        onClick={onNavigateToPdp ? () => onNavigateToPdp(CLUB_FITTING_SLUG) : undefined}
+      />
     </Section>
   )
 }
 
-function ProgramCard({ area, name, image, price, description }: { area: string; name: string; image: string; price: string; description: string }) {
+function ProgramCard({ area, name, image, price, description, onClick }: { area: string; name: string; image: string; price: string; description: string; onClick?: () => void }) {
+  const imageSrc = /^https?:\/\//.test(image) ? image : ASSET(image)
   return (
     <Block area={area} style={{ zIndex: 1 }}>
-      <div className="river-block-content" style={{ gap: 16, height: '100%' }}>
+      <div
+        className="river-block-content"
+        style={{ gap: 16, height: '100%', cursor: onClick ? 'pointer' : undefined }}
+        onClick={onClick}
+      >
         <div className="river-image" style={{ width: '100%', aspectRatio: '4 / 3', background: CREAM }}>
           <img
-            src={ASSET(image)}
+            src={imageSrc}
             alt={name}
             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
           />
@@ -699,7 +722,11 @@ function ProgramCard({ area, name, image, price, description }: { area: string; 
           marginTop: 'auto',
         }}>
           <span className="river-eyebrow" style={{ color: NEAR_BLACK, fontSize: 13, letterSpacing: 0, textTransform: 'none' }}>{price}</span>
-          <button className="river-btn river-btn--sm" style={{ color: NEAR_BLACK }}>Add to Cart</button>
+          <button
+            className="river-btn river-btn--sm"
+            style={{ color: NEAR_BLACK }}
+            onClick={onClick ? (e) => e.stopPropagation() : undefined}
+          >Add to Cart</button>
         </div>
       </div>
     </Block>

@@ -13,7 +13,7 @@ import type { ThemePack } from 'site-builder-foundation'
 // The River page is modeled on Squarespace's River template demo —
 // editorial sans-serif, warm-neutral palette with a terracotta accent.
 
-export type SitePageId = 'raquel' | 'river'
+export type SitePageId = 'raquel' | 'river' | 'river-pdp' | 'river-programs'
 
 /** Starter-suggestion chip shape used by the floating chat row.
  *  `short` is the chip label; `verbose` is the prompt that ghost-types into
@@ -51,6 +51,18 @@ export interface PageContent {
   /** Starter suggestions for the in-canvas AI chat. Each inner array is one
    *  pool of 3 chips; the refresh button cycles to the next pool and wraps. */
   starterSuggestionPools: readonly (readonly StarterSuggestion[])[]
+  /** Optional canvas background color. When set, the canvas root paints this
+   *  color so the transparent River header reveals it instead of the toolbar
+   *  bg. Used by interior pages (PDP, Programs) whose first section is a
+   *  solid color rather than a bleeding hero image. Omit for the homepage —
+   *  its hero's `bgImageBleedTop` handles the carry-through. */
+  canvasBackground?: string
+  /** Optional foreground color for the in-canvas River nav (text, wordmark,
+   *  cart icon, Book a Lesson pill border). Defaults to `#FFFFFF` — works
+   *  when the header overlays a dark hero photo (homepage, Programs). Set
+   *  to a dark value (e.g. `#191a1a`) on interior pages with a light
+   *  canvas bg (PDP) so the nav stays legible. */
+  headerForeground?: string
 }
 
 // ── Starter-suggestion pools, per page ───────────────────────────────────────
@@ -214,8 +226,8 @@ export const SITE_PAGES: readonly SitePage[] = [
     id: 'river',
     themePack: RIVER_THEME_PACK,
     content: {
-      pageName: 'Home',
-      pageSubtitle: 'Page · Published',
+      pageName: 'River Golf',
+      pageSubtitle: 'Homepage · Published',
       brandWordmark: 'river',
       navItems: ['Programs', 'About', 'Contact'],
       heroHeadline: 'River',
@@ -227,6 +239,50 @@ export const SITE_PAGES: readonly SitePage[] = [
       screenshotAlt: 'River template homepage demo',
       externalUrl: '',
       starterSuggestionPools: RIVER_SUGGESTIONS,
+    },
+  },
+  // Interior River pages — share the River themePack, contextJson, brand
+  // wordmark, and starter-suggestion pools with the homepage. Header is
+  // auto-applied by App.tsx when `brandWordmark === 'river'`; footer is
+  // imported directly from RiverHomepage in each interior page component.
+  {
+    id: 'river-programs',
+    themePack: RIVER_THEME_PACK,
+    content: {
+      pageName: 'Programs',
+      pageSubtitle: 'Page · Published',
+      brandWordmark: 'river',
+      navItems: ['Programs', 'About', 'Contact'],
+      heroHeadline: 'Programs',
+      heroBody: '',
+      heroCta: 'Book a Lesson',
+      codeBlockImage: '/assets/adrienne.png',
+      aboutBody: '',
+      screenshotImage: '/adrienne-diary.png',
+      screenshotAlt: 'River programs index',
+      externalUrl: '',
+      starterSuggestionPools: RIVER_SUGGESTIONS,
+    },
+  },
+  {
+    id: 'river-pdp',
+    themePack: RIVER_THEME_PACK,
+    content: {
+      pageName: 'Club Fitting',
+      pageSubtitle: 'Product Detail · Published',
+      brandWordmark: 'river',
+      navItems: ['Programs', 'About', 'Contact'],
+      heroHeadline: 'Club Fitting',
+      heroBody: '',
+      heroCta: 'Add To Cart',
+      codeBlockImage: '/assets/adrienne.png',
+      aboutBody: '',
+      screenshotImage: '/adrienne-diary.png',
+      screenshotAlt: 'Club Fitting product detail',
+      externalUrl: '',
+      starterSuggestionPools: RIVER_SUGGESTIONS,
+      canvasBackground: '#fffaef',
+      headerForeground: '#191a1a',
     },
   },
   {
@@ -265,7 +321,7 @@ export function loadActivePageId(): SitePageId {
   if (typeof window === 'undefined') return DEFAULT_PAGE_ID
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (raw === 'raquel' || raw === 'river') return raw
+    if (raw === 'raquel' || raw === 'river' || raw === 'river-pdp' || raw === 'river-programs') return raw
   } catch {
     // ignore (private mode, etc.)
   }
@@ -276,6 +332,34 @@ export function saveActivePageId(id: SitePageId): void {
   if (typeof window === 'undefined') return
   try {
     window.localStorage.setItem(STORAGE_KEY, id)
+  } catch {
+    // ignore
+  }
+}
+
+// ── River PDP slug persistence ──────────────────────────────────────────────
+// The PDP page reads a single slug (one product at a time) from localStorage.
+// Phase 1.2 will wire navigation that writes this key when a product tile is
+// clicked; for now it's a manual lever exposed for dev/demo.
+
+const PDP_SLUG_STORAGE_KEY = 'code-canvas-pro:river-pdp-slug'
+const DEFAULT_PDP_SLUG = 'club-fitting'
+
+export function loadRiverPdpSlug(): string {
+  if (typeof window === 'undefined') return DEFAULT_PDP_SLUG
+  try {
+    const raw = window.localStorage.getItem(PDP_SLUG_STORAGE_KEY)
+    if (raw && typeof raw === 'string' && raw.length > 0) return raw
+  } catch {
+    // ignore
+  }
+  return DEFAULT_PDP_SLUG
+}
+
+export function saveRiverPdpSlug(slug: string): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(PDP_SLUG_STORAGE_KEY, slug)
   } catch {
     // ignore
   }

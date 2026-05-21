@@ -43,7 +43,9 @@ import SeamRail from './components/SeamRail'
 import CreditModule from './components/CreditModule'
 import PageNameDropdown from './components/PageNameDropdown'
 import RiverHomepage, { RiverHero, RiverValueProps, RiverTestimonial, RiverPrograms, RiverInstructor, RiverStories, RiverOffer, RiverFooter, RiverAfterDiv2 } from './components/RiverHomepage'
-import { SITE_PAGES, getSitePage, loadActivePageId, saveActivePageId, SitePageContext, useSitePage, type SitePageId, type StarterSuggestion } from './utils/sitePages'
+import { SITE_PAGES, getSitePage, loadActivePageId, saveActivePageId, loadRiverPdpSlug, saveRiverPdpSlug, SitePageContext, useSitePage, type SitePageId, type StarterSuggestion } from './utils/sitePages'
+import ProductDetailPage from './components/river/ProductDetailPage'
+import ProgramsPage from './components/river/ProgramsPage'
 import AddSectionButton from './components/GenerateSectionDivider/AddSectionButton'
 import { BeaconBgIcon } from './components/GenerateSectionDivider/icons'
 import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
@@ -432,6 +434,17 @@ export default function App() {
     setActivePageIdState(id)
     setPack(getSitePage(id).themePack)
   }, [setPack])
+
+  // Convenience nav from the homepage Programs grid into the PDP. Writes
+  // the slug BEFORE flipping activePageId so the `pdpSlug` useMemo inside
+  // SiteCanvas (keyed on activePageId) reads the new value on the next
+  // render. Routes through `handlePageChange` so setPack lands in the
+  // same batch as setActivePageIdState — see fix -2 in SESSION_NOTES for
+  // the theme-bleed bug that decoupling these two would reintroduce.
+  const handleNavigateToPdp = useCallback((slug: string) => {
+    saveRiverPdpSlug(slug)
+    handlePageChange('river-pdp')
+  }, [handlePageChange])
 
   // Page-specific tints for the generation scrim + skeleton shimmer.
   // Raquel uses the warm-pink defaults baked into IdeaCarousel (no
@@ -1266,6 +1279,7 @@ export default function App() {
             }, 100)
           }}
           onAddSectionClick={handleAddSectionClick}
+          onNavigateToPdp={handleNavigateToPdp}
           addSectionMenuSeamKey={addSectionMenu?.seamKey ?? null}
           addSectionMenuAnchorX={addSectionMenu?.anchorX}
           addSectionMenuAnchorY={addSectionMenu?.anchorY}
@@ -2447,6 +2461,7 @@ function SiteCanvas({
   keepOpenSeamKey = null,
   onChipFollowUp,
   onAddSectionClick,
+  onNavigateToPdp,
   addSectionMenuSeamKey,
   addSectionMenuAnchorX,
   addSectionMenuAnchorY,
@@ -2511,6 +2526,7 @@ function SiteCanvas({
   keepOpenSeamKey?: string | null
   onChipFollowUp?: (seamKey: string) => void
   onAddSectionClick?: (e: React.MouseEvent, seamKey: string) => void
+  onNavigateToPdp?: (slug: string) => void
   addSectionMenuSeamKey?: string | null
   addSectionMenuAnchorX?: number
   addSectionMenuAnchorY?: number
@@ -2518,9 +2534,18 @@ function SiteCanvas({
   addSectionMenuItems?: Array<{ label: string; action: () => void; icon?: React.ReactNode; border?: boolean }>
   onAddSectionMenuClose?: () => void
 }) {
-  const { content: pageContent } = useSitePage()
+  const { id: activePageId, content: pageContent } = useSitePage()
   const isRiverActive = pageContent.brandWordmark === 'river'
+  // `pageId` participates in seam keys and only differentiates Raquel from
+  // the River-family pages — interior River pages (river-pdp,
+  // river-programs) share the homepage's seam scope so any in-flight
+  // insertion keys still resolve after a page swap.
   const pageId = isRiverActive ? 'river' : 'raquel'
+  // PDP slug — read once per activePageId flip so the page reflects the
+  // selected product without listening to storage events from other tabs.
+  // Phase 1.2 will replace this with a navigation handler that writes the
+  // slug + sets activePageId in the same render commit.
+  const pdpSlug = useMemo(() => loadRiverPdpSlug(), [activePageId])
   // Seam-key builder bound to the active page. Call sites construct keys
   // for explicit (above, below) section-id pairs — these are the FKs in
   // `insertedSections[].dividerKey` and the keys for chatOpenKeys /
@@ -3682,7 +3707,9 @@ function SiteCanvas({
         inset: 0,
         overflow: focusedCanvas ? 'hidden' : 'auto',
         cursor: 'default',
-        background: (focusedCanvas || isPanelOpen) ? 'var(--background-color)' : undefined,
+        background: (focusedCanvas || isPanelOpen)
+          ? 'var(--background-color)'
+          : pageContent.canvasBackground ?? undefined,
         transition: 'background 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
@@ -3714,6 +3741,9 @@ function SiteCanvas({
             // later in DOM order and would otherwise cover the nav text).
             zIndex: 10,
           }}>
+            {(() => {
+              const headerFg = pageContent.headerForeground ?? '#FFFFFF'
+              return (
             <nav aria-hidden="true" style={{
               ...dissolveStyle,
               position: 'relative',
@@ -3725,7 +3755,7 @@ function SiteCanvas({
               padding: '0 28px',
               fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
               WebkitFontSmoothing: 'antialiased',
-              color: '#FFFFFF',
+              color: headerFg,
             }}>
               {/* Left: nav items */}
               <div style={{
@@ -3740,7 +3770,7 @@ function SiteCanvas({
                     fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
                     fontSize: 14,
                     fontWeight: 400,
-                    color: '#FFFFFF',
+                    color: headerFg,
                     lineHeight: 1,
                     cursor: 'default',
                   }}>{item}</span>
@@ -3755,7 +3785,7 @@ function SiteCanvas({
                 alignItems: 'center',
                 padding: '0 24px',
               }}>
-                <BrandWordmark kind="river" fill="#FFFFFF" />
+                <BrandWordmark kind="river" fill={headerFg} />
               </div>
 
               {/* Right: cart + Book a Lesson (bordered) */}
@@ -3777,8 +3807,8 @@ function SiteCanvas({
                   alignItems: 'center',
                   padding: '12px 22px',
                   background: 'transparent',
-                  color: '#FFFFFF',
-                  border: '1px solid #FFFFFF',
+                  color: headerFg,
+                  border: `1px solid ${headerFg}`,
                   borderRadius: 9999,
                   fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
                   fontSize: 13,
@@ -3792,6 +3822,8 @@ function SiteCanvas({
                 </div>
               </div>
             </nav>
+              )
+            })()}
           </div>
         ) : (
           // Raquel header — original Sudospace layout (left wordmark, center nav,
@@ -3956,7 +3988,17 @@ function SiteCanvas({
           div 0 without chat. See GENERATE_SECTION_DIVIDER.md. */}
       </>)}
 
-      {pageContent.brandWordmark === 'river' ? (
+      {activePageId === 'river-pdp' ? (
+        // Interior River PDP — sections render between the auto-applied
+        // chrome header (HeaderSectionWrapper, brandWordmark==='river')
+        // and the RiverFooter imported by the page component itself. The
+        // RIVER_SECTIONS topo-sort loop below is homepage-specific, so
+        // interior pages don't run through it (no SeamRail mounting yet
+        // — Phase 1.2's job).
+        <ProductDetailPage slug={pdpSlug} />
+      ) : activePageId === 'river-programs' ? (
+        <ProgramsPage />
+      ) : pageContent.brandWordmark === 'river' ? (
         <>
           {/* River — full N-seam auto-coverage. Section ordering is declared
               by `RIVER_SECTIONS` (sections must mount before they can be
@@ -3971,7 +4013,7 @@ function SiteCanvas({
               no per-seam JSX. Active-seam anchor freshness still comes
               from `--gsd-active-anchor-*` via the rAF loop. */}
           {(() => {
-            const RIVER_SECTIONS: ReadonlyArray<readonly [string, React.ComponentType<{ disabled?: boolean; onSectionPicked?: (s: string, b: string) => void }>]> = [
+            const RIVER_SECTIONS: ReadonlyArray<readonly [string, React.ComponentType<{ disabled?: boolean; onSectionPicked?: (s: string, b: string) => void; onNavigateToPdp?: (slug: string) => void }>]> = [
               ['river-hero', RiverHero],
               ['river-value-props', RiverValueProps],
               ['river-testimonial', RiverTestimonial],
@@ -4096,6 +4138,7 @@ function SiteCanvas({
                       key={id}
                       disabled={focusedCanvas || isPanelOpen}
                       onSectionPicked={onBlockPicked}
+                      onNavigateToPdp={onNavigateToPdp}
                     />,
                   )
                 }

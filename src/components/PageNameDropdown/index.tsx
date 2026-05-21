@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { SitePageId } from '../../utils/sitePages'
 
 // ── Page Name dropdown ───────────────────────────────────────────────────────
@@ -38,16 +39,14 @@ export default function PageNameDropdown({ activePageId, options, onChange }: Pa
 
   useEffect(() => {
     if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) setOpen(false)
-    }
+    // Outside-click dismiss is handled by the portaled backdrop's onClick;
+    // the menu is rendered above the backdrop so item clicks reach their
+    // handlers normally. Only ESC remains here.
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false)
     }
-    document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onEsc)
     return () => {
-      document.removeEventListener('mousedown', onDown)
       document.removeEventListener('keydown', onEsc)
     }
   }, [open])
@@ -78,8 +77,7 @@ export default function PageNameDropdown({ activePageId, options, onChange }: Pa
           background: BG_BASE,
           border: 'none',
           cursor: 'pointer',
-          padding: '0 11px',
-          paddingRight: 28,
+          padding: '0 16px',
           borderRadius: 4,
           textAlign: 'center',
           height: 56,
@@ -127,59 +125,90 @@ export default function PageNameDropdown({ activePageId, options, onChange }: Pa
         >
           {active.subtitle}
         </div>
-        <svg
-          aria-hidden
-          width="10"
-          height="10"
-          viewBox="0 0 10 10"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          style={{
-            position: 'absolute',
-            right: 10,
-            top: '50%',
-            transform: `translateY(-50%) rotate(${open ? 180 : 0}deg)`,
-            transition: 'transform 160ms ease',
-            color: FG_MUTED,
-            zIndex: 1,
-          }}
-        >
-          <path d="M2 4l3 3 3-3" />
-        </svg>
       </button>
 
-      {open && (
-        <div
-          role="menu"
-          style={{
-            position: 'absolute',
-            top: 52,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            minWidth: 240,
-            background: BG_BASE,
-            border: `1px solid ${BORDER}`,
-            borderRadius: 6,
-            boxShadow: '0px 0px 1px 0px rgba(0,0,0,0.08), 0px 8px 24px 0px rgba(0,0,0,0.12)',
-            padding: 4,
-            zIndex: 6,
+      {open && createPortal(
+        <PageNameMenuPortal
+          wrapperRef={wrapperRef}
+          options={options}
+          activePageId={activePageId}
+          onSelect={(id) => {
+            if (id !== activePageId) onChange(id)
+            setOpen(false)
           }}
-        >
-          {options.map((opt) => (
-            <PageMenuItem
-              key={opt.id}
-              option={opt}
-              active={opt.id === activePageId}
-              onSelect={() => {
-                if (opt.id !== activePageId) onChange(opt.id)
-                setOpen(false)
-              }}
-            />
-          ))}
-        </div>
+          onDismiss={() => setOpen(false)}
+        />,
+        document.body,
       )}
     </div>
+  )
+}
+
+// Portaled backdrop + menu — rendered into document.body so the menu can
+// stack above body-level overlays (e.g. the GSD orb at z-index 50, which is
+// also portaled to body). The dropdown wrapper sits inside a parent stacking
+// context capped at z-index 1, so a non-portaled menu would be visually
+// dominated by the orb. The backdrop also catches hover events so canvas
+// elements (Add Section orb, seam line) can't trigger while the dropdown is
+// open.
+function PageNameMenuPortal({
+  wrapperRef,
+  options,
+  activePageId,
+  onSelect,
+  onDismiss,
+}: {
+  wrapperRef: React.RefObject<HTMLDivElement | null>
+  options: readonly PageOption[]
+  activePageId: SitePageId
+  onSelect: (id: SitePageId) => void
+  onDismiss: () => void
+}) {
+  // Position the menu under the wrapper button. Read the rect every render
+  // so the menu re-anchors if the toolbar moves (window resize, scroll).
+  const rect = wrapperRef.current?.getBoundingClientRect()
+  const top = rect ? rect.bottom - 4 : 0
+  const centerX = rect ? rect.left + rect.width / 2 : 0
+  return (
+    <>
+      {/* Backdrop — captures click/hover so canvas elements can't activate
+          while the dropdown is open. Closes on click. */}
+      <div
+        aria-hidden
+        onClick={onDismiss}
+        style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'transparent',
+          zIndex: 9998,
+        }}
+      />
+      <div
+        role="menu"
+        style={{
+          position: 'fixed',
+          top,
+          left: centerX,
+          transform: 'translateX(-50%)',
+          minWidth: 240,
+          background: BG_BASE,
+          border: `1px solid ${BORDER}`,
+          borderRadius: 6,
+          boxShadow: '0px 0px 1px 0px rgba(0,0,0,0.08), 0px 8px 24px 0px rgba(0,0,0,0.12)',
+          padding: 4,
+          zIndex: 9999,
+        }}
+      >
+        {options.map((opt) => (
+          <PageMenuItem
+            key={opt.id}
+            option={opt}
+            active={opt.id === activePageId}
+            onSelect={() => onSelect(opt.id)}
+          />
+        ))}
+      </div>
+    </>
   )
 }
 
