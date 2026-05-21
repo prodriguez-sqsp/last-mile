@@ -411,17 +411,27 @@ export default function App() {
   const [activePageId, setActivePageIdState] = useState<SitePageId>(() => loadActivePageId())
   const activePage = getSitePage(activePageId)
   const pageContent = activePage.content
-  // Sync ThemePack on mount + on page change. This is what makes Site Styles
-  // panel, Section Theme dropdown, and AI section generation read the right
-  // palette/fonts/buttons for whichever template is active.
+  // Sync ThemePack on mount + on page change. Page-change syncing happens
+  // inline in handlePageChange so both setActivePageIdState and setPack
+  // batch into a single render — otherwise the next render's `themePalette`
+  // is one page behind `activePageId`, and any InsertedSection that
+  // re-mounts in that window bakes the stale palette into its iframe via
+  // `wrapSrcdoc` (only re-keyed on `html`). The post-mount palette
+  // broadcast at the next render races the iframe's GSAP <script src>
+  // loader; if the message lands before the IFRAME_SCHEMA_SHIM listener
+  // attaches it's silently dropped, leaving the iframe with the prior
+  // page's section-themes-css. Manifests as Raquel-colored cards inside
+  // a River-inserted section after a page-swap round trip.
   const setPack = themeState.setPack
   useEffect(() => {
     setPack(activePage.themePack)
-  }, [activePage, setPack])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const handlePageChange = useCallback((id: SitePageId) => {
     saveActivePageId(id)
     setActivePageIdState(id)
-  }, [])
+    setPack(getSitePage(id).themePack)
+  }, [setPack])
 
   // Page-specific tints for the generation scrim + skeleton shimmer.
   // Raquel uses the warm-pink defaults baked into IdeaCarousel (no
@@ -970,6 +980,41 @@ export default function App() {
   const handleSectionAskFollowUp = useCallback((sectionId: string) => {
     const section = insertedSections.find(s => s.id === sectionId)
     if (!section) return
+
+    // Snapshot the live iframe DOM so user-applied schema overrides
+    // (list-item count expansion, copy edits, attribute/class swaps,
+    // cssVar settings) and the current section theme attribute carry
+    // into Preview Mode. Without this, the preview re-renders pristine
+    // `section.html` and the user perceives their edits as vanishing.
+    //
+    // The schema-apply effect mutates the live DOM but intentionally
+    // does NOT update `section.html` (to avoid srcdoc rebuild flashes);
+    // `handleSectionThemeChange` is the same — it flips
+    // `data-section-theme` on the live element but doesn't write it
+    // back to `section.html`. So the iframe DOM is the source of truth
+    // for what the user currently sees.
+    //
+    // body.innerHTML covers DOM mutations (textContent / attributes /
+    // classes / [data-list-item] count / data-section-theme). The
+    // `documentElement` inline style captures cssVar bindings that the
+    // schema-apply effect sets via `documentElement.style.setProperty`.
+    // We re-emit those vars as a `:root` style block so the new iframe
+    // resolves the same var() references the user was seeing.
+    let snapshotHtml = section.html
+    const wrapperEl = sectionRefs.current.get(sectionId)
+    const iframe = wrapperEl?.querySelector('iframe') as HTMLIFrameElement | null
+    const doc = iframe?.contentDocument
+    if (doc?.body && doc.documentElement) {
+      const bodyHtml = doc.body.innerHTML
+      if (bodyHtml) {
+        const rootInlineStyle = doc.documentElement.getAttribute('style') ?? ''
+        const varBlock = rootInlineStyle
+          ? `<style data-schema-vars>:root{${rootInlineStyle}}</style>`
+          : ''
+        snapshotHtml = varBlock + bodyHtml
+      }
+    }
+
     const archive = archivedVariantsBySection.get(sectionId)
     // Start position: the slot the user originally committed to. Falls back
     // to 0 if there's no archived snapshot (defensive — should always exist
@@ -978,19 +1023,44 @@ export default function App() {
     const idea = {
       id: section.id,
       title: section.title,
-      htmlContent: section.html,
+      htmlContent: snapshotHtml,
       schema: section.providedSchema,
       position: startPosition,
     }
+    // `previewIdeaForActive` resolves through `activeVariantsForCarousel`
+    // FIRST and only falls back to `injectedIdea` when no variant matches
+    // the current position. The archived variant at committedPosition
+    // would otherwise shadow the snapshot — splice the snapshot HTML +
+    // current schema into that slot so the initial preview render shows
+    // the user's customized version. Other positions stay pristine so
+    // Prev/Next still cycles through the original variant set.
+    const variantsForPreview = archive?.variants?.map(v =>
+      v.position === startPosition
+        ? { ...v, htmlContent: snapshotHtml, schema: section.providedSchema }
+        : v
+    )
+    // section.dividerKey encodes the PRE-insertion seam (pageId::aboveId::belowId);
+    // after the section became its own topology node, that seam was split into
+    // upper (pageId::aboveId::sectionId) and lower (pageId::sectionId::belowId)
+    // and the original key no longer matches any live seam. Anchor the preview
+    // at the live upper-flanking seam so the iframe actually renders in the
+    // section's current visual slot. (Without this, preview seamKey matches
+    // no mounted seam → no iframe renders → the user perceives the section as
+    // having vanished, because renderInsertedSectionInline still hides it via
+    // the injectedIdea.id === s.id check.)
+    const parts = section.dividerKey.split('::')
+    const pageIdFromKey = parts[0]
+    const aboveIdFromKey = parts[1] === '__top__' ? null : parts[1]
+    const liveSeamKey = buildSeamKey(pageIdFromKey, aboveIdFromKey, section.id)
     setPreviewState({
-      seamKey: section.dividerKey,
+      seamKey: liveSeamKey,
       position: startPosition,
       annotations: [],
       cardRect: null,
       pillStartRect: null,
       exiting: false,
       injectedIdea: idea,
-      injectedVariants: archive?.variants,
+      injectedVariants: variantsForPreview,
     })
   }, [insertedSections, archivedVariantsBySection])
 
@@ -2538,6 +2608,12 @@ function SiteCanvas({
   // divider1Anchor, divider2Anchor, divider3Anchor) and the useDividerAnchor
   // hook that 1.0.d retires.
   const canvasRef = useRef<HTMLDivElement>(null)
+  // Reset canvas scroll to top when the user swaps pages (Raquel ⇄ River).
+  // Without this the new page mounts at the prior page's scroll offset,
+  // landing the user partway down a layout they're seeing for the first time.
+  useEffect(() => {
+    canvasRef.current?.scrollTo({ top: 0, behavior: 'auto' })
+  }, [pageId])
   const discoveredSeams = useDiscoveredSeams(canvasRef, pageId)
   const discoveredSeamMap = useMemo(() => {
     const m = new Map<string, typeof discoveredSeams[number]>()
@@ -3042,7 +3118,15 @@ function SiteCanvas({
     // If this idea was wrapped from an existing committed section (the
     // Ask Follow Up path stamps idea.id with the section's id), update
     // that section in place rather than inserting a duplicate.
-    const existing = idea.id ? insertedSections.find(s => s.id === idea.id) : null
+    //
+    // previewState.injectedIdea.id is the canonical "target section" id for
+    // the Ask Follow Up path. We prefer it over idea.id because
+    // previewIdeaForActive resolves through activeVariantsForCarousel first,
+    // and those archived variants carry their ORIGINAL pipeline ids — NOT
+    // section.id. Without this preference, an Ask Follow Up → Add to Page
+    // would fail the existing-section lookup and append a duplicate.
+    const targetSectionId = previewState?.injectedIdea?.id ?? idea.id
+    const existing = targetSectionId ? insertedSections.find(s => s.id === targetSectionId) : null
     if (existing) {
       const canonical = canonicalizeImageUrls(idea.htmlContent)
       const sanitized = sanitizeSectionBackground(canonical, existing.id)
@@ -3903,11 +3987,21 @@ function SiteCanvas({
               ['river-offer', RiverOffer],
               ['river-footer', RiverFooter],
             ]
-            // Map sectionAboveId → seamKey. `null` keys the above-first
-            // seam (header ↔ hero). Sections discovered but not in the
-            // hardcoded list still get their above-seam rendered.
-            const seamByAboveId = new Map<string | null, string>()
-            for (const s of discoveredSeams) seamByAboveId.set(s.sectionAboveId, s.key)
+            // Seam keys are derived from `orderedIds` (the topo-sort
+            // output) — NOT from `discoveredSeams` — so transient DOM
+            // states like Ask Follow Up's section-hidden-via-injectedIdea
+            // path don't drop the seam where the preview iframe needs to
+            // mount. Concretely: when previewState.injectedIdea.id ===
+            // s.id, renderInsertedSectionInline returns null, the
+            // section's wrapper exits the DOM, MutationObserver fires,
+            // and the discoveredSeams-based map would re-key the upper
+            // flanking seam from `pageId::aboveId::sectionId` to
+            // `pageId::aboveId::nextLiveId`. That kills the rebuilt
+            // seamKey in handleSectionAskFollowUp and the preview never
+            // mounts. Driving seams off orderedIds keeps every seam key
+            // stable across visibility changes — the section's
+            // topological position is what defines its flanking seams,
+            // not its DOM presence at any given frame.
 
             // Build the ordered section list via topological sort over the
             // DAG of (a) the static RIVER_SECTIONS chain and (b) each
@@ -3991,9 +4085,12 @@ function SiteCanvas({
             const insertedById = new Map(insertedSections.map(s => [s.id, s]))
 
             const nodes: React.ReactNode[] = []
-            const topSeam = seamByAboveId.get(null)
-            if (topSeam) nodes.push(<React.Fragment key={topSeam}>{renderDividerSeam(topSeam)}</React.Fragment>)
-            for (const id of orderedIds) {
+            if (orderedIds.length > 0) {
+              const topSeam = buildSeamKey(pageId, null, orderedIds[0])
+              nodes.push(<React.Fragment key={topSeam}>{renderDividerSeam(topSeam)}</React.Fragment>)
+            }
+            for (let i = 0; i < orderedIds.length; i++) {
+              const id = orderedIds[i]
               const inserted = insertedById.get(id)
               if (inserted) {
                 nodes.push(renderInsertedSectionInline(inserted))
@@ -4009,8 +4106,9 @@ function SiteCanvas({
                   )
                 }
               }
-              const belowSeam = seamByAboveId.get(id)
-              if (belowSeam) nodes.push(<React.Fragment key={belowSeam}>{renderDividerSeam(belowSeam)}</React.Fragment>)
+              const nextId = orderedIds[i + 1] ?? null
+              const belowSeam = buildSeamKey(pageId, id, nextId)
+              nodes.push(<React.Fragment key={belowSeam}>{renderDividerSeam(belowSeam)}</React.Fragment>)
             }
             return nodes
           })()}
