@@ -21,6 +21,17 @@ export const buildSeamKey = (
 ) => `${pageId}::${aboveId ?? SEAM_TOP_MARKER}::${belowId ?? SEAM_BOTTOM_MARKER}`
 
 const collectTopLevelSections = (root: HTMLElement): HTMLElement[] => {
+  // Inserted sections are first-class topology participants — they carry
+  // `[data-section-id]` and `[data-inserted-section]` and split the seam
+  // they were inserted at into two new seams (above + below). The earlier
+  // `:not([data-inserted-section])` band-aid preserved the original seam
+  // key but stranded inserted sections without an upper seam; the proper
+  // model lets discovery see them so seamByAboveId yields fresh upper/lower
+  // entries. The prior remount loop (filter→remount→discover) is avoided
+  // because InsertedSection rendering is now driven by the `insertedSections`
+  // array + the decoded `dividerKey` aboveId — NOT by matching `dividerKey`
+  // against any currently-discovered seam — so discoveredSeams shape changes
+  // never cause an InsertedSection to unmount.
   const all = Array.from(root.querySelectorAll<HTMLElement>('[data-section-id]'))
   return all.filter((el) => {
     const parent = el.parentElement?.closest('[data-section-id]')

@@ -1799,6 +1799,23 @@ function ghostTypeValue(text: string): GhostHandle {
     timer = setTimeout(tick, 22)
   }
 
+  // User-direct-interrupt: any of these listeners firing means the user
+  // tapped / focused / started typing into the textarea itself. That's a
+  // different signal from chip-hover-leave (G15 soft-stop) — the user is
+  // claiming the input, so hard-cancel: wipe the partial ghost text,
+  // clear the ghosted flag (un-gating the Submit affordance), and free
+  // the textarea for their own input. Attached AFTER the programmatic
+  // `ta.focus({preventScroll:true})` below so the typer's own focus call
+  // doesn't trip the listener.
+  let userInterrupt: (() => void) | null = null
+  const detachInterrupt = () => {
+    if (!userInterrupt) return
+    ta.removeEventListener('mousedown', userInterrupt)
+    ta.removeEventListener('keydown', userInterrupt)
+    ta.removeEventListener('focus', userInterrupt)
+    userInterrupt = null
+  }
+
   const handle: GhostHandle = {
     text,
     stop: () => {
@@ -1814,6 +1831,7 @@ function ghostTypeValue(text: string): GhostHandle {
       cancelled = true
       stopped = true
       if (timer) { clearTimeout(timer); timer = null }
+      detachInterrupt()
       // Only wipe if a tap-commit hasn't already cleared the flag.
       if (ta.dataset.ghosted === 'active') {
         // Delete the flag before wiping so any input-event listeners that
@@ -1832,6 +1850,10 @@ function ghostTypeValue(text: string): GhostHandle {
       if (activeGhost === handle) activeGhost = null
     },
   }
+  userInterrupt = () => handle.cancel()
+  ta.addEventListener('mousedown', userInterrupt)
+  ta.addEventListener('keydown', userInterrupt)
+  ta.addEventListener('focus', userInterrupt)
   activeGhost = handle
   tick()
   return handle
@@ -2118,20 +2140,55 @@ function FloatingSuggestionRow({ visible, anchorY }: { visible: boolean; anchorY
   // the seam. Chip-row top = pillH/2 + 32 keeps the gap stable.
   const SEAM_TO_CHIP_GAP = 32
   const [pillHeight, setPillHeight] = useState(56)
+  // Read anchorY through a ref inside tryAttach so the latest seam Y is
+  // available without re-running the effect on every scroll-driven anchor
+  // update (which would tear down + re-attach the ResizeObserver each frame).
+  const anchorYRef = useRef(anchorY)
+  anchorYRef.current = anchorY
   useEffect(() => {
     if (!visible) return
     let ro: ResizeObserver | null = null
     let rafId: number | null = null
     let attempts = 0
     const tryAttach = () => {
-      const pill = document.querySelector<HTMLElement>('.chat-glow-wrap')
-      if (!pill) {
+      // Scope to THIS seam's pill, not just the first `.chat-glow-wrap` in
+      // DOM. During a seam-to-seam chat handoff, the previous seam's pill
+      // chrome is still rendering its 500ms closing animation while the
+      // new seam's pill chrome has just mounted — `querySelector` returns
+      // whichever portal is earlier in `<body>`, which is typically the
+      // OLD seam. When that pill later unmounts, Chrome fires a final
+      // `ResizeObserver` callback with `contentRect.height = 0`, which
+      // collapses the chip row's `SEAM_TO_CHIP_GAP` (chip top jumps from
+      // `anchorY + 27 + 32` to `anchorY + 0 + 32`, pinning the row flush
+      // against the new pill's bottom edge — minus a few px). Picking the
+      // pill whose vertical center matches our `anchorY` keeps the
+      // observer on the right pill so the unmount of the old pill is
+      // irrelevant. Repro: open chat at seam A, then click + Add Section
+      // at seam B without closing A.
+      const pills = document.querySelectorAll<HTMLElement>('.chat-glow-wrap')
+      if (pills.length === 0) {
         if (attempts++ < 60) rafId = requestAnimationFrame(tryAttach)
         return
       }
+      let pill: HTMLElement = pills[0]
+      const aY = anchorYRef.current
+      if (pills.length > 1 && aY != null) {
+        let bestDist = Infinity
+        for (const p of pills) {
+          const r = p.getBoundingClientRect()
+          const c = r.top + r.height / 2
+          const d = Math.abs(c - aY)
+          if (d < bestDist) { bestDist = d; pill = p }
+        }
+      }
       setPillHeight(pill.getBoundingClientRect().height)
       ro = new ResizeObserver(([entry]) => {
-        setPillHeight(entry.contentRect.height)
+        // Belt-and-braces guard: a height=0 reading means the observed
+        // element was unmounted (Chrome fires once with zero dimensions
+        // before the observer detaches). Ignoring it keeps the last good
+        // pillHeight in case scoping above ever picks a doomed pill.
+        const h = entry.contentRect.height
+        if (h > 0) setPillHeight(h)
       })
       ro.observe(pill)
     }
@@ -3021,6 +3078,18 @@ function SiteCanvas({
     onArchiveVariants?.(sid, ideas, idea.position ?? 0)
     onDismissIdeas(seamKey)
     onIdeaTransform?.(idea.htmlContent!, title, sid)
+    // Post-insert state is intentionally idle: no chat pill, no chips,
+    // no blur scrim at either new seam. The original seam (which had
+    // the GSD in `open-followup` after generation) is gone topologically;
+    // its key is dropped from `chatOpenKeys` so nothing remains visually
+    // engaged. Both new flanking seams mount in their default closed
+    // state and reveal the orb on hover-proximity like any idle seam.
+    setChatOpenKeys(prev => {
+      if (!prev.has(seamKey)) return prev
+      const next = new Set(prev)
+      next.delete(seamKey)
+      return next
+    })
     const scrollToCenter = (attempt = 0) => {
       const el = sectionRefs.current.get(sid)
       if (!el || !scroller) {
@@ -3194,31 +3263,11 @@ function SiteCanvas({
     const previewing = isPreviewingAt(seamKey)
     const anchor = seamAnchors.get(seamKey) ?? null
 
-    const insertedSectionsNode = insertedSections
-      .filter(s => s.dividerKey === seamKey)
-      .filter(s => previewState?.injectedIdea?.id !== s.id)
-      .map(s => (
-        <InsertedSection
-          key={s.id}
-          sectionId={s.id}
-          html={s.html}
-          activeSectionId={activeSectionId}
-          schema={s.id === activeSectionId ? activeSectionSchema : null}
-          schemaValues={s.id === activeSectionId ? activeSectionSchemaValues : undefined}
-          containerStyles={s.id === activeSectionId ? containerStylesProp : undefined}
-          wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
-          onVisibilityChange={onSectionVisibility}
-          onSelect={onSectionSelect}
-          onAskFollowUp={onSectionAskFollowUp}
-          onRemove={onSectionRemove}
-          isPanelOpen={isPanelOpen}
-          chatOpen={chatOpen}
-          palette={palette}
-          buttonPack={buttonPack}
-          themeBg={sectionThemeBgs[s.id]}
-          sectionThemeId={sectionThemeIds[s.id]}
-        />
-      ))
+    // InsertedSections are now rendered inline within the parent's section
+    // iteration loop (RIVER_SECTIONS) — they're first-class topology
+    // participants between two seams, not children of a single seam.
+    // SeamRail's `insertedSectionsNode` slot is vestigial; pass null.
+    const insertedSectionsNode: React.ReactNode = null
 
     const splitModeNode = splitMode
       ? keepOpenSeamKey === seamKey
@@ -3364,6 +3413,47 @@ function SiteCanvas({
     )
   }
 
+  // Inline helper to render a single InsertedSection — used by the new
+  // section iteration loop so InsertedSections appear in their actual
+  // topological position (between two seams) rather than nested inside a
+  // seam wrapper's pre-content fragment.
+  const renderInsertedSectionInline = (s: typeof insertedSections[number]) => {
+    if (previewState?.injectedIdea?.id === s.id) return null
+    const isActiveSection = s.id === activeSectionId
+    // chatOpen here drives the section's edit-toolbar suppression: if EITHER
+    // flanking seam's chat is open, hide the toolbar so it doesn't compete.
+    // Compute via insertedSections position rather than discoveredSeams to
+    // avoid coupling to mid-frame topology.
+    const parts = s.dividerKey.split('::')
+    const aboveId = parts[1] === '__top__' ? null : parts[1]
+    const upperSeamKey = buildSeamKey(pageId, aboveId, s.id)
+    const lowerSeamKey = buildSeamKey(pageId, s.id, parts[2] === '__bottom__' ? null : parts[2])
+    const flankingChatOpen =
+      chatOpenKeys.has(upperSeamKey) || chatOpenKeys.has(lowerSeamKey)
+    return (
+      <InsertedSection
+        key={s.id}
+        sectionId={s.id}
+        html={s.html}
+        activeSectionId={activeSectionId}
+        schema={isActiveSection ? activeSectionSchema : null}
+        schemaValues={isActiveSection ? activeSectionSchemaValues : undefined}
+        containerStyles={isActiveSection ? containerStylesProp : undefined}
+        wrapperRef={(el) => sectionRefs.current.set(s.id, el)}
+        onVisibilityChange={onSectionVisibility}
+        onSelect={onSectionSelect}
+        onAskFollowUp={onSectionAskFollowUp}
+        onRemove={onSectionRemove}
+        isPanelOpen={isPanelOpen}
+        chatOpen={flankingChatOpen}
+        palette={palette}
+        buttonPack={buttonPack}
+        themeBg={sectionThemeBgs[s.id]}
+        sectionThemeId={sectionThemeIds[s.id]}
+      />
+    )
+  }
+
   // Seam-scoped preview-mode pointer-events carve-out. The static
   // stylesheet below disables pointer-events on every [data-section-id]
   // wrapper while previewing; this dynamic rule re-enables them inside
@@ -3425,7 +3515,7 @@ function SiteCanvas({
          home-seam style element) so the literal seam key isn't pinned
          into this static stylesheet. */
       body[data-preview-active="true"] [data-section-id],
-      body[data-preview-active="true"] :has(> [data-section-id]) {
+      body[data-preview-active="true"] :has(> [data-section-id]):not([data-canvas-root]) {
         pointer-events: none !important;
         user-select: none !important;
       }
@@ -3508,6 +3598,7 @@ function SiteCanvas({
     <div
       ref={canvasRef}
       onClick={onDeselectBlock}
+      data-canvas-root=""
       style={{
         position: 'absolute',
         inset: 0,
@@ -3817,17 +3908,107 @@ function SiteCanvas({
             // hardcoded list still get their above-seam rendered.
             const seamByAboveId = new Map<string | null, string>()
             for (const s of discoveredSeams) seamByAboveId.set(s.sectionAboveId, s.key)
+
+            // Build the ordered section list via topological sort over the
+            // DAG of (a) the static RIVER_SECTIONS chain and (b) each
+            // InsertedSection's dividerKey edges. Each dividerKey
+            // (`${pageId}::${aboveId}::${belowId}`) contributes two
+            // directed edges: `aboveId → s.id` and `s.id → belowId`.
+            // Kahn's algorithm with priority-tie-breaking yields the
+            // unique ordering that respects every "above" and "below"
+            // constraint — fixing the nested-insertion bug where two
+            // inserted sections sharing `aboveId` were ordered by
+            // insertion-array index instead of by their mutual edge.
+            // Ordering is derived purely from `insertedSections[]` — NOT
+            // from `discoveredSeams` — so a mid-render topology shift
+            // can't unmount an InsertedSection (which is what caused the
+            // prior remount loop when the band-aid was first removed).
+            const orderedIds: string[] = (() => {
+              const allIds = new Set<string>(RIVER_SECTIONS.map(([id]) => id))
+              for (const s of insertedSections) allIds.add(s.id)
+
+              // Tie-break priority: RIVER sections in declaration order
+              // first (so a static skeleton with no insertions emerges
+              // exactly as written), then inserted sections in insertion
+              // order. The DAG edges do all the real sequencing; priority
+              // only resolves ties among ready-but-unconstrained nodes.
+              const priority = new Map<string, number>()
+              RIVER_SECTIONS.forEach(([id], i) => priority.set(id, i))
+              insertedSections.forEach((s, i) => priority.set(s.id, RIVER_SECTIONS.length + i))
+
+              const adj = new Map<string, string[]>()
+              const inDeg = new Map<string, number>()
+              for (const id of allIds) {
+                adj.set(id, [])
+                inDeg.set(id, 0)
+              }
+              const addEdge = (from: string, to: string) => {
+                if (!allIds.has(from) || !allIds.has(to)) return
+                adj.get(from)!.push(to)
+                inDeg.set(to, (inDeg.get(to) ?? 0) + 1)
+              }
+              // Static RIVER chain edges
+              for (let i = 0; i < RIVER_SECTIONS.length - 1; i++) {
+                addEdge(RIVER_SECTIONS[i][0], RIVER_SECTIONS[i + 1][0])
+              }
+              // Insertion edges from each dividerKey
+              for (const s of insertedSections) {
+                const parts = s.dividerKey.split('::')
+                const aboveIdRaw = parts[1]
+                const belowIdRaw = parts[2]
+                const aboveId = aboveIdRaw === '__top__' ? null : aboveIdRaw
+                const belowId = belowIdRaw === '__bottom__' ? null : belowIdRaw
+                if (aboveId !== null) addEdge(aboveId, s.id)
+                if (belowId !== null) addEdge(s.id, belowId)
+              }
+
+              const ready: string[] = []
+              for (const [id, d] of inDeg) if (d === 0) ready.push(id)
+              const out: string[] = []
+              while (ready.length) {
+                ready.sort((a, b) => (priority.get(a) ?? 0) - (priority.get(b) ?? 0))
+                const next = ready.shift()!
+                out.push(next)
+                for (const to of adj.get(next) ?? []) {
+                  const d = (inDeg.get(to) ?? 0) - 1
+                  inDeg.set(to, d)
+                  if (d === 0) ready.push(to)
+                }
+              }
+              // Cycle fallback: if dividerKey edges ever form a cycle
+              // (shouldn't happen in normal use, but inserted sections
+              // can carry stale parent refs), drain remaining nodes in
+              // priority order so nothing gets dropped from the page.
+              if (out.length < allIds.size) {
+                const remaining = [...allIds].filter(id => !out.includes(id))
+                remaining.sort((a, b) => (priority.get(a) ?? 0) - (priority.get(b) ?? 0))
+                out.push(...remaining)
+              }
+              return out
+            })()
+
+            const componentForId = new Map(RIVER_SECTIONS)
+            const insertedById = new Map(insertedSections.map(s => [s.id, s]))
+
             const nodes: React.ReactNode[] = []
             const topSeam = seamByAboveId.get(null)
             if (topSeam) nodes.push(<React.Fragment key={topSeam}>{renderDividerSeam(topSeam)}</React.Fragment>)
-            for (const [id, Comp] of RIVER_SECTIONS) {
-              nodes.push(
-                <Comp
-                  key={id}
-                  disabled={focusedCanvas || isPanelOpen}
-                  onSectionPicked={onBlockPicked}
-                />,
-              )
+            for (const id of orderedIds) {
+              const inserted = insertedById.get(id)
+              if (inserted) {
+                nodes.push(renderInsertedSectionInline(inserted))
+              } else {
+                const Comp = componentForId.get(id)
+                if (Comp) {
+                  nodes.push(
+                    <Comp
+                      key={id}
+                      disabled={focusedCanvas || isPanelOpen}
+                      onSectionPicked={onBlockPicked}
+                    />,
+                  )
+                }
+              }
               const belowSeam = seamByAboveId.get(id)
               if (belowSeam) nodes.push(<React.Fragment key={belowSeam}>{renderDividerSeam(belowSeam)}</React.Fragment>)
             }
@@ -5025,6 +5206,7 @@ function InsertedSection({ sectionId, html, activeSectionId, isPanelOpen: panelO
       ref={(el) => { observerRef.current = el; wrapperRef?.(el); (sectionRef as React.MutableRefObject<HTMLDivElement | null>).current = el }}
       className="inserted-section section-hover-zone"
       data-section-id={sectionId}
+      data-inserted-section=""
       style={wrapperStyle}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
