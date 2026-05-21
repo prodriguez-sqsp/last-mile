@@ -1,8 +1,8 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo, type CSSProperties } from 'react'
 import ReactDOM from 'react-dom'
 import type { ComponentFile } from 'site-builder-foundation'
+import SiteToolbarV2 from './components/SiteToolbarV2'
 import {
-  SiteToolbar,
   BlockAnnotationBar,
   SectionWrapper,
   HeaderSectionWrapper,
@@ -40,12 +40,14 @@ import VariantsCounter, { VARIANTS_COUNTER_CSS } from './components/VariantsCoun
 import SubmitTooltip, { SUBMIT_TOOLTIP_CSS } from './components/SubmitTooltip'
 import ThinkingStatusRow from './components/ThinkingStatusRow'
 import SeamRail from './components/SeamRail'
-import CreditModule from './components/CreditModule'
 import PageNameDropdown from './components/PageNameDropdown'
 import RiverHomepage, { RiverHero, RiverValueProps, RiverTestimonial, RiverPrograms, RiverInstructor, RiverStories, RiverOffer, RiverFooter, RiverAfterDiv2 } from './components/RiverHomepage'
 import { SITE_PAGES, getSitePage, loadActivePageId, saveActivePageId, loadRiverPdpSlug, saveRiverPdpSlug, SitePageContext, useSitePage, type SitePageId, type StarterSuggestion } from './utils/sitePages'
 import ProductDetailPage from './components/river/ProductDetailPage'
 import ProgramsPage from './components/river/ProgramsPage'
+import CreditModule from './components/CreditModule'
+import DebugPanel from './components/DebugPanel'
+import { useDebugFlags } from './utils/debugFlags'
 import AddSectionButton from './components/GenerateSectionDivider/AddSectionButton'
 import { BeaconBgIcon } from './components/GenerateSectionDivider/icons'
 import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
@@ -397,6 +399,9 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(false)
   const [heroReloadKey, setHeroReloadKey] = useState(0)
   const [isSiteStylesOpen, setIsSiteStylesOpen] = useState(false)
+  const [beaconOpen, setBeaconOpen] = useState(false)
+  const [debugOpen, setDebugOpen] = useState(false)
+  const debugFlags = useDebugFlags()
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('anthropic-api-key') || '')
   const themeState = useSiteThemes()
   // Live palette + button pack — vendor owns the source of truth.
@@ -855,6 +860,20 @@ export default function App() {
   const [showGrid, setShowGrid] = useState<'off' | 'columns' | 'fluid'>('off')
   const [isCarouselExiting, setIsCarouselExiting] = useState(false)
 
+  // ⌘⇧D / Ctrl+Shift+D — toggle the in-app DebugPanel. Reserved
+  // global so individual feature flags (CreditWallet etc.) can be
+  // surfaced behind one consistent trigger.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'd' || e.key === 'D')) {
+        e.preventDefault()
+        setDebugOpen(prev => !prev)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'G' && e.shiftKey) {
@@ -1168,7 +1187,7 @@ export default function App() {
           transition: stylesTransition,
         }}>
           <div style={{ position: 'relative' }}>
-            <SiteToolbar
+            <SiteToolbarV2
               onSave={(e: React.MouseEvent) => spawnBlackConfetti(e)}
               onExit={() => { setIsPanelOpen(false); setDarkMode(false) }}
               onUndo={() => setBlockPositions({})}
@@ -1180,7 +1199,10 @@ export default function App() {
               apiKey={apiKey}
               onApiKeySave={handleApiKeySave}
               componentName={focusedCanvas ? componentName : undefined}
+              onBeacon={() => setBeaconOpen(true)}
+              isBeaconOpen={beaconOpen}
             />
+            {/* TODO Phase 1.4: mount <BeaconChat open={beaconOpen} onDismiss={() => setBeaconOpen(false)} /> here. */}
             {/* Overlays the SiteToolbar's hardcoded page-name button. Hidden
                 when a component is focused (docked mode) — the toolbar swaps
                 to the component name overlay there. */}
@@ -1196,7 +1218,10 @@ export default function App() {
               />
             )}
           </div>
-          <CreditModule onBlackConfetti={spawnBlackConfetti} />
+          {debugFlags.creditWallet && (
+            <CreditModule onBlackConfetti={spawnBlackConfetti} />
+          )}
+          <DebugPanel open={debugOpen} onClose={() => setDebugOpen(false)} />
 
           <div ref={containerRef} style={{ flex: 1, position: 'relative', overflow: 'hidden', pointerEvents: isSiteStylesOpen ? 'none' : undefined }}>
             <SiteCanvas

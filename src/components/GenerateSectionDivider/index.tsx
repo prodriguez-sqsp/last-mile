@@ -402,8 +402,8 @@ export default function GenerateSectionDivider({
     if (chatState.status !== 'open' && chatState.status !== 'open-followup') return
     setChatState({ status: 'collapsing' })
     onPromptSubmit(promptValue.trim())
-    // Deduct credits for this submission — CreditModule listens for this
-    // event and tickers the toolbar balance down via SlotCounter.
+    // Emit credit-change so any future wallet UI can re-subscribe. The
+    // toolbar CreditModule was removed in Phase 1.3 — no current listener.
     window.dispatchEvent(new CustomEvent('credit-change', {
       detail: { delta: -variantCount * CREDITS_PER_VARIANT },
     }))
