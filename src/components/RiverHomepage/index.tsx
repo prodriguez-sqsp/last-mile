@@ -764,12 +764,12 @@ function Instructor({ disabled, onSectionPicked }: { disabled: boolean; onSectio
 
       {/* Body copy — Geist regular (proportional) set justified with
           hyphenation, no H2 above. Follows directly from the eyebrow. */}
-      <Block area="2 / 18 / 12 / 27">
+      <Block area="2 / 18 / 12 / 26">
         <div className="river-block-content" style={{ gap: 14 }}>
-          <p className="river-body--mono" style={{ color: '#FFFFFF', fontSize: 15, lineHeight: 1.55 }}>
+          <p className="river-body" style={{ color: '#FFFFFF', fontSize: 15, lineHeight: 1.55 }}>
             With more than 20 years in the game and over 15,000 hours of teaching, River brings a clear, disciplined approach to instruction. As a certified teaching professional, his background across competitive play and player development shapes a method rooted in fundamentals, ball flight, and individual mechanics. He helps golfers understand their power, build consistency, and make confident decisions on the course — always through calm guidance, precise adjustments, and steady progress over time.
           </p>
-          <p className="river-body--mono" style={{ color: '#FFFFFF', fontSize: 15, lineHeight: 1.55, marginTop: 12 }}>
+          <p className="river-body" style={{ color: '#FFFFFF', fontSize: 15, lineHeight: 1.55, marginTop: 12 }}>
             River offers private instruction, focused game evaluations, and equipment guidance, each tailored to a player's goals. For both new and returning students, the aim is consistent: clear feedback, measurable improvement, and a teaching relationship built to support long-term growth.
           </p>
         </div>
@@ -783,7 +783,7 @@ function Instructor({ disabled, onSectionPicked }: { disabled: boolean; onSectio
       {/* Credentials list — mixed-case Geist regular (not uppercase mono),
           anchored to the bottom-right of the section per the demo. */}
       <Block area="20 / 18 / 24 / 26" vAlign="flex-end">
-        <ul style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 0, margin: 0, listStyle: 'none', width: '100%' }}>
+        <ul style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: 0, margin: 0, listStyle: 'none', width: '100%' }}>
           {[
             'Master-Level Certified Teaching Professional',
             'Senior Certified Instructor in Swing Analysis',
@@ -794,13 +794,13 @@ function Instructor({ disabled, onSectionPicked }: { disabled: boolean; onSectio
               key={c}
               style={{
                 display: 'flex',
-                gap: 12,
+                gap: 8,
                 alignItems: 'baseline',
                 color: '#FFFFFF',
                 fontFamily: GEIST,
-                fontSize: 15,
+                fontSize: 14,
                 fontWeight: 400,
-                lineHeight: 1.4,
+                lineHeight: 1.5,
               }}
             >
               <span style={{ color: '#FFFFFF', flexShrink: 0 }}>▸</span>

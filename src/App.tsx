@@ -1280,6 +1280,7 @@ export default function App() {
           }}
           onAddSectionClick={handleAddSectionClick}
           onNavigateToPdp={handleNavigateToPdp}
+          onNavigatePage={handlePageChange}
           addSectionMenuSeamKey={addSectionMenu?.seamKey ?? null}
           addSectionMenuAnchorX={addSectionMenu?.anchorX}
           addSectionMenuAnchorY={addSectionMenu?.anchorY}
@@ -2403,6 +2404,19 @@ function FloatingSuggestionRow({ visible, anchorY }: { visible: boolean; anchorY
   return ReactDOM.createPortal(node, document.body)
 }
 
+// Page-level section descriptor consumed by `renderSeamedSections` (defined
+// inside SiteCanvas). Each entry is one static `[data-section-id]` node;
+// the helper interleaves seams between them and threads `commonProps`
+// (currently just `disabled`) through the render callback so sections that
+// dim during canvas blur work uniformly across pages. The `render` callback
+// is invoked with no enforced props beyond `commonProps` — pages are free to
+// close over slug/state in the callback (e.g. PDP passes `product` into
+// `<ClubFittingHero product={product} />`).
+export type SeamedSectionEntry = {
+  id: string
+  render: (commonProps: { disabled: boolean }) => React.ReactNode
+}
+
 function SiteCanvas({
   isSelected,
   isAnnotationExiting,
@@ -2462,6 +2476,7 @@ function SiteCanvas({
   onChipFollowUp,
   onAddSectionClick,
   onNavigateToPdp,
+  onNavigatePage,
   addSectionMenuSeamKey,
   addSectionMenuAnchorX,
   addSectionMenuAnchorY,
@@ -2527,6 +2542,7 @@ function SiteCanvas({
   onChipFollowUp?: (seamKey: string) => void
   onAddSectionClick?: (e: React.MouseEvent, seamKey: string) => void
   onNavigateToPdp?: (slug: string) => void
+  onNavigatePage?: (id: SitePageId) => void
   addSectionMenuSeamKey?: string | null
   addSectionMenuAnchorX?: number
   addSectionMenuAnchorY?: number
@@ -3516,6 +3532,131 @@ function SiteCanvas({
     )
   }
 
+  // Canonical River homepage section list — fed into `renderSeamedSections`
+  // below. Each entry's render closure receives `disabled` from the helper
+  // and threads in `onSectionPicked` + `onNavigateToPdp` from SiteCanvas
+  // closure (only RiverPrograms reads the latter today; the rest accept and
+  // ignore the prop so the iteration stays uniform). To add a new homepage
+  // section: append a new entry — the helper handles seam mounting + topo
+  // sorting against any pending insertions.
+  const RIVER_HOMEPAGE_SECTIONS: ReadonlyArray<SeamedSectionEntry> = [
+    { id: 'river-hero',        render: ({ disabled }) => <RiverHero        disabled={disabled} onSectionPicked={onBlockPicked} /> },
+    { id: 'river-value-props', render: ({ disabled }) => <RiverValueProps  disabled={disabled} onSectionPicked={onBlockPicked} /> },
+    { id: 'river-testimonial', render: ({ disabled }) => <RiverTestimonial disabled={disabled} onSectionPicked={onBlockPicked} /> },
+    { id: 'river-programs',    render: ({ disabled }) => <RiverPrograms    disabled={disabled} onSectionPicked={onBlockPicked} onNavigateToPdp={onNavigateToPdp} /> },
+    { id: 'river-instructor',  render: ({ disabled }) => <RiverInstructor  disabled={disabled} onSectionPicked={onBlockPicked} /> },
+    { id: 'river-stories',     render: ({ disabled }) => <RiverStories     disabled={disabled} onSectionPicked={onBlockPicked} /> },
+    { id: 'river-offer',       render: ({ disabled }) => <RiverOffer       disabled={disabled} onSectionPicked={onBlockPicked} /> },
+    { id: 'river-footer',      render: ({ disabled }) => <RiverFooter      disabled={disabled} onSectionPicked={onBlockPicked} /> },
+  ]
+
+  // Page-level helper to render a static section list (with `data-section-id`s)
+  // interleaved with SeamRails. Each page (homepage, PDP, Programs) declares
+  // its own SeamedSectionEntry[] and feeds it into this helper; the topo-sort
+  // + iteration that used to live inline in the homepage branch (Phase 1.0)
+  // is now shared across all River-family pages (Phase 1.2). Interior pages
+  // share the homepage's seam-key page identifier (`pageId === 'river'`) so
+  // any in-flight insertion key remains valid through page swaps; insertion
+  // visibility is bounded by allIds in the topo-sort (a page's section list
+  // only contains its own section IDs, so cross-page inserted-section
+  // endpoints disappear from the constraint graph — see fragility note in
+  // SESSION_NOTES Phase 1.2).
+  //
+  // Return shape is an Array<ReactNode> where the parent renders directly:
+  //   <PageBg>{renderSeamedSections(MY_SECTIONS)}</PageBg>
+  // (no enclosing fragment; each entry already has a stable key from either
+  // the seam key or the section id).
+  const renderSeamedSections = (sections: ReadonlyArray<SeamedSectionEntry>): React.ReactNode[] => {
+    const orderedIds: string[] = (() => {
+      const allIds = new Set<string>(sections.map(s => s.id))
+      for (const s of insertedSections) allIds.add(s.id)
+
+      // Tie-break priority: static sections in declaration order first (so a
+      // skeleton with no insertions emerges exactly as written), then
+      // inserted sections in insertion order. DAG edges do all the real
+      // sequencing; priority only resolves ties among unconstrained nodes.
+      const priority = new Map<string, number>()
+      sections.forEach((s, i) => priority.set(s.id, i))
+      insertedSections.forEach((s, i) => priority.set(s.id, sections.length + i))
+
+      const adj = new Map<string, string[]>()
+      const inDeg = new Map<string, number>()
+      for (const id of allIds) {
+        adj.set(id, [])
+        inDeg.set(id, 0)
+      }
+      const addEdge = (from: string, to: string) => {
+        if (!allIds.has(from) || !allIds.has(to)) return
+        adj.get(from)!.push(to)
+        inDeg.set(to, (inDeg.get(to) ?? 0) + 1)
+      }
+      // Static chain edges between adjacent sections.
+      for (let i = 0; i < sections.length - 1; i++) {
+        addEdge(sections[i].id, sections[i + 1].id)
+      }
+      // Insertion edges decoded from each dividerKey.
+      for (const s of insertedSections) {
+        const parts = s.dividerKey.split('::')
+        const aboveIdRaw = parts[1]
+        const belowIdRaw = parts[2]
+        const aboveId = aboveIdRaw === '__top__' ? null : aboveIdRaw
+        const belowId = belowIdRaw === '__bottom__' ? null : belowIdRaw
+        if (aboveId !== null) addEdge(aboveId, s.id)
+        if (belowId !== null) addEdge(s.id, belowId)
+      }
+
+      const ready: string[] = []
+      for (const [id, d] of inDeg) if (d === 0) ready.push(id)
+      const out: string[] = []
+      while (ready.length) {
+        ready.sort((a, b) => (priority.get(a) ?? 0) - (priority.get(b) ?? 0))
+        const next = ready.shift()!
+        out.push(next)
+        for (const to of adj.get(next) ?? []) {
+          const d = (inDeg.get(to) ?? 0) - 1
+          inDeg.set(to, d)
+          if (d === 0) ready.push(to)
+        }
+      }
+      // Cycle fallback: drain remaining nodes in priority order so nothing
+      // gets dropped from the page.
+      if (out.length < allIds.size) {
+        const remaining = [...allIds].filter(id => !out.includes(id))
+        remaining.sort((a, b) => (priority.get(a) ?? 0) - (priority.get(b) ?? 0))
+        out.push(...remaining)
+      }
+      return out
+    })()
+
+    const sectionById = new Map(sections.map(s => [s.id, s]))
+    const insertedById = new Map(insertedSections.map(s => [s.id, s]))
+    const commonProps = { disabled: focusedCanvas || isPanelOpen }
+
+    const nodes: React.ReactNode[] = []
+    if (orderedIds.length > 0) {
+      const topSeam = buildSeamKey(pageId, null, orderedIds[0])
+      nodes.push(<React.Fragment key={topSeam}>{renderDividerSeam(topSeam)}</React.Fragment>)
+    }
+    for (let i = 0; i < orderedIds.length; i++) {
+      const id = orderedIds[i]
+      const inserted = insertedById.get(id)
+      if (inserted) {
+        nodes.push(renderInsertedSectionInline(inserted))
+      } else {
+        const entry = sectionById.get(id)
+        if (entry) {
+          nodes.push(
+            <React.Fragment key={id}>{entry.render(commonProps)}</React.Fragment>,
+          )
+        }
+      }
+      const nextId = orderedIds[i + 1] ?? null
+      const belowSeam = buildSeamKey(pageId, id, nextId)
+      nodes.push(<React.Fragment key={belowSeam}>{renderDividerSeam(belowSeam)}</React.Fragment>)
+    }
+    return nodes
+  }
+
   // Inline helper to render a single InsertedSection — used by the new
   // section iteration loop so InsertedSections appear in their actual
   // topological position (between two seams) rather than nested inside a
@@ -3757,7 +3898,9 @@ function SiteCanvas({
               WebkitFontSmoothing: 'antialiased',
               color: headerFg,
             }}>
-              {/* Left: nav items */}
+              {/* Left: nav items — Phase 1.2 wires Programs to its index
+                  page; About + Contact stay visual-only until those pages
+                  exist (Phase 2+ may wire them). */}
               <div style={{
                 flex: '1 1 0',
                 display: 'flex',
@@ -3765,26 +3908,43 @@ function SiteCanvas({
                 alignItems: 'center',
                 gap: 32,
               }}>
-                {pageContent.navItems.map((item) => (
-                  <span key={item} style={{
-                    fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
-                    fontSize: 14,
-                    fontWeight: 400,
-                    color: headerFg,
-                    lineHeight: 1,
-                    cursor: 'default',
-                  }}>{item}</span>
-                ))}
+                {pageContent.navItems.map((item) => {
+                  const isProgramsNav = item === 'Programs'
+                  const handleClick = isProgramsNav && onNavigatePage
+                    ? () => onNavigatePage('river-programs')
+                    : undefined
+                  return (
+                    <span
+                      key={item}
+                      onClick={handleClick}
+                      style={{
+                        fontFamily: "'Geist', 'Helvetica Neue', sans-serif",
+                        fontSize: 14,
+                        fontWeight: 400,
+                        color: headerFg,
+                        lineHeight: 1,
+                        cursor: handleClick ? 'pointer' : 'default',
+                      }}
+                    >{item}</span>
+                  )
+                })}
               </div>
 
-              {/* Center: wordmark */}
-              <div style={{
-                flex: '0 0 auto',
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                padding: '0 24px',
-              }}>
+              {/* Center: wordmark — clickable on every River page (returns
+                  the user to the homepage). The wrapper carries the click
+                  handler so the SVG's existing currentColor styling is
+                  untouched. */}
+              <div
+                onClick={onNavigatePage ? () => onNavigatePage('river') : undefined}
+                style={{
+                  flex: '0 0 auto',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  padding: '0 24px',
+                  cursor: onNavigatePage ? 'pointer' : 'default',
+                }}
+              >
                 <BrandWordmark kind="river" fill={headerFg} />
               </div>
 
@@ -3992,163 +4152,25 @@ function SiteCanvas({
         // Interior River PDP — sections render between the auto-applied
         // chrome header (HeaderSectionWrapper, brandWordmark==='river')
         // and the RiverFooter imported by the page component itself. The
-        // RIVER_SECTIONS topo-sort loop below is homepage-specific, so
-        // interior pages don't run through it (no SeamRail mounting yet
-        // — Phase 1.2's job).
-        <ProductDetailPage slug={pdpSlug} />
+        // `renderSeamedSections` helper interleaves SeamRails between PDP
+        // sections (and any inserted sections constrained to PDP's section
+        // IDs) so the inline + Add Section affordances work identically to
+        // the homepage.
+        <ProductDetailPage slug={pdpSlug} renderSeamedSections={renderSeamedSections} />
       ) : activePageId === 'river-programs' ? (
-        <ProgramsPage />
+        <ProgramsPage renderSeamedSections={renderSeamedSections} />
       ) : pageContent.brandWordmark === 'river' ? (
         <>
-          {/* River — full N-seam auto-coverage. Section ordering is declared
-              by `RIVER_SECTIONS` (sections must mount before they can be
-              discovered); seam keys come from `useDiscoveredSeams`, which
-              walks the rendered DOM for `[data-section-id]` and emits a
-              SeamDescriptor for every gap (above-first, every adjacent pair,
-              and a synthetic post-footer append slot). The lookup below
-              keys discovered seams by their `sectionAboveId`, so each
-              section in the JSX list is preceded by its "above" seam and
-              the append seam is dropped after the last section. Adding a
-              new River section is now a single line in `RIVER_SECTIONS` —
-              no per-seam JSX. Active-seam anchor freshness still comes
-              from `--gsd-active-anchor-*` via the rAF loop. */}
-          {(() => {
-            const RIVER_SECTIONS: ReadonlyArray<readonly [string, React.ComponentType<{ disabled?: boolean; onSectionPicked?: (s: string, b: string) => void; onNavigateToPdp?: (slug: string) => void }>]> = [
-              ['river-hero', RiverHero],
-              ['river-value-props', RiverValueProps],
-              ['river-testimonial', RiverTestimonial],
-              ['river-programs', RiverPrograms],
-              ['river-instructor', RiverInstructor],
-              ['river-stories', RiverStories],
-              ['river-offer', RiverOffer],
-              ['river-footer', RiverFooter],
-            ]
-            // Seam keys are derived from `orderedIds` (the topo-sort
-            // output) — NOT from `discoveredSeams` — so transient DOM
-            // states like Ask Follow Up's section-hidden-via-injectedIdea
-            // path don't drop the seam where the preview iframe needs to
-            // mount. Concretely: when previewState.injectedIdea.id ===
-            // s.id, renderInsertedSectionInline returns null, the
-            // section's wrapper exits the DOM, MutationObserver fires,
-            // and the discoveredSeams-based map would re-key the upper
-            // flanking seam from `pageId::aboveId::sectionId` to
-            // `pageId::aboveId::nextLiveId`. That kills the rebuilt
-            // seamKey in handleSectionAskFollowUp and the preview never
-            // mounts. Driving seams off orderedIds keeps every seam key
-            // stable across visibility changes — the section's
-            // topological position is what defines its flanking seams,
-            // not its DOM presence at any given frame.
-
-            // Build the ordered section list via topological sort over the
-            // DAG of (a) the static RIVER_SECTIONS chain and (b) each
-            // InsertedSection's dividerKey edges. Each dividerKey
-            // (`${pageId}::${aboveId}::${belowId}`) contributes two
-            // directed edges: `aboveId → s.id` and `s.id → belowId`.
-            // Kahn's algorithm with priority-tie-breaking yields the
-            // unique ordering that respects every "above" and "below"
-            // constraint — fixing the nested-insertion bug where two
-            // inserted sections sharing `aboveId` were ordered by
-            // insertion-array index instead of by their mutual edge.
-            // Ordering is derived purely from `insertedSections[]` — NOT
-            // from `discoveredSeams` — so a mid-render topology shift
-            // can't unmount an InsertedSection (which is what caused the
-            // prior remount loop when the band-aid was first removed).
-            const orderedIds: string[] = (() => {
-              const allIds = new Set<string>(RIVER_SECTIONS.map(([id]) => id))
-              for (const s of insertedSections) allIds.add(s.id)
-
-              // Tie-break priority: RIVER sections in declaration order
-              // first (so a static skeleton with no insertions emerges
-              // exactly as written), then inserted sections in insertion
-              // order. The DAG edges do all the real sequencing; priority
-              // only resolves ties among ready-but-unconstrained nodes.
-              const priority = new Map<string, number>()
-              RIVER_SECTIONS.forEach(([id], i) => priority.set(id, i))
-              insertedSections.forEach((s, i) => priority.set(s.id, RIVER_SECTIONS.length + i))
-
-              const adj = new Map<string, string[]>()
-              const inDeg = new Map<string, number>()
-              for (const id of allIds) {
-                adj.set(id, [])
-                inDeg.set(id, 0)
-              }
-              const addEdge = (from: string, to: string) => {
-                if (!allIds.has(from) || !allIds.has(to)) return
-                adj.get(from)!.push(to)
-                inDeg.set(to, (inDeg.get(to) ?? 0) + 1)
-              }
-              // Static RIVER chain edges
-              for (let i = 0; i < RIVER_SECTIONS.length - 1; i++) {
-                addEdge(RIVER_SECTIONS[i][0], RIVER_SECTIONS[i + 1][0])
-              }
-              // Insertion edges from each dividerKey
-              for (const s of insertedSections) {
-                const parts = s.dividerKey.split('::')
-                const aboveIdRaw = parts[1]
-                const belowIdRaw = parts[2]
-                const aboveId = aboveIdRaw === '__top__' ? null : aboveIdRaw
-                const belowId = belowIdRaw === '__bottom__' ? null : belowIdRaw
-                if (aboveId !== null) addEdge(aboveId, s.id)
-                if (belowId !== null) addEdge(s.id, belowId)
-              }
-
-              const ready: string[] = []
-              for (const [id, d] of inDeg) if (d === 0) ready.push(id)
-              const out: string[] = []
-              while (ready.length) {
-                ready.sort((a, b) => (priority.get(a) ?? 0) - (priority.get(b) ?? 0))
-                const next = ready.shift()!
-                out.push(next)
-                for (const to of adj.get(next) ?? []) {
-                  const d = (inDeg.get(to) ?? 0) - 1
-                  inDeg.set(to, d)
-                  if (d === 0) ready.push(to)
-                }
-              }
-              // Cycle fallback: if dividerKey edges ever form a cycle
-              // (shouldn't happen in normal use, but inserted sections
-              // can carry stale parent refs), drain remaining nodes in
-              // priority order so nothing gets dropped from the page.
-              if (out.length < allIds.size) {
-                const remaining = [...allIds].filter(id => !out.includes(id))
-                remaining.sort((a, b) => (priority.get(a) ?? 0) - (priority.get(b) ?? 0))
-                out.push(...remaining)
-              }
-              return out
-            })()
-
-            const componentForId = new Map(RIVER_SECTIONS)
-            const insertedById = new Map(insertedSections.map(s => [s.id, s]))
-
-            const nodes: React.ReactNode[] = []
-            if (orderedIds.length > 0) {
-              const topSeam = buildSeamKey(pageId, null, orderedIds[0])
-              nodes.push(<React.Fragment key={topSeam}>{renderDividerSeam(topSeam)}</React.Fragment>)
-            }
-            for (let i = 0; i < orderedIds.length; i++) {
-              const id = orderedIds[i]
-              const inserted = insertedById.get(id)
-              if (inserted) {
-                nodes.push(renderInsertedSectionInline(inserted))
-              } else {
-                const Comp = componentForId.get(id)
-                if (Comp) {
-                  nodes.push(
-                    <Comp
-                      key={id}
-                      disabled={focusedCanvas || isPanelOpen}
-                      onSectionPicked={onBlockPicked}
-                      onNavigateToPdp={onNavigateToPdp}
-                    />,
-                  )
-                }
-              }
-              const nextId = orderedIds[i + 1] ?? null
-              const belowSeam = buildSeamKey(pageId, id, nextId)
-              nodes.push(<React.Fragment key={belowSeam}>{renderDividerSeam(belowSeam)}</React.Fragment>)
-            }
-            return nodes
-          })()}
+          {/* River homepage — section list is the canonical 8-entry
+              skeleton; `renderSeamedSections` (Phase 1.2) drives the
+              topo-sort + seam interleaving formerly inlined here. Every
+              River-family page now flows through the same helper, so any
+              fragility around seam keying lives in one place (above
+              `renderInsertedSectionInline`). The homepage uses entry-shape
+              renderers so it can thread `onSectionPicked` + `onNavigateToPdp`
+              into the static section components (only RiverPrograms reads
+              the PDP nav prop today; the others accept it and ignore it). */}
+          {renderSeamedSections(RIVER_HOMEPAGE_SECTIONS)}
         </>
       ) : (
       <>

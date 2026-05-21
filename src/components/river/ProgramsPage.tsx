@@ -28,6 +28,7 @@ import {
 } from './shared'
 import { RiverFooter } from '../RiverHomepage'
 import { saveRiverPdpSlug } from '../../utils/sitePages'
+import type { SeamedSectionEntry } from '../../App'
 
 const FAQ_ITEMS = [
   'Who are these lessons/assessments best suited for?',
@@ -42,7 +43,21 @@ function navHandler(e: React.MouseEvent) {
   e.preventDefault()
 }
 
-export default function ProgramsPage() {
+// Section list for Phase 1.2 seam mounting — see ProductDetailPage for the
+// rationale on excluding the footer from the seamed list.
+const PROGRAMS_SECTIONS: ReadonlyArray<SeamedSectionEntry> = [
+  { id: 'programs-hero',    render: () => <ProgramsHero /> },
+  { id: 'programs-filters', render: () => <FiltersBar /> },
+  { id: 'programs-grid',    render: () => <ProductGrid /> },
+  { id: 'programs-lionel',  render: () => <LionelReviewSection /> },
+  { id: 'programs-faq',     render: () => <FaqSection /> },
+]
+
+export default function ProgramsPage({
+  renderSeamedSections,
+}: {
+  renderSeamedSections: (sections: ReadonlyArray<SeamedSectionEntry>) => React.ReactNode[]
+}) {
   return (
     <div style={{
       minHeight: '100%',
@@ -51,11 +66,7 @@ export default function ProgramsPage() {
       WebkitFontSmoothing: 'antialiased',
       color: '#0E0E0E',
     }}>
-      <ProgramsHero />
-      <FiltersBar />
-      <ProductGrid />
-      <LionelReviewSection />
-      <FaqSection />
+      {renderSeamedSections(PROGRAMS_SECTIONS)}
       <RiverFooter disabled />
     </div>
   )

@@ -33,6 +33,7 @@ import {
   type Product,
 } from './shared'
 import { RiverFooter } from '../RiverHomepage'
+import type { SeamedSectionEntry } from '../../App'
 
 // Page-wide colors lifted verbatim from figma-pdp-spec.md.
 const PAGE_BG = '#fffaef'
@@ -66,7 +67,31 @@ const FAQ_ITEMS = [
   'Is the fitting brand-specific?',
 ] as const
 
-export default function ProductDetailPage({ slug }: { slug: string }) {
+// Section list for Phase 1.2 seam mounting — interior pages share the
+// homepage's seam-key page identifier (`pageId === 'river'`) so any
+// in-flight insertion key remains valid through page swaps. The footer is
+// deliberately rendered OUTSIDE the seamed list (no `data-section-id` in
+// the list means no insertable seam above/below it on PDP) — keeping
+// footer-adjacent insertions homepage-only avoids cross-page section
+// leakage via the only id (`river-footer`) that would otherwise appear in
+// more than one page's static section list.
+function buildPdpSectionList(product: Product): SeamedSectionEntry[] {
+  return [
+    { id: 'pdp-club-fitting-hero',     render: () => <ClubFittingHero product={product} /> },
+    { id: 'pdp-club-fitting-founder',  render: () => <AboutFounderSection /> },
+    { id: 'pdp-club-fitting-faq',      render: () => <FaqSection /> },
+    { id: 'pdp-club-fitting-reviews',  render: () => <ClientReviewsSection /> },
+    { id: 'pdp-club-fitting-cta',      render: () => <CtaBannerSection /> },
+  ]
+}
+
+export default function ProductDetailPage({
+  slug,
+  renderSeamedSections,
+}: {
+  slug: string
+  renderSeamedSections: (sections: ReadonlyArray<SeamedSectionEntry>) => React.ReactNode[]
+}) {
   const product = getProduct(slug)
   if (!product) {
     return (
@@ -94,11 +119,7 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
       WebkitFontSmoothing: 'antialiased',
       color: TEXT_PRIMARY,
     }}>
-      <ClubFittingHero product={product} />
-      <AboutFounderSection />
-      <FaqSection />
-      <ClientReviewsSection />
-      <CtaBannerSection />
+      {renderSeamedSections(buildPdpSectionList(product))}
       <RiverFooter disabled />
     </div>
   )
