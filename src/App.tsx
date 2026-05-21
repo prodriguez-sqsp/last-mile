@@ -474,20 +474,6 @@ export default function App() {
   )
   const { ideas, isGenerating, error: ideaError, generate: generateIdeas, regenerateIdeaInPlace, dismiss: dismissIdeas, activeSeamKey, status: pipelineStatus, failedPositions, retryingPositions, retryPosition, completedPositions } = useIdeaGeneration(apiKey, generatorSiteContext, activePageId)
 
-  // Canonical home seam — the seam between the hero and the section
-  // below it on each page. Used as a fragile shortcut for the ESC handler
-  // and the preview-mode pointer-events guard (both of which used to
-  // hardcode `dividerIndex === 1`). When the seam topology changes (new
-  // homepage layout, hero renamed, etc.) this must be updated alongside.
-  // 1.0.e and 1.0.c eventually drive the preview-mode guard off
-  // `activeSeamKey` directly so the "canonical home" notion can go away.
-  const homeSeamKey = useMemo(() => {
-    if (activePageId === 'river') {
-      return buildSeamKey('river', 'river-hero', 'river-value-props')
-    }
-    // Raquel — hero ↔ split.
-    return buildSeamKey('raquel', 'hero', 'split')
-  }, [activePageId])
   const [previewState, setPreviewState] = useState<PreviewState | null>(null)
   // Iframe content height reported up by PreviewMode. Drives the gap div's
   // height so the previewed section sits flush against the section below
@@ -871,25 +857,18 @@ export default function App() {
         } else if (isPanelOpen) {
           dismissPanelRef.current?.()
         } else if (activeSeamKey !== null && !isCarouselExiting) {
-          // Fragile shortcut — the canonical "home" seam (hero ↔ next)
-          // is GSD-driven and dismisses immediately so the gap-close +
-          // orb cancelling animations start at the moment of ESC rather
-          // than after the carousel's own exit animation. Every other
-          // seam routes through the carousel-exit animation. Revisit in
-          // Phase 3 (see plan); until then, keep `homeSeamKey` aligned
-          // with whichever seam carries the GSD chat in the current
-          // template.
-          if (activeSeamKey === homeSeamKey) {
-            dismissIdeas(activeSeamKey)
-          } else {
-            setIsCarouselExiting(true)
-          }
+          // ESC during generation. Unified path: every seam routes
+          // through the carousel-exit animation. SkeletonCards honor
+          // the `exiting` prop with a staggered scale-down + fade so
+          // the no-ideas case is just as visible as the with-ideas
+          // case — same beautiful staggered exit either way.
+          setIsCarouselExiting(true)
         }
       }
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [activeSeamKey, dismissIdeas, isPanelOpen, keepOpenSeamKey, isCarouselExiting, homeSeamKey])
+  }, [activeSeamKey, isPanelOpen, keepOpenSeamKey, isCarouselExiting])
 
   const handleCodeChange = useCallback((val: string) => {
     updateFileContent(activeFileId, val)
@@ -2666,9 +2645,24 @@ function SiteCanvas({
     measure()
     window.addEventListener('resize', measure)
     window.addEventListener('scroll', onScroll, true)
+    // SeamRail wrapper height tracks its gap div (350 open / 0 collapsed)
+    // via a CSS `height 400ms` transition. That transition fires neither
+    // scroll nor resize, so without observing the wrappers, anchors for
+    // every seam below an active generation go stale by the gap height
+    // through the open→collapse cycle — leaving the post-dismiss orb
+    // pinned ~350px below the actual seam (see GSD closed-row at
+    // src/components/GenerateSectionDivider/index.tsx:577 which falls
+    // back to `anchor.y` once `liveAnchorKey` clears). ResizeObserver
+    // fires on every animation frame of the transition; onScroll's rAF
+    // debounce coalesces them into one measure() per frame.
+    const ro = new ResizeObserver(onScroll)
+    for (const el of dividerWrapperRefs.current.values()) {
+      if (el) ro.observe(el)
+    }
     return () => {
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', onScroll, true)
+      ro.disconnect()
       if (rafId) cancelAnimationFrame(rafId)
     }
   }, [discoveredSeams, insertedSections])

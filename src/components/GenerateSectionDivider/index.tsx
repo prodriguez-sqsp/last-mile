@@ -303,15 +303,17 @@ export default function GenerateSectionDivider({
   }, [generating, phase, chatState.status])
 
   // Cancelling lifecycle:
-  //   - 0ms (entry): orb starts scaling down 1 → 0.65 over 600ms while
-  //     traveling up with the seam (CSS-var anchor) and gap collapse.
+  //   - 0ms (entry): orb starts scaling down 1 → 0.65 while traveling
+  //     up with the seam (CSS-var anchor) and gap collapse.
   //   - 100ms: visibility flips false → 160ms opacity fade. Opacity
-  //     reaches 0 at 260ms, well before the 600ms scale completes —
-  //     orb dissolves while still shrinking.
-  //   - 600ms: chatState → 'closed', proximity suppressed for 300ms
-  //     so the orb doesn't reappear if the cursor sits on the seam.
+  //     reaches 0 at 260ms.
+  //   - 400ms: chatState → 'closed'. Timing matches SeamRail's
+  //     `height 400ms` gap-collapse transition, so the closed-row's
+  //     proximity gate re-engages within one rAF of the gap settling.
+  //     No proximity-suppression window — the parent now plays a
+  //     ~450ms carousel-exit animation before reaching here, which
+  //     gives the user ample time to perceive the dismissal.
   const [cancelFadingOut, setCancelFadingOut] = useState(false)
-  const [proximitySuppressed, setProximitySuppressed] = useState(false)
   useEffect(() => {
     if (chatState.status !== 'cancelling') {
       setCancelFadingOut(false)
@@ -323,18 +325,12 @@ export default function GenerateSectionDivider({
       setPromptValue('')
       setClosedOrbX(null)
       setCancelFadingOut(false)
-      setProximitySuppressed(true)
-    }, 600)
+    }, 400)
     return () => {
       clearTimeout(fadeStart)
       clearTimeout(close)
     }
   }, [chatState.status])
-  useEffect(() => {
-    if (!proximitySuppressed) return
-    const t = setTimeout(() => setProximitySuppressed(false), 300)
-    return () => clearTimeout(t)
-  }, [proximitySuppressed])
 
   // Esc / click-outside dismiss — only in open/open-followup states.
   // Sets status='closing' to play the inverse-of-opening animation
@@ -537,7 +533,7 @@ export default function GenerateSectionDivider({
     chatState.status === 'closed' || chatState.status === 'closing'
   const proximityVisible =
     chatState.status === 'closing' ||
-    (!proximitySuppressed && mouseNearSeam) ||
+    mouseNearSeam ||
     !isFinite(closedProximityThreshold)
   const closedRowOpacity = baseClosedRowVisible && proximityVisible ? 1 : 0
   const closedRowPointerEvents =

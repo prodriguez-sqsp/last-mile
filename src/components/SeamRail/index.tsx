@@ -211,6 +211,15 @@ export default function SeamRail({
               height: isPreviewing ? previewModeGapTarget : splitMode ? 350 : 0,
               overflow: 'hidden',
               position: 'relative',
+              // Paint the scrim tint on the gap itself, NOT only on the
+              // carousel that sits inside it. On ESC the carousel unmounts
+              // at t=450 (after the staggered card exit) while the gap is
+              // still collapsing 350→0 over 400ms. If only the carousel
+              // carries the tint, the gap flashes white during that 400ms
+              // window. Anchoring `--scrim-bg` on the gap container keeps
+              // the tint stable through the full collapse and through
+              // PreviewMode (whose iframe overlays the full gap anyway).
+              background: 'var(--scrim-bg, #fdf6f6)',
               transition: gapSnapMode
                 ? 'none'
                 : 'height 400ms cubic-bezier(0.25, 0.1, 0.25, 1)',

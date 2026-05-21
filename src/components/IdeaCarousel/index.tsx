@@ -270,7 +270,7 @@ export function wrapSrcdoc(
 
 // ── Skeleton shimmer ─────────────────────────────────────────────────────────
 
-function SkeletonCard({ index = 0 }: { index?: number }) {
+function SkeletonCard({ index = 0, exiting = false }: { index?: number; exiting?: boolean }) {
   const [entered, setEntered] = useState(false)
   useEffect(() => { requestAnimationFrame(() => setEntered(true)) }, [])
   return (
@@ -279,10 +279,12 @@ function SkeletonCard({ index = 0 }: { index?: number }) {
       ...shimmerBlock,
       position: 'relative',
       aspectRatio: '16/9',
-      opacity: entered ? 1 : 0,
-      transform: entered ? 'scale(1)' : 'scale(0.95)',
+      opacity: exiting ? 0 : entered ? 1 : 0,
+      transform: exiting ? 'scale(0.85) translateY(12px)' : entered ? 'scale(1)' : 'scale(0.95)',
       transformOrigin: 'center',
-      transition: `opacity 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms, transform 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms`,
+      transition: exiting
+        ? `opacity 250ms ease-out ${(2 - index) * 80}ms, transform 250ms ease-out ${(2 - index) * 80}ms`
+        : `opacity 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms, transform 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 120}ms`,
     }}>
       <InnerRing />
     </div>
@@ -530,7 +532,7 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
           {[0, 1, 2].map((pos, i) => {
             const idea = ideas.find(item => item.position === pos)
             if (idea) return <IdeaCard key={`idea-${pos}`} idea={idea} onSelect={(rect) => onSelectIdea?.(idea, rect)} index={i} exiting={exiting} palette={palette} buttonPack={buttonPack} />
-            if (isGenerating || retryingPositions?.has(pos)) return <SkeletonCard key={`skel-${i}`} index={i} />
+            if (isGenerating || retryingPositions?.has(pos)) return <SkeletonCard key={`skel-${i}`} index={i} exiting={exiting} />
             if (failedPositions?.has(pos) && onRetryPosition) return <FailedCard key={`failed-${pos}`} index={i} onRetry={() => onRetryPosition(pos)} />
             return null
           })}
