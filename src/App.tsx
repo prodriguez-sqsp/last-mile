@@ -2,6 +2,10 @@ import React, { useState, useCallback, useRef, useEffect, useMemo, type CSSPrope
 import ReactDOM from 'react-dom'
 import type { ComponentFile } from 'site-builder-foundation'
 import SiteToolbarV2 from './components/SiteToolbarV2'
+import BeaconChat, { type BeaconState } from './components/BeaconChat'
+import { evaluateBeaconResponse } from './pipeline/beaconResponses'
+import { nearestSeamToViewportCenter } from './utils/nearestSeam'
+import type { SeamDescriptor } from './hooks/useDiscoveredSeams'
 import {
   BlockAnnotationBar,
   SectionWrapper,
@@ -41,7 +45,7 @@ import SubmitTooltip, { SUBMIT_TOOLTIP_CSS } from './components/SubmitTooltip'
 import ThinkingStatusRow from './components/ThinkingStatusRow'
 import SeamRail from './components/SeamRail'
 import PageNameDropdown from './components/PageNameDropdown'
-import RiverHomepage, { RiverHero, RiverValueProps, RiverTestimonial, RiverPrograms, RiverInstructor, RiverStories, RiverOffer, RiverFooter, RiverAfterDiv2 } from './components/RiverHomepage'
+import RiverHomepage, { RiverHero, RiverValueProps, RiverTestimonial, RiverPrograms, RiverInstructor, RiverStories, RiverFaq, RiverOffer, RiverFooter, RiverAfterDiv2 } from './components/RiverHomepage'
 import { SITE_PAGES, getSitePage, loadActivePageId, saveActivePageId, loadRiverPdpSlug, saveRiverPdpSlug, SitePageContext, useSitePage, type SitePageId, type StarterSuggestion } from './utils/sitePages'
 import ProductDetailPage from './components/river/ProductDetailPage'
 import ProgramsPage from './components/river/ProgramsPage'
@@ -400,6 +404,26 @@ export default function App() {
   const [heroReloadKey, setHeroReloadKey] = useState(0)
   const [isSiteStylesOpen, setIsSiteStylesOpen] = useState(false)
   const [beaconOpen, setBeaconOpen] = useState(false)
+  // BeaconChat state machine. Lives in App.tsx (inline, not a custom hook)
+  // because every transition fires App-level callbacks (handlePromptSubmit,
+  // spawnBlackConfetti, siteCanvasApiRef.current) — extracting the reducer
+  // would just push that wiring through another seam without buying
+  // isolation. The 4-state machine is small enough to fit beside the
+  // mount; see Phase 1.4 of the plan for the transition diagram.
+  const [beaconState, setBeaconState] = useState<BeaconState>({ phase: 'idle' })
+  const beaconRequestIdRef = useRef(0)
+  // Imperative handle the SiteCanvas registers on mount. Beacon's branch
+  // callbacks call into this to find the target seam and open its chat
+  // without exposing seam-discovery state up to App.tsx.
+  const siteCanvasApiRef = useRef<{
+    findNearestSeam: () => SeamDescriptor | null
+    openSeamAndScroll: (key: string) => void
+  } | null>(null)
+  // Heavy ParticleSphere only inits after the first Beacon open. Once
+  // mounted, BeaconChat stays mounted (just hidden via opacity + width 0)
+  // so reopens never pay the worker-init cost mid-animation.
+  const beaconEverOpenedRef = useRef(false)
+  if (beaconOpen) beaconEverOpenedRef.current = true
   const [debugOpen, setDebugOpen] = useState(false)
   const debugFlags = useDebugFlags()
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('anthropic-api-key') || '')
@@ -836,6 +860,71 @@ export default function App() {
     dismissPanelRef.current?.()
   }, [generateIdeas])
 
+  // ── Beacon state-machine transitions ────────────────────────────────────
+  // submit: idle → awaiting-response, then asynchronously → showing-chips
+  // once evaluateBeaconResponse resolves. We gate the async resolution on
+  // `beaconRequestIdRef` so a New Chat / Close mid-flight discards the
+  // stale response instead of jumping the user back into showing-chips.
+  const handleBeaconSubmit = useCallback((prompt: string) => {
+    const requestId = ++beaconRequestIdRef.current
+    setBeaconState({ phase: 'awaiting-response', userPrompt: prompt })
+    // Tiny artificial delay so the typing indicator reads as a real
+    // round-trip; the actual lookup is synchronous. Phase 1.5's real
+    // demoOverrides may replace this with a streamed response.
+    window.setTimeout(() => {
+      if (beaconRequestIdRef.current !== requestId) return
+      const { responseText } = evaluateBeaconResponse(prompt, activePageId)
+      setBeaconState({ phase: 'showing-chips', userPrompt: prompt, responseText })
+    }, 600)
+  }, [activePageId])
+
+  const handleBeaconClose = useCallback(() => {
+    beaconRequestIdRef.current++
+    setBeaconOpen(false)
+    setBeaconState({ phase: 'idle' })
+  }, [])
+
+  const handleBeaconNewChat = useCallback(() => {
+    beaconRequestIdRef.current++
+    setBeaconState({ phase: 'idle' })
+  }, [])
+
+  const handleBeaconBranchFluidEngine = useCallback((_prompt: string) => {
+    setBeaconState({ phase: 'branching', chosen: 'fluid-engine' })
+    setBeaconOpen(false)
+    // Fire confetti from the right-edge center as a stand-in for the
+    // entry point (Beacon panel is closing as we fire); good enough for
+    // the prototype demo. Reset to idle after a frame so re-opening lands
+    // on the empty-state hero.
+    spawnBlackConfetti({
+      clientX: window.innerWidth - 50,
+      clientY: window.innerHeight / 2,
+    } as React.MouseEvent)
+    window.setTimeout(() => setBeaconState({ phase: 'idle' }), 300)
+  }, [])
+
+  const handleBeaconBranchCustomCode = useCallback((prompt: string) => {
+    setBeaconState({ phase: 'branching', chosen: 'custom-code' })
+    setBeaconOpen(false)
+    const api = siteCanvasApiRef.current
+    if (!api) {
+      setBeaconState({ phase: 'idle' })
+      return
+    }
+    const target = api.findNearestSeam()
+    if (!target) {
+      setBeaconState({ phase: 'idle' })
+      return
+    }
+    api.openSeamAndScroll(target.key)
+    // Defer the submit one frame so the scroll + seam-open settle before
+    // generateIdeas kicks the iframe pipeline into the visible viewport.
+    requestAnimationFrame(() => {
+      handlePromptSubmit(prompt, target.key)
+      setBeaconState({ phase: 'idle' })
+    })
+  }, [handlePromptSubmit])
+
   const handleApiKeySave = useCallback((key: string) => {
     setApiKey(key)
     localStorage.setItem('anthropic-api-key', key)
@@ -1153,6 +1242,11 @@ export default function App() {
 
   const GROUT = 16
   const stylesTransition = 'all 0.5s cubic-bezier(0.22, 1, 0.36, 1)'
+  // Either Site Styles or Beacon being open triggers the inset chrome
+  // (background swap, grout padding, drop-shadow, rounded canvas corners).
+  // Site Styles and Beacon are mutually exclusive — opening one closes
+  // the other — so they share this single chrome state without contention.
+  const isInsetChromeOpen = isSiteStylesOpen || beaconOpen
 
   return (
     <SitePageContext.Provider value={activePage}>
@@ -1162,17 +1256,17 @@ export default function App() {
       display: 'flex',
       flexDirection: 'row',
       overflow: 'hidden',
-      background: isSiteStylesOpen ? 'var(--rosetta-bg-inset)' : 'var(--rosetta-bg-default)',
+      background: isInsetChromeOpen ? 'var(--rosetta-bg-inset)' : 'var(--rosetta-bg-default)',
     }}>
-      {/* ── Grout wrapper — toolbar + canvas inset together when Styles is open ── */}
+      {/* ── Grout wrapper — toolbar + canvas inset together when Styles or Beacon is open ── */}
       <div style={{
         flex: 1,
         minWidth: 0,
         display: 'flex',
         flexDirection: 'column',
-        padding: isSiteStylesOpen ? `${GROUT}px 0 ${GROUT}px ${GROUT}px` : 0,
+        padding: isInsetChromeOpen ? `${GROUT}px 0 ${GROUT}px ${GROUT}px` : 0,
         transition: stylesTransition,
-        filter: isSiteStylesOpen
+        filter: isInsetChromeOpen
           ? 'drop-shadow(0px 16px 64px rgba(0, 0, 0, 0.12)) drop-shadow(0px 0px 1px rgba(0, 0, 0, 0.08))'
           : 'none',
         zIndex: 1,
@@ -1183,7 +1277,7 @@ export default function App() {
           flexDirection: 'column',
           flex: 1,
           overflow: 'hidden',
-          borderRadius: isSiteStylesOpen ? 6 : 0,
+          borderRadius: isInsetChromeOpen ? 6 : 0,
           transition: stylesTransition,
         }}>
           <div style={{ position: 'relative' }}>
@@ -1194,15 +1288,25 @@ export default function App() {
               activeBreakpoint={breakpoint}
               onBreakpointChange={setBreakpoint}
               onRun={(e: React.MouseEvent) => spawnBlackConfetti(e)}
-              onStyles={() => setIsSiteStylesOpen(prev => !prev)}
+              onStyles={() => setIsSiteStylesOpen(prev => {
+                const next = !prev
+                // Mutual exclusivity with Beacon — opening Styles closes Beacon
+                // so the inset chrome only ever hosts one panel at a time.
+                if (next && beaconOpen) handleBeaconClose()
+                return next
+              })}
               isSiteStylesOpen={isSiteStylesOpen}
               apiKey={apiKey}
               onApiKeySave={handleApiKeySave}
               componentName={focusedCanvas ? componentName : undefined}
-              onBeacon={() => setBeaconOpen(true)}
+              onBeacon={() => {
+                // Mutual exclusivity with Site Styles — opening Beacon closes
+                // Styles so the inset chrome only ever hosts one panel at a time.
+                if (isSiteStylesOpen) setIsSiteStylesOpen(false)
+                setBeaconOpen(true)
+              }}
               isBeaconOpen={beaconOpen}
             />
-            {/* TODO Phase 1.4: mount <BeaconChat open={beaconOpen} onDismiss={() => setBeaconOpen(false)} /> here. */}
             {/* Overlays the SiteToolbar's hardcoded page-name button. Hidden
                 when a component is focused (docked mode) — the toolbar swaps
                 to the component name overlay there. */}
@@ -1223,7 +1327,7 @@ export default function App() {
           )}
           <DebugPanel open={debugOpen} onClose={() => setDebugOpen(false)} />
 
-          <div ref={containerRef} style={{ flex: 1, position: 'relative', overflow: 'hidden', pointerEvents: isSiteStylesOpen ? 'none' : undefined }}>
+          <div ref={containerRef} style={{ flex: 1, position: 'relative', overflow: 'hidden', pointerEvents: isInsetChromeOpen ? 'none' : undefined }}>
             <SiteCanvas
           isSelected={isBlockSelected}
           isAnnotationExiting={isAnnotationExiting}
@@ -1316,6 +1420,7 @@ export default function App() {
             { label: 'Store inventory', action: () => { spawnBlackConfetti({ clientX: addSectionMenu.anchorX, clientY: addSectionMenu.anchorY } as React.MouseEvent); handleAddSectionMenuClose() }, icon: <CgShoppingCart size={16} /> },
           ] : undefined}
           onAddSectionMenuClose={handleAddSectionMenuClose}
+          canvasApiRef={siteCanvasApiRef}
         />
 
         {/* Click-outside overlay — behind panel (z:9), dismisses on tap.
@@ -1403,6 +1508,25 @@ export default function App() {
 
       {/* ── Site Themes Panel (vendor) ── */}
       <SiteThemes isOpen={isSiteStylesOpen} themeState={themeState} onClose={() => setIsSiteStylesOpen(false)} />
+
+      {/* ── Beacon Chat Rail (Phase 1.4) ──
+          Animated wrapper around <BeaconChat>. Lives as a flex sibling at
+          the root level (NOT inside the grout wrapper) so the canvas/
+          toolbar reflow comes from flex redistribution — same surface
+          pattern as SiteThemes. Width 0 → 342 on open. Once the inner
+          BeaconChat mounts (first open) it stays mounted via
+          `beaconEverOpenedRef` so reopens don't pay the ParticleSphere
+          worker-init cost mid-animation. */}
+      <BeaconRail
+        isOpen={beaconOpen}
+        everOpenedRef={beaconEverOpenedRef}
+        state={beaconState}
+        onClose={handleBeaconClose}
+        onNewChat={handleBeaconNewChat}
+        onSubmit={handleBeaconSubmit}
+        onBranchCustomCode={handleBeaconBranchCustomCode}
+        onBranchFluidEngine={handleBeaconBranchFluidEngine}
+      />
 
       {/* Chat plus button active state when "Add to Prompt" dropdown is open */}
       <style>{`
@@ -2429,6 +2553,80 @@ function FloatingSuggestionRow({ visible, anchorY }: { visible: boolean; anchorY
   return ReactDOM.createPortal(node, document.body)
 }
 
+// ── Beacon Rail ──────────────────────────────────────────────────────────
+//
+// Animated wrapper around <BeaconChat>. Width animates 0 → 342 on open;
+// the inner BeaconChat sits at its intrinsic 342px and the parent's
+// `overflow: hidden` reveals it as the rail expands. Once the inner
+// BeaconChat mounts (driven by `everOpenedRef`), it stays mounted forever
+// so the heavy ParticleSphere worker only initializes once.
+
+interface BeaconRailProps {
+  isOpen: boolean
+  everOpenedRef: React.MutableRefObject<boolean>
+  state: BeaconState
+  onClose: () => void
+  onNewChat: () => void
+  onSubmit: (prompt: string) => void
+  onBranchCustomCode: (prompt: string) => void
+  onBranchFluidEngine: (prompt: string) => void
+}
+
+const BEACON_RAIL_WIDTH = 342
+const BEACON_RAIL_TRANSITION = 'all 0.5s cubic-bezier(0.22, 1, 0.36, 1)'
+
+function BeaconRail({
+  isOpen,
+  everOpenedRef,
+  state,
+  onClose,
+  onNewChat,
+  onSubmit,
+  onBranchCustomCode,
+  onBranchFluidEngine,
+}: BeaconRailProps) {
+  // We only mount the inner BeaconChat once the user has opened the panel
+  // at least once. After that we keep it mounted across closes so the
+  // ParticleSphere worker boot cost is paid exactly once.
+  const mounted = everOpenedRef.current || isOpen
+
+  return (
+    <div
+      aria-hidden={!isOpen}
+      style={{
+        width: isOpen ? BEACON_RAIL_WIDTH : 0,
+        height: '100%',
+        flexShrink: 0,
+        overflow: 'hidden',
+        transition: BEACON_RAIL_TRANSITION,
+        background: 'var(--rosetta-bg-inset)',
+        position: 'relative',
+        pointerEvents: isOpen ? 'auto' : 'none',
+      }}
+    >
+      <div
+        style={{
+          width: BEACON_RAIL_WIDTH,
+          height: '100%',
+          opacity: isOpen ? 1 : 0,
+          transition: 'opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+      >
+        {mounted && (
+          <BeaconChat
+            state={state}
+            onClose={onClose}
+            onNewChat={onNewChat}
+            onSubmit={onSubmit}
+            onBranchCustomCode={onBranchCustomCode}
+            onBranchFluidEngine={onBranchFluidEngine}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+
 // Page-level section descriptor consumed by `renderSeamedSections` (defined
 // inside SiteCanvas). Each entry is one static `[data-section-id]` node;
 // the helper interleaves seams between them and threads `commonProps`
@@ -2508,6 +2706,7 @@ function SiteCanvas({
   isAddSectionMenuExiting,
   addSectionMenuItems,
   onAddSectionMenuClose,
+  canvasApiRef,
 }: {
   isSelected: boolean
   isAnnotationExiting: boolean
@@ -2574,6 +2773,10 @@ function SiteCanvas({
   isAddSectionMenuExiting?: boolean
   addSectionMenuItems?: Array<{ label: string; action: () => void; icon?: React.ReactNode; border?: boolean }>
   onAddSectionMenuClose?: () => void
+  canvasApiRef?: React.MutableRefObject<{
+    findNearestSeam: () => SeamDescriptor | null
+    openSeamAndScroll: (key: string) => void
+  } | null>
 }) {
   const { id: activePageId, content: pageContent } = useSitePage()
   const isRiverActive = pageContent.brandWordmark === 'river'
@@ -2665,6 +2868,26 @@ function SiteCanvas({
     for (const s of discoveredSeams) m.set(s.key, s)
     return m
   }, [discoveredSeams])
+
+  // Imperative handle for App-level callers (Beacon's Custom Code branch
+  // is the only consumer today). Keeps seam-discovery state inside
+  // SiteCanvas while letting App.tsx trigger seam-targeted actions
+  // without prop-drilling discoveredSeams + setSeamChatOpen up two layers.
+  useEffect(() => {
+    if (!canvasApiRef) return
+    canvasApiRef.current = {
+      findNearestSeam: () => nearestSeamToViewportCenter(discoveredSeams),
+      openSeamAndScroll: (key: string) => {
+        setSeamChatOpen(key, true)
+        const seam = discoveredSeamMap.get(key)
+        const target = seam?.sectionBelowEl ?? seam?.sectionAboveEl
+        target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      },
+    }
+    return () => {
+      if (canvasApiRef.current) canvasApiRef.current = null
+    }
+  }, [canvasApiRef, discoveredSeams, discoveredSeamMap, setSeamChatOpen])
 
   // Per-seam React anchor state. Drives non-active GSDs' positioning
   // (closed-row hover affordance, etc.) where sub-frame freshness
@@ -3571,6 +3794,7 @@ function SiteCanvas({
     { id: 'river-programs',    render: ({ disabled }) => <RiverPrograms    disabled={disabled} onSectionPicked={onBlockPicked} onNavigateToPdp={onNavigateToPdp} /> },
     { id: 'river-instructor',  render: ({ disabled }) => <RiverInstructor  disabled={disabled} onSectionPicked={onBlockPicked} /> },
     { id: 'river-stories',     render: ({ disabled }) => <RiverStories     disabled={disabled} onSectionPicked={onBlockPicked} /> },
+    { id: 'river-faq',         render: ({ disabled }) => <RiverFaq         disabled={disabled} onSectionPicked={onBlockPicked} /> },
     { id: 'river-offer',       render: ({ disabled }) => <RiverOffer       disabled={disabled} onSectionPicked={onBlockPicked} /> },
     { id: 'river-footer',      render: ({ disabled }) => <RiverFooter      disabled={disabled} onSectionPicked={onBlockPicked} /> },
   ]

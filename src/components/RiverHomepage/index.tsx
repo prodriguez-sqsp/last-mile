@@ -45,6 +45,7 @@ export default function RiverHomepage({ disabled = false, onSectionPicked = noop
       <Programs disabled={disabled} onSectionPicked={onSectionPicked} onNavigateToPdp={onNavigateToPdp} />
       <Instructor disabled={disabled} onSectionPicked={onSectionPicked} />
       <Stories disabled={disabled} onSectionPicked={onSectionPicked} />
+      <FaqSection disabled={disabled} onSectionPicked={onSectionPicked} />
       <Offer disabled={disabled} onSectionPicked={onSectionPicked} />
       <FooterSection disabled={disabled} onSectionPicked={onSectionPicked} />
     </>
@@ -93,6 +94,10 @@ export function RiverStories({ disabled = false, onSectionPicked = noop }: River
   return <Stories disabled={disabled} onSectionPicked={onSectionPicked} />
 }
 
+export function RiverFaq({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
+  return <FaqSection disabled={disabled} onSectionPicked={onSectionPicked} />
+}
+
 export function RiverOffer({ disabled = false, onSectionPicked = noop }: RiverHomepageProps) {
   return <Offer disabled={disabled} onSectionPicked={onSectionPicked} />
 }
@@ -125,6 +130,7 @@ export function RiverAfterDiv2({ disabled = false, onSectionPicked = noop, onNav
       <Programs disabled={disabled} onSectionPicked={onSectionPicked} onNavigateToPdp={onNavigateToPdp} />
       <Instructor disabled={disabled} onSectionPicked={onSectionPicked} />
       <Stories disabled={disabled} onSectionPicked={onSectionPicked} />
+      <FaqSection disabled={disabled} onSectionPicked={onSectionPicked} />
       <Offer disabled={disabled} onSectionPicked={onSectionPicked} />
       <FooterSection disabled={disabled} onSectionPicked={onSectionPicked} />
     </>
@@ -928,6 +934,179 @@ function ClientRow({ client, rowStart, hrRow }: { client: typeof clients[number]
         <hr className="river-hr" style={{ color: NEAR_BLACK }} />
       </Block>
     </>
+  )
+}
+
+// ── §5.5 FAQS ────────────────────────────────────────────────────────────────
+// Cream-bg section. Portrait image left half (cols 2-12), FAQ list right half
+// (cols 14-26). First row hardcoded open with expanded answer; remaining 7 are
+// closed with a `+` icon. Visual-only — no toggle interactivity per spec.
+
+const FAQ_CREAM_BG = '#fffaef'
+const FAQ_INK = '#17221c'
+
+const FAQ_ROWS = [
+  { question: 'What should I wear to a lesson?', open: true },
+  { question: 'Do I need to bring my own clubs to a lesson?' },
+  { question: 'Are sessions held regardless of weather?' },
+  { question: 'Can I use the practice facilities before or after my lesson?' },
+  { question: 'How often should I book a lesson to see results?' },
+  { question: 'What technology is used during the sessions?' },
+  { question: 'What is the policy for rescheduling?' },
+  { question: 'Is there a place to change or store my clubs at the facility?' },
+] as const
+
+function PlusIcon() {
+  return (
+    <svg width="25" height="20" viewBox="0 0 25 20" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+      <line x1="12.5" y1="1" x2="12.5" y2="19" stroke={FAQ_INK} strokeWidth="1" />
+      <line x1="2" y1="10" x2="23" y2="10" stroke={FAQ_INK} strokeWidth="1" />
+    </svg>
+  )
+}
+
+function MinusIcon() {
+  return (
+    <svg width="25" height="20" viewBox="0 0 25 20" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+      <line x1="2" y1="10" x2="23" y2="10" stroke={FAQ_INK} strokeWidth="1" />
+    </svg>
+  )
+}
+
+function FaqSection({ disabled, onSectionPicked }: { disabled: boolean; onSectionPicked: (s: string, b: string) => void }) {
+  return (
+    <Section
+      id="river-faq"
+      label="FAQs"
+      theme="bright"
+      rows={30}
+      disabled={disabled}
+      onSectionPicked={onSectionPicked}
+      bg={FAQ_CREAM_BG}
+    >
+      {/* Portrait — left half, full vertical span */}
+      <Block area="2 / 2 / 30 / 13" vAlign="stretch" hAlign="stretch">
+        <img
+          src={ASSET('homepage-faq-portrait.jpg')}
+          alt=""
+          style={{
+            width: '100%',
+            height: '100%',
+            maxHeight: 870,
+            objectFit: 'cover',
+            display: 'block',
+            borderRadius: 10,
+          }}
+        />
+      </Block>
+
+      {/* FAQ right column — heading group + list */}
+      <Block area="2 / 14 / 30 / 26">
+        <div className="river-block-content" style={{ gap: 0, width: '100%' }}>
+          <p
+            className="river-eyebrow"
+            style={{
+              color: FAQ_INK,
+              fontFamily: GEIST_MONO,
+              fontSize: 14,
+              letterSpacing: 0,
+              lineHeight: 1.06,
+              textTransform: 'uppercase',
+              marginBottom: 16,
+            }}
+          >
+            FAQS
+          </p>
+          <h2
+            className="river-h2"
+            style={{
+              color: FAQ_INK,
+              fontFamily: GEIST,
+              fontWeight: 300,
+              fontSize: 42,
+              letterSpacing: '-0.022em',
+              lineHeight: 1.13,
+              marginBottom: 80,
+            }}
+          >
+            Preparing for your training.
+          </h2>
+
+          <ul style={{ listStyle: 'none', padding: 0, margin: 0, width: '100%' }}>
+            {FAQ_ROWS.map((row, i) => {
+              const isLast = i === FAQ_ROWS.length - 1
+              const open = 'open' in row && row.open
+              return (
+                <li
+                  key={row.question}
+                  style={{
+                    borderTop: `0.75px solid ${FAQ_INK}`,
+                    borderBottom: isLast ? `0.75px solid ${FAQ_INK}` : 'none',
+                    padding: '28px 0',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      gap: 24,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: GEIST,
+                        fontWeight: 300,
+                        fontSize: 18,
+                        letterSpacing: '-0.022em',
+                        color: FAQ_INK,
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      {row.question}
+                    </span>
+                    <span style={{ flexShrink: 0, paddingTop: 4 }}>
+                      {open ? <MinusIcon /> : <PlusIcon />}
+                    </span>
+                  </div>
+                  {open && (
+                    <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                      <p
+                        style={{
+                          fontFamily: GEIST,
+                          fontWeight: 300,
+                          fontSize: 18,
+                          letterSpacing: '-0.022em',
+                          color: FAQ_INK,
+                          lineHeight: 1.5,
+                          margin: 0,
+                        }}
+                      >
+                        When you arrive for your lesson, we recommend wearing comfortable golf attire that allows for a full range of motion throughout your swing. Traditional golf dress is encouraged, including collared shirts, golf polos, quarter-zips, golf skirts, shorts, or slacks. Soft-spike golf shoes or athletic sneakers are preferred for stability and comfort on the range. Please avoid denim, tank tops, cutoffs, or clothing with offensive graphics. Most importantly, come dressed for the weather and ready to enjoy the game in a relaxed, professional environment.
+                      </p>
+                      <p
+                        style={{
+                          fontFamily: GEIST,
+                          fontWeight: 300,
+                          fontSize: 14,
+                          letterSpacing: '-0.022em',
+                          color: FAQ_INK,
+                          lineHeight: 1.5,
+                          maxWidth: 577,
+                          margin: 0,
+                        }}
+                      >
+                        All students are expected to wear standard golf attire. This includes a collared shirt and tailored golf slacks or shorts. Denim, cargo shorts, and gym wear are not permitted on the practice grounds. For footwear, please wear golf shoes with soft spikes or clean athletic sneakers.
+                      </p>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </Block>
+    </Section>
   )
 }
 

@@ -387,7 +387,7 @@ function RightCluster({
       >
         <StyleIcon />
       </SecondaryIconButton>
-      <AIChatEntrypoint onClick={onBeacon} active={isBeaconOpen} />
+      {!isBeaconOpen && <AIChatEntrypoint onClick={onBeacon} active={isBeaconOpen} />}
     </div>
   )
 }
