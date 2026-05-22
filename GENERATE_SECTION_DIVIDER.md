@@ -53,13 +53,23 @@ closed ⇢ cancelling ⇢ closed   (external generate-cancel mid-thinking)
 | `closing` (500ms) | submit-X → slot | `arrow` → `ai-video` cross-fade | Inverse of opening |
 | `collapsing` (500ms) | submit-X → seam center | `arrow` → `thinking-video` | Triggered by submit; gap opens 0 → 350 |
 | `thinking` | seam center | `thinking-video` | Pipeline running; pill chrome invisible |
-| `reopening` (500ms) | seam center → submit-X | `thinking-video` → `arrow` | On `phase === 'complete'`; mirrors opening |
-| `open-followup` | submit-X | `arrow` | Steady follow-up chat |
+| `reopening` (500ms) | seam center → submit-X | `thinking-video` → `arrow` | On `phase === 'complete'` OR `requestFollowupReopen` rising edge; mirrors opening |
+| `open-followup` | submit-X | `arrow` | Steady follow-up chat. Placeholder = "Preview a variant or ask a follow-up" by default, or `followupPlaceholder` (e.g. "Craft something else") when reached via `requestFollowupReopen` while pipeline is still running |
 | `cancelling` (560ms) | seam center (no slide) | `thinking-video` | External cancel; orb shrinks 1→0.65 + fades opacity 1→0 in place |
 
 Transitions are timed via `setTimeout` in `index.tsx`. Pipeline-driven
 transitions (`open → collapsing`, `thinking → reopening`, `* → cancelling`)
-fire from a `useEffect` watching `generating` + `phase` props.
+fire from a `useEffect` watching `generating` + `phase` + `requestFollowupReopen`
+props.
+
+**Rising-edge detection on `generating`.** The `open → collapsing` trigger
+fires only when `generating` flips false → true (a fresh submit), not while
+it stays true. Without this, a parent-driven reopen via
+`requestFollowupReopen` mid-pipeline would land in `open-followup`, the
+effect would re-run, and `generating=true` would immediately collapse the
+chat again — flicker loop. The `prevGeneratingRef` keeps the trigger
+edge-only. Same pattern on `requestFollowupReopen` itself so the early
+reopen fires once per rising edge, not every render.
 
 ---
 
@@ -122,6 +132,47 @@ useEffect(() => {
   return () => cancelAnimationFrame(rafId)
 }, [splitMode1ForAnchor])
 ```
+
+#### ⚠️ INVARIANT — keep `gap1Tier` in lockstep with the gap's height expression
+
+**The orb (and chat pill) MUST track the lower section's seam during every
+gap-height animation, including any new height tiers added later.** The
+orb's position is read from `--gsd-d1-anchor-y`, which only updates
+while the rAF loop is running, which only runs when `gap1Tier` changes
+value.
+
+Two pieces in App.tsx control gap behavior — they must mirror each
+other:
+
+| Gate | Drives | Notes |
+| ---- | ------ | ----- |
+| Gap `height` expression on the wrapping `<div>` | The visual gap-height (0 / 350 / 420 today) | Determines where the lower section sits |
+| `gap1Tier` enum (`closed` / `normal` / `clarifying`) | Re-runs the 600ms rAF re-measure loop on every transition | Keeps the orb glued to the moving lower seam |
+
+**Every condition you add that changes the gap's height MUST also be
+reflected in `gap1Tier`.** Animating the gap to a new height without
+updating `gap1Tier` leaves the rAF loop dormant, the anchor CSS var
+stays at the pre-transition y, and the orb sits at the old seam
+while the lower section moves out from under it.
+
+Tiers and their current trigger conditions:
+- `closed` — no other condition true; gap = 0
+- `clarifying` — `clarifyingState?.dividerIndex === 1`; gap = 420 (taller
+  to fit the question stack with breathing room)
+- `normal` — `keepDividerOpen === 1` OR `activeDividerIndex === 1 &&
+  (isGenerating || ideas.length > 0 || ideaError != null)`; gap = 350
+  (sized for the IdeaCarousel)
+
+If you introduce a new height tier (e.g. for a richer preview, a
+follow-up flow with its own surface, a debug freeze, etc.), add a new
+case to the enum so transitions in and out of that tier fire the rAF
+loop. Visual test: open the gap from any new path AND transition
+between two non-`closed` tiers — the orb should glide with the lower
+section in both cases, not snap or sit still.
+
+Divider 0 / 2 / 3 use the shared `useDividerAnchor` helper which today
+only re-measures on scroll/resize, not on gap-open. If those dividers
+ever animate their gaps, port this same pattern (and invariant) over.
 
 ### 5. MutationObserver-driven `effectiveSubmitActive`
 

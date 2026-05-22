@@ -57,9 +57,12 @@ import { BeaconBgIcon } from './components/GenerateSectionDivider/icons'
 import { useHeroMaskMorph } from './hooks/useHeroMaskMorph'
 import { useIdeaGeneration } from './hooks/useIdeaGeneration'
 import { buildSeamKey, useDiscoveredSeams } from './hooks/useDiscoveredSeams'
+import { usePromptEvaluation, type ClarifyingQuestion, type ClarifyingAnswer } from './hooks/usePromptEvaluation'
+import ClarifyingQuestions from './components/ClarifyingQuestions'
 import turleyContextJson from '../turley.context.json'
 import riverContextJson from '../river.context.json'
 import type { SiteContext } from './pipeline/types'
+import { getPositionsForPage } from './pipeline/types'
 import { useSchemaParser } from './hooks/useSchemaParser'
 import { useContainerStyles } from './hooks/useContainerStyles'
 import { transformIdeaToComponent, buildSchemaUpdateMessage, inferBindings, ensureCssVarBindings, expandListDefaults } from './utils/ideaToComponent'
@@ -70,6 +73,25 @@ import { FaRegImages } from 'react-icons/fa'
 import { FiGrid } from 'react-icons/fi'
 import { CgShoppingCart } from 'react-icons/cg'
 import { Analytics } from '@vercel/analytics/react'
+
+// ── Auto-enter PreviewMode gate ──────────────────────────────────────────
+// Pure predicate so the effect's dependency array stays small and the
+// gating logic stays inspectable. Raquel runs a 1-variant pipeline; the
+// other pages (river / river-pdp / river-programs) keep the click-to-
+// preview model.
+function shouldAutoEnterPreview(
+  activePageId: SitePageId,
+  ideas: { position?: number; _partial?: boolean; htmlContent?: string }[],
+  completedPositions: number[],
+): boolean {
+  if (activePageId !== 'raquel') return false
+  if (ideas.length !== 1) return false
+  const idea = ideas[0]
+  if (!idea || idea.position === undefined) return false
+  if (idea._partial === true) return false
+  if (!idea.htmlContent) return false
+  return completedPositions.includes(idea.position)
+}
 
 // ── Black confetti — fires on unwired actions as a prototype affordance ───────
 
@@ -516,6 +538,28 @@ export default function App() {
   )
   const { ideas, isGenerating, error: ideaError, generate: generateIdeas, regenerateIdeaInPlace, dismiss: dismissIdeas, activeSeamKey, status: pipelineStatus, failedPositions, retryingPositions, retryPosition, completedPositions } = useIdeaGeneration(apiKey, generatorSiteContext, activePageId)
 
+  // Pre-flight prompt evaluator. When the user's prompt is too vague to
+  // generate from, returns up to 3 clarifying questions; we render them in
+  // the divider gap (same surface that later hosts the IdeaCarousel) and
+  // forward the answers into generateIdeas() once the user finishes.
+  const { evaluate: evaluatePrompt } = usePromptEvaluation(apiKey)
+
+  // Holds the in-flight clarification: which seam it belongs to, the
+  // original user prompt, and the question set. Non-null between the
+  // moment the evaluator returns vague and the moment the user finishes
+  // (or cancels). Used both to render the questions and to gate the
+  // divider's split-open state below.
+  const [clarifyingState, setClarifyingState] = useState<{
+    seamKey: string
+    prompt: string
+    questions: ClarifyingQuestion[]
+  } | null>(null)
+
+  // The seamKey that's currently in the evaluator-API window: gap split-opens
+  // immediately on submit (before we know whether questions are coming).
+  // Stays set for the ~0.5–1.5s eval window, then fills with questions OR
+  // cedes to the IdeaCarousel.
+  const [evaluatingSeamKey, setEvaluatingSeamKey] = useState<string | null>(null)
   const [previewState, setPreviewState] = useState<PreviewState | null>(null)
   // Iframe content height reported up by PreviewMode. Drives the gap div's
   // height so the previewed section sits flush against the section below
@@ -851,14 +895,61 @@ export default function App() {
     })
   }, [themeButtons])
 
-  const handlePromptSubmit = useCallback((prompt: string, seamKey: string) => {
+  const handlePromptSubmit = useCallback(async (prompt: string, seamKey: string) => {
     setActivePrompt(prompt)
     setKeepOpenSeamKey(null)
-    // The seam-system tracks the active seam via `activeSeamKey`. The
-    // GSD owns its own orb travel + follow-up reopen internally.
-    generateIdeas(prompt, seamKey)
     dismissPanelRef.current?.()
-  }, [generateIdeas])
+
+    // Wipe-out semantics: a follow-up submit from the "Craft something
+    // else" pill replaces whatever pipeline state is currently in this
+    // gap — half-answered clarifying questions, in-flight generation,
+    // completed thumbnails. Clearing both pieces here makes isGenAt(seamKey)
+    // return false, the gap closes (350 → 0), and the GSD orb collapses
+    // back to seam thinking-pose before re-running the eval below. The
+    // GSD's handleSubmit already imperatively sets chatState to
+    // 'collapsing' so the pill chrome shrinks in parallel.
+    setClarifyingState(null)
+    dismissIdeas(seamKey)
+
+    // The gap will re-open once we know what to show — either when
+    // setClarifyingState fires below (questions) or when generateIdeas
+    // flips isGenerating to true (thumbnails). During the eval window
+    // itself, isGenAt is false so the gap stays closed and the orb
+    // covers the latency in thinking pose at the seam.
+    setEvaluatingSeamKey(seamKey)
+
+    const result = await evaluatePrompt(prompt)
+
+    // Evaluator may have been cancelled by a follow-up submit. If the
+    // active seam has moved on, drop this result.
+    if (!result || (result.needsClarification && !result.questions?.length)) {
+      setEvaluatingSeamKey(null)
+      generateIdeas(prompt, seamKey)
+      return
+    }
+
+    if (result.needsClarification && result.questions && result.questions.length > 0) {
+      setClarifyingState({ seamKey, prompt, questions: result.questions })
+      // Keep evaluatingSeamKey set — the gap stays open in clarifying mode.
+    } else {
+      setEvaluatingSeamKey(null)
+      generateIdeas(prompt, seamKey)
+    }
+  }, [generateIdeas, evaluatePrompt, dismissIdeas])
+
+  const handleClarifyingComplete = useCallback((answers: ClarifyingAnswer[]) => {
+    const pending = clarifyingState
+    if (!pending) return
+    setClarifyingState(null)
+    setEvaluatingSeamKey(null)
+    generateIdeas(pending.prompt, pending.seamKey, answers)
+  }, [clarifyingState, generateIdeas])
+
+  const handleClarifyingCancel = useCallback(() => {
+    setClarifyingState(null)
+    setEvaluatingSeamKey(null)
+    setActivePrompt('')
+  }, [])
 
   // ── Beacon state-machine transitions ────────────────────────────────────
   // submit: idle → awaiting-response, then asynchronously → showing-chips
@@ -1306,6 +1397,7 @@ export default function App() {
                 setBeaconOpen(true)
               }}
               isBeaconOpen={beaconOpen}
+              activePageId={activePageId}
             />
             {/* Overlays the SiteToolbar's hardcoded page-name button. Hidden
                 when a component is focused (docked mode) — the toolbar swaps
@@ -1322,7 +1414,7 @@ export default function App() {
               />
             )}
           </div>
-          {debugFlags.creditWallet && (
+          {(debugFlags.creditWallet || activePageId === 'raquel') && (
             <CreditModule onBlackConfetti={spawnBlackConfetti} />
           )}
           <DebugPanel open={debugOpen} onClose={() => setDebugOpen(false)} />
@@ -1350,6 +1442,10 @@ export default function App() {
           activeSeamKey={activeSeamKey}
           pipelineStatus={pipelineStatus}
           onPromptSubmit={handlePromptSubmit}
+          evaluatingSeamKey={evaluatingSeamKey}
+          clarifyingState={clarifyingState}
+          onClarifyingComplete={handleClarifyingComplete}
+          onClarifyingCancel={handleClarifyingCancel}
           onDismissIdeas={dismissIdeas}
           onIdeaTransform={handleIdeaTransform}
           previewState={previewState}
@@ -1760,6 +1856,7 @@ function KeepOpenPlaceholder() {
   }, [])
   return <div ref={ref} />
 }
+
 
 function ChipButton({ label, hoverLabel, pulsing, onClick }: {
   label: string
@@ -2707,6 +2804,10 @@ function SiteCanvas({
   addSectionMenuItems,
   onAddSectionMenuClose,
   canvasApiRef,
+  evaluatingSeamKey,
+  clarifyingState,
+  onClarifyingComplete,
+  onClarifyingCancel,
 }: {
   isSelected: boolean
   isAnnotationExiting: boolean
@@ -2777,6 +2878,10 @@ function SiteCanvas({
     findNearestSeam: () => SeamDescriptor | null
     openSeamAndScroll: (key: string) => void
   } | null>
+  evaluatingSeamKey: string | null
+  clarifyingState: { seamKey: string; prompt: string; questions: ClarifyingQuestion[] } | null
+  onClarifyingComplete: (answers: ClarifyingAnswer[]) => void
+  onClarifyingCancel: () => void
 }) {
   const { id: activePageId, content: pageContent } = useSitePage()
   const isRiverActive = pageContent.brandWordmark === 'river'
@@ -2785,6 +2890,13 @@ function SiteCanvas({
   // river-programs) share the homepage's seam scope so any in-flight
   // insertion keys still resolve after a page swap.
   const pageId = isRiverActive ? 'river' : 'raquel'
+  // Position numbers the active page expects (Raquel: [1]; everything
+  // else: [0, 1, 2]). Drives the IdeaCarousel grid + skeleton/shimmer
+  // selection and the Raquel-auto-PreviewMode detection in App.
+  const pageSpectrumPositions = useMemo(
+    () => getPositionsForPage(activePageId).map(p => p.position),
+    [activePageId],
+  )
   // PDP slug — read once per activePageId flip so the page reflects the
   // selected product without listening to storage events from other tabs.
   // Phase 1.2 will replace this with a navigation handler that writes the
@@ -2967,7 +3079,10 @@ function SiteCanvas({
   // freshness through scroll + the gap-expand animation.
   // keepOpenSeamKey is OR'd in so the brief window between dismiss
   // and re-prompt during Ask Follow Up keeps tracking alive.
-  const liveAnchorKey = activeSeamKey ?? keepOpenSeamKey
+  // clarifyingState.seamKey is OR'd in so the orb stays glued during
+  // the questionnaire-mode gap-open window (before generate() fires
+  // and sets activeSeamKey).
+  const liveAnchorKey = activeSeamKey ?? keepOpenSeamKey ?? clarifyingState?.seamKey ?? null
   useEffect(() => {
     if (!liveAnchorKey) {
       document.body.style.removeProperty('--gsd-active-anchor-x')
@@ -3255,8 +3370,15 @@ function SiteCanvas({
   // seam, we want the seam to revert to its native split-the-sections
   // behavior (gray scrim, drop shadows, sections push apart). Initial
   // chat trigger and idle state stay as a floating overlay over the seam.
+  //
+  // `clarifyingState?.seamKey === key` keeps the gap open through the
+  // questionnaire window — evaluator returned clarifying-questions, no
+  // `activeSeamKey` yet because generate() hasn't fired. The gap stays
+  // CLOSED during the evaluator's network call itself; only when we
+  // have content (questions or ideas) does it split-open.
   const isGenAt = (key: string) =>
     keepOpenSeamKey === key ||
+    clarifyingState?.seamKey === key ||
     (activeSeamKey === key && (isGenerating || ideas.length > 0 || ideaError != null))
 
   // Variants source for the carousel. During an active generation this is
@@ -3559,6 +3681,67 @@ function SiteCanvas({
     const isThisSeamActive = activeSeamKey === seamKey && (isGenerating || retryingPositions.size > 0)
     const phaseForThisSeam = isThisSeamActive ? pipelineStatus.phase : 'idle'
     const showStatus = isThisSeamActive && pipelineStatus.phase !== 'idle' && pipelineStatus.phase !== 'complete' && pipelineStatus.phase !== 'error'
+    const isRaquelSingle = activePageId === 'raquel'
+
+    // Raquel single-output: the shimmer is the loader, the loader is
+    // the scrim. The IdeaCarousel must fill the ENTIRE gap (not just
+    // the flex:1 slot above the status row) so FullGapShimmer's
+    // `position: absolute; inset: 0` actually paints edge-to-edge.
+    // The ThinkingStatusRow is overlaid on top — same vertical anchor
+    // as the prior flex layout (bottom-anchored, ~52px above the seam),
+    // transparent bg so the shimmer reads through it as one continuous
+    // surface. Other pages keep the existing flex column where the
+    // status row carves its own bottom band.
+    if (isRaquelSingle) {
+      return (
+        <div style={{ position: 'relative', height: '100%' }}>
+          {/* IdeaCarousel fills the full gap — its root is already
+              `width/height: 100%`, so positioning the wrapper at
+              `inset: 0` makes FullGapShimmer's `inset: 0` resolve to
+              the gap div's bounds. */}
+          <div style={{ position: 'absolute', inset: 0 }}>
+            {carouselNode}
+          </div>
+          {/* Overlaid status row. Bottom-anchored so its visual center
+              tracks the same band the flex layout produced; transparent
+              bg lets the shimmer surface read through. zIndex 12 sits
+              above the carousel (10) and the inner shadow (11) so the
+              copy is the topmost element. pointer-events:none keeps the
+              row from intercepting clicks meant for the carousel/card. */}
+          <div style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            background: 'transparent',
+            pointerEvents: 'none',
+            zIndex: 12,
+          }}>
+            <ThinkingStatusRow
+              phase={phaseForThisSeam}
+              briefCount={pipelineStatus.briefCount}
+              completedPositions={completedPositions}
+              visible={showStatus}
+              singleOutput={true}
+            />
+          </div>
+          {/* Inner shadow overlay (same Figma `inset 0 4px 27.1px
+              rgba(0,0,0,0.11)` as the multi-variant path). pointer-events
+              none so it never blocks clicks. */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              pointerEvents: 'none',
+              boxShadow: 'inset 0 4px 27.1px 0 rgba(0,0,0,0.11)',
+              zIndex: 11,
+            }}
+          />
+        </div>
+      )
+    }
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
@@ -3589,6 +3772,7 @@ function SiteCanvas({
             briefCount={pipelineStatus.briefCount}
             completedPositions={completedPositions}
             visible={showStatus}
+            singleOutput={false}
           />
         </div>
         {/* Inner shadow overlay — Figma node 30:3587's last child (an
@@ -3610,6 +3794,49 @@ function SiteCanvas({
     )
   }
 
+  // ── Auto-enter PreviewMode on single-variant completion ────────────────
+  // Raquel runs a 1-variant pipeline (pageSpectrumPositions.length === 1).
+  // Skipping the carousel landing state and going straight into Preview
+  // Mode mirrors the demo intent: the user only ever sees ONE variant, and
+  // an interim carousel pick would feel redundant. Gated tightly so other
+  // pages (3-variant) keep the user-click flow.
+  //
+  // Synthesizes:
+  //   - cardRect from the seam wrapper's rect (no real card was rendered
+  //     because the full-gap shimmer replaced the grid). Close-enough for
+  //     the entry animation — the iframe takes over once it mounts.
+  //   - pillStartRect from `.chat-glow-wrap` (same selector the
+  //     onSelectIdea path uses).
+  useEffect(() => {
+    if (!shouldAutoEnterPreview(activePageId, ideas, completedPositions)) return
+    if (previewState) return
+    if (!activeSeamKey) return
+    const completedIdea = ideas.find(i => !i._partial && i.position !== undefined && i.htmlContent)
+    if (!completedIdea || completedIdea.position === undefined) return
+    const wrapperRect = dividerWrapperRefs.current.get(activeSeamKey)?.getBoundingClientRect() ?? null
+    const cardRect = wrapperRect
+      ? {
+          top: wrapperRect.top + 40,
+          left: wrapperRect.left + wrapperRect.width * 0.33,
+          width: wrapperRect.width * 0.33,
+          height: 270,
+        }
+      : { top: window.innerHeight / 2 - 135, left: window.innerWidth * 0.33, width: window.innerWidth * 0.33, height: 270 }
+    const pillEl = document.querySelector<HTMLElement>('.chat-glow-wrap')
+    const pr = pillEl?.getBoundingClientRect() ?? null
+    const pillStartRect = pr
+      ? { top: pr.top, left: pr.left, width: pr.width, height: pr.height }
+      : null
+    setPreviewState({
+      seamKey: activeSeamKey,
+      position: completedIdea.position,
+      annotations: [],
+      cardRect,
+      pillStartRect,
+      exiting: false,
+    })
+  }, [activePageId, ideas, completedPositions, activeSeamKey, previewState, setPreviewState])
+
   // ── Divider seam helper ──────────────────────────────────────────────────
   // Constructs the props + closure-rich child nodes (inserted sections,
   // carousel / preview) for a single seam and renders <SeamRail />. The
@@ -3624,8 +3851,26 @@ function SiteCanvas({
   // sub-frame freshness through scroll + gap-expand animation.
   const renderDividerSeam = (seamKey: string) => {
     const splitMode = isGenAt(seamKey)
-    const chatOpen = chatOpenKeys.has(seamKey)
     const isActive = activeSeamKey === seamKey
+    const isClarifyingHere = clarifyingState?.seamKey === seamKey
+    // Raquel single-output flow: while generating at this seam, force
+    // the chat pill into its collapsed/thinking pose. The full-gap
+    // shimmer + ThinkingStatusRow carry the loader narrative; an open
+    // chat pill on top of an edge-to-edge shimmer reads as competing
+    // affordance. Other pages keep the pill open during streaming.
+    //
+    // During the clarifying questionnaire the chat is conceptually open
+    // (user can still type "Craft something else" to abandon the
+    // questionnaire) regardless of whether GSD's internal chatOpenKeys
+    // currently reflects that — the open/collapsed/thinking handoff
+    // through the eval window briefly removes the seamKey from
+    // chatOpenKeys. OR'ing `isClarifyingHere` keeps the surrounding
+    // chrome (FloatingBlurScrim) coherent through that transition.
+    const chatOpen = (
+      activePageId === 'raquel' && isActive && isGenerating
+    )
+      ? false
+      : (chatOpenKeys.has(seamKey) || isClarifyingHere)
     const isLiveAnchor = liveAnchorKey === seamKey
     const previewing = isPreviewingAt(seamKey)
     const anchor = seamAnchors.get(seamKey) ?? null
@@ -3639,34 +3884,41 @@ function SiteCanvas({
     const splitModeNode = splitMode
       ? keepOpenSeamKey === seamKey
         ? <KeepOpenPlaceholder />
-        : buildGenerationContent(seamKey, <IdeaCarousel
-            palette={palette}
-            buttonPack={buttonPack}
-            ideas={ideas}
-            isGenerating={isGenerating}
-            error={ideaError}
-            isExiting={isCarouselExiting && isActive}
-            onDismiss={() => onCarouselExitComplete?.()}
-            failedPositions={failedPositions}
-            retryingPositions={retryingPositions}
-            onRetryPosition={retryPosition}
-            onSelectIdea={(idea, cardRect) => {
-              if (!idea.htmlContent || idea.position === undefined) return
-              const pillEl = document.querySelector<HTMLElement>('.chat-glow-wrap')
-              const pr = pillEl?.getBoundingClientRect() ?? null
-              const pillStartRect = pr
-                ? { top: pr.top, left: pr.left, width: pr.width, height: pr.height }
-                : null
-              setPreviewState({
-                seamKey,
-                position: idea.position,
-                annotations: [],
-                cardRect: { top: cardRect.top, left: cardRect.left, width: cardRect.width, height: cardRect.height },
-                pillStartRect,
-                exiting: false,
-              })
-            }}
-          />)
+        : isClarifyingHere
+          ? <ClarifyingQuestions
+              questions={clarifyingState!.questions}
+              onComplete={onClarifyingComplete}
+              onCancel={onClarifyingCancel}
+            />
+          : buildGenerationContent(seamKey, <IdeaCarousel
+              palette={palette}
+              buttonPack={buttonPack}
+              ideas={ideas}
+              isGenerating={isGenerating}
+              error={ideaError}
+              isExiting={isCarouselExiting && isActive}
+              onDismiss={() => onCarouselExitComplete?.()}
+              failedPositions={failedPositions}
+              retryingPositions={retryingPositions}
+              onRetryPosition={retryPosition}
+              expectedPositions={pageSpectrumPositions}
+              onSelectIdea={(idea, cardRect) => {
+                if (!idea.htmlContent || idea.position === undefined) return
+                const pillEl = document.querySelector<HTMLElement>('.chat-glow-wrap')
+                const pr = pillEl?.getBoundingClientRect() ?? null
+                const pillStartRect = pr
+                  ? { top: pr.top, left: pr.left, width: pr.width, height: pr.height }
+                  : null
+                setPreviewState({
+                  seamKey,
+                  position: idea.position,
+                  annotations: [],
+                  cardRect: { top: cardRect.top, left: cardRect.left, width: cardRect.width, height: cardRect.height },
+                  pillStartRect,
+                  exiting: false,
+                })
+              }}
+            />)
       : null
 
     const previewNode = previewing && previewIdeaForActive
@@ -3691,6 +3943,7 @@ function SiteCanvas({
               pillStartRect={previewState!.pillStartRect}
               exiting={previewState!.exiting}
               hideAllVariants={!!previewState!.injectedIdea}
+              hideLeftCluster={activePageId === 'raquel'}
               onExitComplete={() => setPreviewState(null)}
               onHeightChange={setPreviewMeasuredHeight}
               onAnnotationsChange={(annotations) =>
@@ -3755,16 +4008,69 @@ function SiteCanvas({
         splitMode={splitMode}
         chatOpen={chatOpen}
         isPreviewing={previewing}
-        generating={isActive && isGenerating}
-        phase={isActive ? pipelineStatus.phase : 'idle'}
+        // `generating` covers three windows so the orb holds thinking pose:
+        //   (1) the pre-flight evaluator is running (gap stays closed —
+        //       isClarifyingHere is false, splitMode is false, so the
+        //       collapse-to-seam covers the latency),
+        //   (2) the user is in the clarifying questionnaire,
+        //   (3) actual idea generation is in flight.
+        generating={evaluatingSeamKey === seamKey || isClarifyingHere || (isActive && isGenerating)}
+        // `phase` drives the GSD's thinking → reopening transition (fires on
+        // `complete`). During eval + clarify we hold at `preflight` so the
+        // orb stays in thinking pose.
+        phase={(evaluatingSeamKey === seamKey || isClarifyingHere)
+          ? 'preflight'
+          : (isActive ? pipelineStatus.phase : 'idle')}
+        // Once the sections have split open and the action has moved into
+        // the gap (questions or thumbnails), free the orb to become a
+        // chat affordance again. On non-Raquel pages it stays true through
+        // generation so the chat is available for "Craft something else".
+        //
+        // Raquel single-output deliberately omits the (isGenerating ||
+        // ideas.length > 0) clause — the user wants the orb in thinking
+        // pose centered on the seam during generation, with no competing
+        // chat affordance against the edge-to-edge shimmer. The pill
+        // still opens during clarifying (via isClarifyingHere) so the
+        // user can refine; once gen begins it collapses back via
+        // `requestCollapse` below.
+        requestFollowupReopen={
+          isClarifyingHere ||
+          (activePageId !== 'raquel' && isActive && (isGenerating || ideas.length > 0))
+        }
+        followupPlaceholder="Craft something else"
+        // Raquel-only: when the questionnaire ends and generation begins,
+        // force the pill from open-followup → collapsing → thinking.
+        // Without this, the natural rising-edge of `generating` is never
+        // observed (it stayed true through the clarifying window), so
+        // GSD wouldn't otherwise transition out of open-followup.
+        requestCollapse={
+          activePageId === 'raquel' && isActive && isGenerating && !isClarifyingHere
+        }
+        // Clicks on answer rows during clarifying questions count as
+        // "outside the pill" and would otherwise dismiss the chat. Pin
+        // it open while the questionnaire is mounted.
+        suppressDismiss={isClarifyingHere}
         nearSeam={nearSeamKeys.has(seamKey)}
         dissolveStyle={dissolveStyle}
         previewModeGapTarget={previewModeGapTarget}
+        // Clarifying questionnaire needs more vertical room (counter, up
+        // to 3 options, the always-rendered freeform input, plus chat-pill
+        // clearance). 350 was sized for the IdeaCarousel grid; with the
+        // questionnaire's pill-clearance padding + worst-case 4-row content
+        // the gap would clip the top edge. Bump to 460 when this seam is
+        // hosting the questionnaire so the content sits centered with the
+        // chat pill at the seam (bottom of gap).
+        splitModeHeight={isClarifyingHere ? 460 : 350}
         gapSnapMode={gapSnapMode}
         insertedSectionsNode={insertedSectionsNode}
         gapContentNode={gapContentNode}
         blurScrim={<FloatingBlurScrim visible={chatOpen && !isActive} anchorY={anchor?.y ?? null} />}
-        suggestionRow={<FloatingSuggestionRow visible={chatOpen && !isActive} anchorY={anchor?.y ?? null} />}
+        suggestionRow={
+          <FloatingSuggestionRow
+            visible={chatOpen && !isActive && evaluatingSeamKey !== seamKey && !isClarifyingHere}
+            anchorY={anchor?.y ?? null}
+          />
+        }
         setWrapperRef={setWrapperRef}
         onPromptSubmit={(prompt) => onPromptSubmit(prompt, seamKey)}
         onAddSectionClick={(e) => onAddSectionClick?.(e, seamKey)}

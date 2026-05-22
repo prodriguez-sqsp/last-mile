@@ -31,6 +31,12 @@ interface BottomChromeProps {
   // re-entry path: there's no carousel to return to since the user already
   // committed to one variant).
   hideAllVariants: boolean
+  // When true, hide the ENTIRE left cluster (All Variants + Prev/Next).
+  // Used on Raquel's 1-variant flow where there is no carousel to return
+  // to and no other variants to page through — the Page (center) + Ask
+  // Follow Up (right) clusters remain. Distinct from `hideAllVariants`,
+  // which only suppresses the All Variants button while Prev/Next stays.
+  hideLeftCluster?: boolean
   // The GSD chat-pill's rect at preview-enter time. The pill morphs from
   // here to its docked position so the user perceives a single pill
   // traveling between the two states.
@@ -92,6 +98,7 @@ export default function BottomChrome({
   hasActiveCommentTarget,
   hasMultipleVariants,
   hideAllVariants,
+  hideLeftCluster = false,
   pillStartRect,
 }: BottomChromeProps) {
   const [text, setText] = useState('')
@@ -196,25 +203,32 @@ export default function BottomChrome({
         }}
       >
       {/* Left cluster — All Variants + Prev/Next, grouped per Figma.
-          All Variants is suppressed on the Ask Follow Up re-entry path. */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, pointerEvents: 'auto' }}>
-        {!hideAllVariants && (
-          <HoverButton
-            onClick={onAllVariants}
-            disabled={isRegenerating}
-            baseStyle={{ ...LABEL_PILL, gap: 1, padding: '11px 16px 11px 11px', opacity: 1 }}
-          >
-            <ChevronLeftIcon />
-            <span>All Variants</span>
+          All Variants is suppressed on the Ask Follow Up re-entry path.
+          `hideLeftCluster` unmounts the entire cluster (Raquel 1-variant
+          flow); a flex spacer replaces it so the centered Add-to-Page +
+          right Ask-Follow-Up clusters stay in their natural positions. */}
+      {hideLeftCluster ? (
+        <div aria-hidden style={{ flex: '0 0 auto', width: 1, height: 1 }} />
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, pointerEvents: 'auto' }}>
+          {!hideAllVariants && (
+            <HoverButton
+              onClick={onAllVariants}
+              disabled={isRegenerating}
+              baseStyle={{ ...LABEL_PILL, gap: 1, padding: '11px 16px 11px 11px', opacity: 1 }}
+            >
+              <ChevronLeftIcon />
+              <span>All Variants</span>
+            </HoverButton>
+          )}
+          <HoverButton onClick={onPrev} disabled={prevNextDisabled} baseStyle={{ ...ICON_BTN, opacity: 1 }} ariaLabel="Previous variant">
+            <ArrowIcon dir="left" />
           </HoverButton>
-        )}
-        <HoverButton onClick={onPrev} disabled={prevNextDisabled} baseStyle={{ ...ICON_BTN, opacity: 1 }} ariaLabel="Previous variant">
-          <ArrowIcon dir="left" />
-        </HoverButton>
-        <HoverButton onClick={onNext} disabled={prevNextDisabled} baseStyle={{ ...ICON_BTN, opacity: 1 }} ariaLabel="Next variant">
-          <ArrowIcon dir="right" />
-        </HoverButton>
-      </div>
+          <HoverButton onClick={onNext} disabled={prevNextDisabled} baseStyle={{ ...ICON_BTN, opacity: 1 }} ariaLabel="Next variant">
+            <ArrowIcon dir="right" />
+          </HoverButton>
+        </div>
+      )}
 
       {/* Center: PillChrome + submit orb (same chat pill used during variant
           generation, with the variants counter suppressed). Dissolves in

@@ -470,9 +470,17 @@ interface IdeaCarouselProps {
   retryingPositions?: Set<number>
   // Handler for a Try Again tap. No-op if undefined (retry feature off).
   onRetryPosition?: (position: number) => void
+  // Expected position numbers for the active page's spectrum. Drives
+  // the carousel grid, the per-slot skeleton/idea/failure rendering,
+  // and the single-variant full-gap shimmer (length === 1) on Raquel.
+  // Falls back to [0, 1, 2] when omitted so legacy callers keep their
+  // 3-up grid.
+  expectedPositions?: number[]
 }
 
-export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: exitingProp = false, onSelectIdea, onDismiss, palette, buttonPack, failedPositions, retryingPositions, onRetryPosition }: IdeaCarouselProps) {
+export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: exitingProp = false, onSelectIdea, onDismiss, palette, buttonPack, failedPositions, retryingPositions, onRetryPosition, expectedPositions }: IdeaCarouselProps) {
+  const positions = expectedPositions ?? [0, 1, 2]
+  const isSingleVariant = positions.length === 1
   const hasFiredDismiss = useRef(false)
 
   // When isExiting becomes true: cards fade out, then call onDismiss
@@ -516,8 +524,61 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
         </div>
       )}
 
-      {/* Card grid */}
-      {!error && (
+      {/* Single-variant case (Raquel): one shimmer block fills the entire
+          scrim gap instead of skeleton cards. The shimmer remains visible
+          for as long as the position has no rendered idea — once the live
+          variant lands we collapse the loader and surface the IdeaCard. */}
+      {!error && isSingleVariant && (() => {
+        const pos = positions[0]
+        const idea = ideas.find(item => item.position === pos)
+        const failed = failedPositions?.has(pos)
+        if (idea && !idea._partial) {
+          // Center the single rendered IdeaCard in the gap. Reuses the
+          // same max-width + padding as the 3-up grid so the card lands
+          // at the same visual width.
+          return (
+            <div style={{
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              maxWidth: 1200,
+              margin: '0 auto',
+              padding: '0 24px',
+              height: '100%',
+            }}>
+              <div style={{ width: '33%', minWidth: 320 }}>
+                <IdeaCard
+                  idea={idea}
+                  onSelect={(rect) => onSelectIdea?.(idea, rect)}
+                  index={0}
+                  exiting={exiting}
+                  palette={palette}
+                  buttonPack={buttonPack}
+                />
+              </div>
+            </div>
+          )
+        }
+        if (failed && onRetryPosition) {
+          return (
+            <div style={{
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              height: '100%',
+            }}>
+              <FailedCard index={0} onRetry={() => onRetryPosition(pos)} />
+            </div>
+          )
+        }
+        // Default: full-gap shimmer for the loading window. Fills the
+        // carousel container (which is itself sized by SeamRail's gap
+        // div), so the entire 350px scrim shimmers as one block.
+        return <FullGapShimmer exiting={exiting} />
+      })()}
+
+      {/* Card grid (3-variant default — every non-Raquel page). */}
+      {!error && !isSingleVariant && (
         <div style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(3, 1fr)',
@@ -529,7 +590,7 @@ export default function IdeaCarousel({ ideas, isGenerating, error, isExiting: ex
           alignContent: 'center',
           transformOrigin: 'center',
         }}>
-          {[0, 1, 2].map((pos, i) => {
+          {positions.map((pos, i) => {
             const idea = ideas.find(item => item.position === pos)
             if (idea) return <IdeaCard key={`idea-${pos}`} idea={idea} onSelect={(rect) => onSelectIdea?.(idea, rect)} index={i} exiting={exiting} palette={palette} buttonPack={buttonPack} />
             if (isGenerating || retryingPositions?.has(pos)) return <SkeletonCard key={`skel-${i}`} index={i} exiting={exiting} />
@@ -581,6 +642,31 @@ const shimmerBlock: CSSProperties = {
   background: 'linear-gradient(90deg, var(--shimmer-a, #EBE3E3) 25%, var(--shimmer-b, #F4ECEC) 50%, var(--shimmer-a, #EBE3E3) 75%)',
   backgroundSize: '200% 100%',
   animation: 'shimmer 1.5s ease-in-out infinite',
+}
+
+// FullGapShimmer — single shimmer block that fills the entire carousel
+// scrim. Used on Raquel's 1-variant flow so the gap never shows three
+// empty skeleton cards. The block honors the same `--scrim-bg` /
+// `--shimmer-a/b` CSS vars as the 3-up skeletons, so site-theme swaps
+// continue to retint it. Edge-to-edge — the entire scrim background
+// IS the loader, so no inset / no borderRadius. The scrim is the
+// loader; the loader is the scrim.
+function FullGapShimmer({ exiting }: { exiting?: boolean }) {
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        ...shimmerBlock,
+        borderRadius: 0,
+        opacity: exiting ? 0 : 1,
+        transition: exiting
+          ? 'opacity 250ms ease-out, transform 250ms ease-out'
+          : undefined,
+        transform: exiting ? 'scale(0.99) translateY(6px)' : undefined,
+      }}
+    />
+  )
 }
 
 // Inject shimmer keyframes once

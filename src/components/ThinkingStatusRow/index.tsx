@@ -16,6 +16,10 @@ interface ThinkingStatusRowProps {
   /** Hides the row entirely. After this flips false the current string
    *  plays its exit (slide up + fade) before the row unmounts. */
   visible: boolean
+  /** When true, the pipeline is generating ONE section (not three).
+   *  Swaps the phase string pools + variant-complete one-shots to
+   *  single-output language. Defaults to false. */
+  singleOutput?: boolean
 }
 
 // Phase string pools — Designer's Voice. Phases with multiple
@@ -54,6 +58,30 @@ const PHASE_POOLS: Record<PipelinePhase, readonly string[]> = {
   error: [],
 }
 
+// Single-output variant of the phase pools — used when the page is
+// generating ONE section rather than three. Removes the "three"
+// language and the per-variant streaming beats; keeps the same
+// editorial register (present-continuous active verbs, concrete
+// language, under ~7 words).
+const PHASE_POOLS_SINGLE: Record<PipelinePhase, readonly string[]> = {
+  idle: [],
+  preflight: [
+    'Crafting your section from your idea',
+    "Studying your site's style and voice",
+  ],
+  'briefs-ready': ['Outlining the creative direction'],
+  requesting: ['Composing layout and type'],
+  streaming: [
+    'Drafting your section',
+    'Curating imagery',
+    'Tuning type and spacing',
+    'Finalizing your section',
+  ],
+  applying: ["Setting up your section's controls"],
+  complete: [],
+  error: [],
+}
+
 // Per-position variant-complete one-shots. Only positions 0 and 1
 // fire — position 2 typically completes last (right as the pipeline
 // transitions to applying/complete) and any "ready" string for it
@@ -63,6 +91,12 @@ const PHASE_POOLS: Record<PipelinePhase, readonly string[]> = {
 const VARIANT_COMPLETE_STRINGS: Record<number, string> = {
   0: 'Your first section is ready to preview',
   1: 'Your second section is ready to preview',
+}
+
+// Single-output variant — only position 1 fires (Raquel's single
+// "confident" position). No "first / second / third" language.
+const VARIANT_COMPLETE_STRINGS_SINGLE: Record<number, string> = {
+  1: 'Your section is ready to preview',
 }
 
 const SLIDE_DISTANCE_PX = 24
@@ -97,7 +131,9 @@ interface Item {
   isExiting: boolean
 }
 
-export default function ThinkingStatusRow({ phase, completedPositions, visible }: ThinkingStatusRowProps) {
+export default function ThinkingStatusRow({ phase, completedPositions, visible, singleOutput = false }: ThinkingStatusRowProps) {
+  const phasePools = singleOutput ? PHASE_POOLS_SINGLE : PHASE_POOLS
+  const variantCompleteStrings = singleOutput ? VARIANT_COMPLETE_STRINGS_SINGLE : VARIANT_COMPLETE_STRINGS
   const [items, setItems] = useState<Item[]>([])
   const counterRef = useRef(0)
 
@@ -136,7 +172,7 @@ export default function ThinkingStatusRow({ phase, completedPositions, visible }
     const newOnes = completedPositions.slice(lastCompletedCountRef.current)
     lastCompletedCountRef.current = completedPositions.length
     for (const pos of newOnes) {
-      const str = VARIANT_COMPLETE_STRINGS[pos]
+      const str = variantCompleteStrings[pos]
       // Positions without an explicit string (e.g., the last/longest
       // section) fall through silently. The phase cycle keeps running.
       if (str) oneShotQueueRef.current.push(str)
@@ -167,7 +203,7 @@ export default function ThinkingStatusRow({ phase, completedPositions, visible }
         return
       }
       // Otherwise, cycle within the current phase's pool.
-      const pool = PHASE_POOLS[phaseRef.current]
+      const pool = phasePools[phaseRef.current]
       if (pool.length === 0) {
         setDisplayText(null)
         cycleIdxRef.current = 0

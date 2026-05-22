@@ -74,6 +74,11 @@ interface SiteToolbarV2Props {
   /** When true, the Beacon orb renders in its active/pressed state to mirror the
    *  open Beacon panel. */
   isBeaconOpen?: boolean
+  /** Active site page id. When 'raquel' the Anthropic API-key entry pt
+   *  stays visible even after a key is set and is repositioned to sit
+   *  between the breakpoint segmented control and the Preview button
+   *  (rather than at the start of the right cluster). */
+  activePageId?: string
 }
 
 export default function SiteToolbarV2({
@@ -94,6 +99,7 @@ export default function SiteToolbarV2({
   pageStatus = 'Page · Published',
   onBeacon,
   isBeaconOpen,
+  activePageId,
 }: SiteToolbarV2Props) {
   const canUndo = false
   const canRedo = false
@@ -135,6 +141,7 @@ export default function SiteToolbarV2({
         isBeaconOpen={isBeaconOpen}
         apiKey={apiKey}
         onApiKeySave={onApiKeySave}
+        activePageId={activePageId}
       />
     </header>
   )
@@ -345,6 +352,7 @@ function RightCluster({
   isBeaconOpen,
   apiKey,
   onApiKeySave,
+  activePageId,
 }: {
   activeBreakpoint: 'desktop' | 'mobile'
   onBreakpointChange?: (bp: 'desktop' | 'mobile') => void
@@ -356,7 +364,15 @@ function RightCluster({
   isBeaconOpen?: boolean
   apiKey?: string
   onApiKeySave?: (key: string) => void
+  activePageId?: string
 }) {
+  // Raquel keeps the Anthropic glyph on the toolbar at all times (the
+  // demo flow wants a visible affordance to swap keys mid-session) and
+  // moves it to sit between the breakpoint segmented control and the
+  // Preview button. Other pages keep the legacy position (start of the
+  // cluster) and hide the icon once a key is saved.
+  const apiKeyAlwaysShow = activePageId === 'raquel'
+  const apiKeyAfterBreakpoint = activePageId === 'raquel'
   return (
     <div
       style={{
@@ -368,11 +384,16 @@ function RightCluster({
         justifyContent: 'flex-end',
       }}
     >
-      {onApiKeySave && <ApiKeyField apiKey={apiKey} onSave={onApiKeySave} />}
+      {onApiKeySave && !apiKeyAfterBreakpoint && (
+        <ApiKeyField apiKey={apiKey} onSave={onApiKeySave} alwaysShow={apiKeyAlwaysShow} />
+      )}
       <BreakpointSegmentedControl
         active={activeBreakpoint}
         onChange={onBreakpointChange}
       />
+      {onApiKeySave && apiKeyAfterBreakpoint && (
+        <ApiKeyField apiKey={apiKey} onSave={onApiKeySave} alwaysShow={apiKeyAlwaysShow} />
+      )}
       <SecondaryIconButton
         ariaLabel={isRunActive ? 'Stop preview' : 'Preview'}
         onClick={onRun}
@@ -601,9 +622,15 @@ function AIChatEntrypoint({
 function ApiKeyField({
   apiKey,
   onSave,
+  alwaysShow = false,
 }: {
   apiKey?: string
   onSave: (key: string) => void
+  /** When true, the icon stays visible even after a key is set —
+   *  clicking re-opens the popover so the user can review or update.
+   *  Raquel's demo flow uses this so the Anthropic glyph is always
+   *  on the toolbar. */
+  alwaysShow?: boolean
 }) {
   // The Figma toolbar has no API key field. To preserve the prototype's
   // generative pipeline without polluting the chrome, we render a tiny
@@ -626,7 +653,7 @@ function ApiKeyField({
     document.addEventListener('mousedown', onDocClick)
     return () => document.removeEventListener('mousedown', onDocClick)
   }, [open])
-  if (apiKey) return null
+  if (apiKey && !alwaysShow) return null
   return (
     <div style={{ position: 'relative' }} ref={popoverRef}>
       <button

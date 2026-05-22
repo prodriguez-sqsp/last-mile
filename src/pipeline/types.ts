@@ -57,12 +57,32 @@ export interface StreamHandle {
  *  demanding (minimal layout, restrained typography), so Haiku's
  *  speed advantage (~2-3× faster TTFT vs Sonnet) lets the leading
  *  variant card land first. The other two positions stay on the
- *  generation model (typically Sonnet) where craft matters more. */
+ *  generation model (typically Sonnet) where craft matters more.
+ *
+ *  Use `getPositionsForPage(activePageId)` to read this; it returns
+ *  the 3-position spectrum for River-family pages and a single
+ *  Sonnet-backed Confident position for Raquel (1-variant flow). */
 export const DEFAULT_POSITIONS: PositionConfig[] = [
   { position: 0, label: 'POSITION 0 (Quiet)',     maxTokens: 8000,  model: 'claude-haiku-4-5-20251001', temperature: 0.85 },
   { position: 1, label: 'POSITION 1 (Confident)', maxTokens: 8000,                                       temperature: 0.85 },
   { position: 2, label: 'POSITION 2 (Ambitious)', maxTokens: 12000,                                      temperature: 1.0  },
 ]
+
+/** Raquel-only single-variant config. Position 1 (Confident) with no
+ *  per-position model override — inherits `DEFAULT_CONFIG.model`
+ *  (Sonnet) for the higher-craft generation the demo asks for. */
+const RAQUEL_POSITIONS: PositionConfig[] = [
+  { position: 1, label: 'POSITION 1 (Confident)', maxTokens: 8000, temperature: 0.85 },
+]
+
+/** Returns the position spectrum for the active page. Raquel runs a
+ *  single Sonnet-backed variant; every River-family page (river,
+ *  river-pdp, river-programs) keeps the 3-variant Quiet/Confident/
+ *  Ambitious spectrum unchanged. */
+export function getPositionsForPage(activePageId: string): PositionConfig[] {
+  if (activePageId === 'raquel') return RAQUEL_POSITIONS
+  return DEFAULT_POSITIONS
+}
 
 /** Default generation configuration. */
 export const DEFAULT_CONFIG: GenerationConfig = {

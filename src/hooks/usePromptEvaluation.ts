@@ -87,7 +87,11 @@ export function usePromptEvaluation(apiKey: string, model = 'claude-haiku-4-5-20
         },
         body: JSON.stringify({
           model,
-          max_tokens: 1024,
+          // 384 is enough for 3 questions × ~80 tokens of JSON plus
+          // wrapping. Cuts decode time meaningfully vs the prior 1024
+          // cap; input-token budget (TTFT) is dominated by the system
+          // prompt and unaffected by this knob.
+          max_tokens: 384,
           system: EVALUATION_SYSTEM_PROMPT,
           messages: [{ role: 'user', content: prompt.trim() }],
         }),

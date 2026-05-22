@@ -29,6 +29,12 @@ export interface PreviewModeProps {
   // for the Ask Follow Up re-entry path where there's no live carousel to
   // return to (the user already committed).
   hideAllVariants?: boolean
+  // When true, hides the ENTIRE left cluster (All Variants + Prev/Next).
+  // Raquel runs a 1-variant flow with no carousel to return to and no
+  // other variants to page through, so all three left-cluster controls
+  // are suppressed. Distinct from `hideAllVariants` (which only hides
+  // the All Variants pill).
+  hideLeftCluster?: boolean
   // The originating variant card's viewport rect, captured at click time.
   // Used to drive the shared-element morph from card → full preview.
   cardRect: { top: number; left: number; width: number; height: number } | null
@@ -79,6 +85,7 @@ export default function PreviewMode({
   onExitComplete,
   onHeightChange,
   hideAllVariants = false,
+  hideLeftCluster = false,
 }: PreviewModeProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const morphContainerRef = useRef<HTMLDivElement>(null)
@@ -682,6 +689,7 @@ export default function PreviewMode({
         hasActiveCommentTarget={!!activeTarget}
         hasMultipleVariants={totalVariants > 1}
         hideAllVariants={hideAllVariants}
+        hideLeftCluster={hideLeftCluster}
         pillStartRect={pillStartRect}
       />
     </div>

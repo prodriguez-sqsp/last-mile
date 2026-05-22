@@ -5,7 +5,7 @@ import { buildGenerateIdeaRequests } from '../pipeline/generateIdeas'
 import { extractAndEmitIdeas } from '../pipeline/extractAndEmitIdeas'
 import { generateIntent, generateIntentForPosition } from '../pipeline/generateIntent'
 import { fetchWithRetry } from '../pipeline/fetchWithRetry'
-import { DEFAULT_POSITIONS, DEFAULT_CONFIG, type PreparedRequest, type SiteContext } from '../pipeline/types'
+import { getPositionsForPage, DEFAULT_CONFIG, type PreparedRequest, type SiteContext } from '../pipeline/types'
 import { buildClarifyingContext, type ClarifyingAnswer } from './usePromptEvaluation'
 import { findDemoIdeasForPrompt } from '../pipeline/demoOverrides'
 import type { SitePageId } from '../utils/sitePages'
@@ -159,6 +159,13 @@ export function useIdeaGeneration(
     const effectivePrompt = prompt + (clarifyingAnswers ? buildClarifyingContext(clarifyingAnswers) : '')
     lastPromptRef.current = prompt
 
+    // Per-page position spectrum. Raquel runs a single Sonnet-backed
+    // Confident; River-family pages keep the 3-position Quiet/Confident/
+    // Ambitious spectrum. The intent preflight (generateIntent) reads the
+    // same spectrum off `activePageId` internally; we resolve it here too
+    // so the brief-landed callback can look up the matching PositionConfig.
+    const pageSpectrum = getPositionsForPage(activePageId)
+
     try {
       // System prompt is independent of briefs, so build it up-front. This
       // lets us fire each idea-gen call the instant its corresponding
@@ -289,10 +296,11 @@ export function useIdeaGeneration(
         cssVars: context.cssVariables,
         imageCatalog,
         apiKey,
+        activePageId,
         signal: controller.signal,
         onBrief: (brief) => {
           if (controller.signal.aborted) return
-          const pos = DEFAULT_POSITIONS.find(p => p.position === brief.position)
+          const pos = pageSpectrum.find(p => p.position === brief.position)
           if (!pos) return
 
           const requests = buildGenerateIdeaRequests({
@@ -342,7 +350,7 @@ export function useIdeaGeneration(
       // unparseable content). These all converge to "the carousel has
       // no card for this slot," which is what the user sees.
       const failed = new Set<number>()
-      for (const pos of DEFAULT_POSITIONS) {
+      for (const pos of pageSpectrum) {
         if (!succeededPositions.has(pos.position)) failed.add(pos.position)
       }
       if (failed.size > 0) setFailedPositions(failed)
@@ -390,7 +398,7 @@ export function useIdeaGeneration(
     const lastPrompt = lastPromptRef.current
     if (!lastPrompt) return
 
-    const pos = DEFAULT_POSITIONS.find(p => p.position === position)
+    const pos = getPositionsForPage(activePageId).find(p => p.position === position)
     if (!pos) return
 
     // Move from failed → retrying for visual handoff (FailedCard
@@ -425,6 +433,7 @@ export function useIdeaGeneration(
         imageCatalog,
         apiKey,
         position,
+        activePageId,
         signal: controller.signal,
       })
 
@@ -538,7 +547,7 @@ export function useIdeaGeneration(
       setStatus(s => ({ ...s, phase: 'applying' }))
       setStatus(s => ({ ...s, phase: 'complete' }))
     }
-  }, [apiKey, imageCatalog, isGenerating, retryingPositions])
+  }, [apiKey, imageCatalog, isGenerating, retryingPositions, activePageId])
 
   // Refine a single variant in place. Used by Preview Mode when the user
   // submits comments / a follow-up. Skips intent preflight; the caller has
@@ -572,8 +581,9 @@ export function useIdeaGeneration(
         imageCatalog,
       )
 
+      const spectrum = getPositionsForPage(activePageId)
       const positionConfig =
-        DEFAULT_POSITIONS.find(p => p.position === position) ?? DEFAULT_POSITIONS[0]
+        spectrum.find(p => p.position === position) ?? spectrum[0]
 
       const requests = buildGenerateIdeaRequests({
         prompt: composedPrompt,
@@ -658,7 +668,7 @@ export function useIdeaGeneration(
         setIsGenerating(false)
       }
     }
-  }, [apiKey, imageCatalog])
+  }, [apiKey, imageCatalog, activePageId])
 
   return { ideas, isGenerating, error, generate, regenerateIdeaInPlace, dismiss, activeSeamKey, status, failedPositions, retryingPositions, retryPosition, completedPositions }
 }

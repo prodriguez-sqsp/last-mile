@@ -92,6 +92,47 @@ export interface GenerateSectionDividerProps {
    *  the chat is awaiting input — not during transitions or
    *  generation. */
   onChatOpenChange?: (open: boolean) => void
+  /** When this flips false → true while the orb is in `thinking`,
+   *  fire the same `thinking → reopening` transition that the
+   *  pipeline `phase === 'complete'` signal triggers — but earlier,
+   *  driven by the parent. Used to wake the chat into follow-up
+   *  state once the sections have split open and the action has
+   *  moved into the gap (questions / thumbnails). The orb sheds its
+   *  thinking pose and becomes a chat affordance again — ready for
+   *  the user to type an alternative prompt without waiting for the
+   *  current generation to finish.
+   *
+   *  Edge-detection on `generating` keeps the resulting
+   *  `open-followup` from being immediately collapsed: while
+   *  `generating` stays true across the reopen, the open→collapsing
+   *  trigger only fires on the next `generating` rising edge (i.e.,
+   *  a fresh submit from the follow-up pill). */
+  requestFollowupReopen?: boolean
+  /** Placeholder for the textarea when in `open-followup` triggered by
+   *  `requestFollowupReopen`. Default placeholder for the natural
+   *  post-completion case remains "Preview a variant or ask a
+   *  follow-up". */
+  followupPlaceholder?: string
+  /** When true, suppress the click-outside / Esc dismiss that normally
+   *  fires in `open` / `open-followup` states. Used during the
+   *  clarifying-questions step so picking an answer (a click on a row
+   *  inside the gap, OUTSIDE the pill) doesn't close the pill — the
+   *  user still needs it for the "Craft something else" escape. */
+  suppressDismiss?: boolean
+  /** Parent-driven "collapse the pill back to thinking pose" signal.
+   *  When this flips false → true while chatState is in any open-ish
+   *  state (opening / open / reopening / open-followup), the GSD
+   *  transitions to 'collapsing' (which times out into 'thinking').
+   *  Distinct from the natural collapse triggered by `generating`'s
+   *  rising edge — that only fires when generation STARTS from an
+   *  open state, but the Raquel single-output flow opens the pill
+   *  during clarifying via `requestFollowupReopen` while generation
+   *  is already underway, so no rising edge fires when the
+   *  questionnaire completes and the shimmer takes over. This prop
+   *  bridges that gap: the parent sets it true when it wants the orb
+   *  back at thinking pose without a full 'cancelling' dismiss (which
+   *  would fade the orb out and bounce the closed-row in). */
+  requestCollapse?: boolean
 }
 
 /**
@@ -129,6 +170,10 @@ export default function GenerateSectionDivider({
   anchorVarPrefix,
   closedProximityThreshold = Infinity,
   onChatOpenChange,
+  requestFollowupReopen = false,
+  followupPlaceholder,
+  suppressDismiss = false,
+  requestCollapse = false,
 }: GenerateSectionDividerProps) {
   const [chatState, setChatState] = useState<ChatState>({ status: 'closed' })
   const [promptValue, setPromptValue] = useState('')
@@ -276,16 +321,57 @@ export default function GenerateSectionDivider({
     return () => clearTimeout(t)
   }, [chatState.status])
 
+  // Track previous `generating` so the open→collapsing trigger fires
+  // only on a rising edge (a fresh submit), not while `generating` stays
+  // true across an externally-driven reopen via `requestFollowupReopen`.
+  const prevGeneratingRef = useRef(false)
+  // Same for requestFollowupReopen so we only fire the early reopen once
+  // per rising edge, not every render while the prop stays true.
+  const prevRequestReopenRef = useRef(false)
+  // Same for requestCollapse — parent flips it true to force the pill
+  // back to thinking pose; we fire the transition only on the rising
+  // edge so a steady-state `true` doesn't keep re-entering 'collapsing'.
+  const prevRequestCollapseRef = useRef(false)
   // Pipeline-driven transitions.
   useEffect(() => {
+    const generatingJustStarted = generating && !prevGeneratingRef.current
+    const reopenJustRequested = requestFollowupReopen && !prevRequestReopenRef.current
+    const collapseJustRequested = requestCollapse && !prevRequestCollapseRef.current
+    prevGeneratingRef.current = generating
+    prevRequestReopenRef.current = requestFollowupReopen
+    prevRequestCollapseRef.current = requestCollapse
+
     if (
-      generating &&
+      generatingJustStarted &&
       (chatState.status === 'open' || chatState.status === 'open-followup')
     ) {
       setChatState({ status: 'collapsing' })
       return
     }
+    // Parent-driven collapse: Raquel single-output uses this to push the
+    // pill back to thinking pose when the questionnaire finishes and
+    // generation begins (no `generating` rising edge fires there — it
+    // stayed true straight through clarifying). Covers every open-ish
+    // state so the transition is robust to whatever in-flight unfurl
+    // animation the pill happened to be in.
+    if (
+      collapseJustRequested &&
+      (chatState.status === 'open' ||
+        chatState.status === 'open-followup' ||
+        chatState.status === 'opening' ||
+        chatState.status === 'reopening')
+    ) {
+      setChatState({ status: 'collapsing' })
+      return
+    }
     if (phase === 'complete' && chatState.status === 'thinking') {
+      setChatState({ status: 'reopening' })
+      return
+    }
+    // Parent-driven early reopen: the sections have split open, the action
+    // has moved into the gap, and the orb is freed up to become a chat
+    // affordance again. Fires once on the false→true rising edge.
+    if (reopenJustRequested && chatState.status === 'thinking') {
       setChatState({ status: 'reopening' })
       return
     }
@@ -300,7 +386,7 @@ export default function GenerateSectionDivider({
     ) {
       setChatState({ status: 'cancelling' })
     }
-  }, [generating, phase, chatState.status])
+  }, [generating, phase, requestFollowupReopen, requestCollapse, chatState.status])
 
   // Cancelling lifecycle:
   //   - 0ms (entry): orb starts scaling down 1 → 0.65 while traveling
@@ -336,7 +422,13 @@ export default function GenerateSectionDivider({
   // Sets status='closing' to play the inverse-of-opening animation
   // (orb slides back to slot, pill collapses, glyph cross-fades to
   // ai-video). The closing → closed timeout above finalizes state.
+  //
+  // `suppressDismiss` opts out of this entirely — used during the
+  // clarifying-questions step, where clicks on answer rows would
+  // otherwise count as click-outside-the-pill and close the chat the
+  // user still needs for the "Craft something else" escape.
   useEffect(() => {
+    if (suppressDismiss) return
     if (chatState.status !== 'open' && chatState.status !== 'open-followup') return
     const dismiss = () => setChatState({ status: 'closing' })
     const onMouseDown = (e: MouseEvent) => {
@@ -358,7 +450,7 @@ export default function GenerateSectionDivider({
       document.removeEventListener('mousedown', onMouseDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [chatState.status])
+  }, [chatState.status, suppressDismiss])
 
   // Measure the slot's position synchronously on every render while in
   // 'closed' state. useLayoutEffect runs after DOM commit but before
@@ -553,9 +645,16 @@ export default function GenerateSectionDivider({
   // 560 → 54 + opacity 1 → 0 (inverse of opening).
   const showPillChrome = chatState.status !== 'closed'
 
+  // Three placeholder cases:
+  //   - default open: "Make it real"
+  //   - completion-reopen (post-generation follow-up): "Preview a variant…"
+  //   - parent-requested reopen (pipeline still running, sections just
+  //     split open): the parent's `followupPlaceholder`, e.g. "Craft
+  //     something else" — semantically distinct from a completion
+  //     follow-up because the current generation hasn't finished yet.
   const placeholder =
     chatState.status === 'open-followup' || chatState.status === 'reopening'
-      ? PLACEHOLDER_FOLLOWUP
+      ? (requestFollowupReopen && followupPlaceholder ? followupPlaceholder : PLACEHOLDER_FOLLOWUP)
       : PLACEHOLDER_INITIAL
 
   // Portal target: render directly into document.body to bypass any

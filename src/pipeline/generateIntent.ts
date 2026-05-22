@@ -1,6 +1,6 @@
 import intentPrompt from '../../prompts/intent.md?raw'
 import { fetchWithRetry } from './fetchWithRetry'
-import { DEFAULT_POSITIONS } from './types'
+import { DEFAULT_POSITIONS, getPositionsForPage, type PositionConfig } from './types'
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages'
 
@@ -118,6 +118,10 @@ export async function generateIntent(params: {
   imageCatalog: string
   apiKey: string
   signal?: AbortSignal
+  /** Active page id — selects which position spectrum runs (Raquel
+   *  uses a single Sonnet-backed Confident; River-family pages keep
+   *  the 3-position Quiet/Confident/Ambitious spectrum). */
+  activePageId: string
   /** Fired once per brief AS SOON AS that brief resolves — used by the
    *  generate pipeline to begin idea generation for that position
    *  without waiting for the slowest brief. Errors in onBrief are
@@ -131,7 +135,7 @@ export async function generateIntent(params: {
 
   const siteSnapshot = `SITE CONTEXT:\n${params.siteContext}\n\nCSS CUSTOM PROPERTIES:\n${varLines}\n\nIMAGE CATALOG:\n${params.imageCatalog}`
 
-  const positions = DEFAULT_POSITIONS
+  const positions = getPositionsForPage(params.activePageId)
 
   // Fire 3 parallel calls — one per position, each isolated
   const briefPromises = positions.map(async (pos) => {
@@ -172,7 +176,7 @@ export async function generateIntent(params: {
 // loop so the same logic can be reused for single-position retries
 // (see retryPosition in useIdeaGeneration).
 async function fetchPositionBrief(
-  pos: typeof DEFAULT_POSITIONS[0],
+  pos: PositionConfig,
   prompt: string,
   siteSnapshot: string,
   apiKey: string,
@@ -261,9 +265,11 @@ export async function generateIntentForPosition(params: {
   imageCatalog: string
   apiKey: string
   position: number
+  activePageId: string
   signal?: AbortSignal
 }): Promise<PositionBrief> {
-  const pos = DEFAULT_POSITIONS.find(p => p.position === params.position)
+  const pos = getPositionsForPage(params.activePageId).find(p => p.position === params.position)
+    ?? DEFAULT_POSITIONS.find(p => p.position === params.position)
   if (!pos) throw new Error(`Unknown position ${params.position}`)
 
   const varLines = Object.entries(params.cssVars)

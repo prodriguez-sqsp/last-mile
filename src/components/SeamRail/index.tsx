@@ -73,9 +73,27 @@ export interface SeamRailProps {
   chatOpen: boolean
   /** Whether PreviewMode is currently active at this seam. */
   isPreviewing: boolean
-  /** Pipeline state for the active GSD. Both gated on `isActive`. */
+  /** Pipeline state for the active GSD. The parent now folds the
+   *  clarifying/evaluator windows into these directly, so SeamRail
+   *  forwards them verbatim to GSD without re-gating on `isActive`. */
   generating: boolean
   phase: PipelinePhase
+  /** Forwarded to GSD: fires a parent-driven `thinking → reopening`
+   *  trigger on the rising edge. Used to surface the follow-up pill
+   *  once the gap has split open (clarifying or generating). */
+  requestFollowupReopen?: boolean
+  /** Forwarded to GSD: placeholder for the textarea in the externally
+   *  reopened state (typically "Craft something else"). */
+  followupPlaceholder?: string
+  /** Forwarded to GSD: pin the pill open through click-outside / Esc,
+   *  used while the clarifying-questions step is mounted in the gap. */
+  suppressDismiss?: boolean
+  /** Forwarded to GSD: parent-driven collapse signal. Used by the Raquel
+   *  single-output flow to send the pill from `open-followup` (during
+   *  the questionnaire) back to `thinking` once generation begins — a
+   *  rising-edge-only trigger that lets the parent push the pill closed
+   *  without firing a full 'cancelling' dismiss. */
+  requestCollapse?: boolean
   /** Mouse-near-seam state (28px band) — drives the seam line opacity. */
   nearSeam: boolean
   /** Theme-swap dissolve fade applied to the wrapper. */
@@ -83,6 +101,11 @@ export interface SeamRailProps {
   /** Target height for the gap div when previewing — matches the
    *  measured iframe content height. */
   previewModeGapTarget: number
+  /** Height of the gap div when in `splitMode` (generation / clarifying /
+   *  ideas present). Defaults to 350. Bumped to ~420 by the parent during
+   *  the clarifying-questions step on Raquel so the questionnaire fits
+   *  with vertical centering + room for the chat pill at the seam. */
+  splitModeHeight?: number
   /** Suppresses the height transition when paging variants. */
   gapSnapMode: boolean
 
@@ -132,9 +155,14 @@ export default function SeamRail({
   isPreviewing,
   generating,
   phase,
+  requestFollowupReopen,
+  followupPlaceholder,
+  suppressDismiss,
+  requestCollapse,
   nearSeam,
   dissolveStyle,
   previewModeGapTarget,
+  splitModeHeight = 350,
   gapSnapMode,
   insertedSectionsNode,
   gapContentNode,
@@ -208,7 +236,7 @@ export default function SeamRail({
         <div>
           <div
             style={{
-              height: isPreviewing ? previewModeGapTarget : splitMode ? 350 : 0,
+              height: isPreviewing ? previewModeGapTarget : splitMode ? splitModeHeight : 0,
               overflow: 'hidden',
               position: 'relative',
               // Paint the scrim tint on the gap itself, NOT only on the
@@ -228,8 +256,12 @@ export default function SeamRail({
             {gapContentNode}
           </div>
           <GenerateSectionDivider
-            generating={isActive && generating}
-            phase={isActive ? phase : 'idle'}
+            generating={generating}
+            phase={phase}
+            requestFollowupReopen={requestFollowupReopen}
+            followupPlaceholder={followupPlaceholder}
+            suppressDismiss={suppressDismiss}
+            requestCollapse={requestCollapse}
             anchor={anchor}
             anchorVarPrefix={anchorVarPrefix}
             closedProximityThreshold={22}
