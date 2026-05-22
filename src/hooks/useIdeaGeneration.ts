@@ -8,6 +8,7 @@ import { fetchWithRetry } from '../pipeline/fetchWithRetry'
 import { DEFAULT_POSITIONS, DEFAULT_CONFIG, type PreparedRequest, type SiteContext } from '../pipeline/types'
 import { buildClarifyingContext, type ClarifyingAnswer } from './usePromptEvaluation'
 import { findDemoIdeasForPrompt } from '../pipeline/demoOverrides'
+import type { SitePageId } from '../utils/sitePages'
 import turleyContext from '../../turley.context.json'
 
 export interface IdeaItem {
@@ -54,7 +55,7 @@ export interface PipelineStatus {
 export function useIdeaGeneration(
   apiKey: string,
   siteContext: SiteContext = turleyContext as SiteContext,
-  activePageId: string = '',
+  activePageId: SitePageId,
 ) {
   const context = siteContext
   const [ideas, setIdeas] = useState<IdeaItem[]>([])
